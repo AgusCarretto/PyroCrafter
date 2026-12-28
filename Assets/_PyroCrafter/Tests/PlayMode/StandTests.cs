@@ -97,6 +97,62 @@ namespace PyroCrafter.Tests
         }
 
         [UnityTest]
+        public IEnumerator WaitingCustomer_IsServedDirectly_LikeAtTheCounter()
+        {
+            Craft(doses: 1);
+            var customer = _pedestrian.GetComponent<IInteractable>();
+            Assert.IsNotNull(customer, "the customer can be used");
+            yield return WaitForCustomer();
+
+            foreach (var held in new ICarryable[] { null, _firework })
+            {
+                Assert.AreEqual(_stand.GetInteraction(held).Kind, customer.GetInteraction(held).Kind);
+                Assert.AreEqual(_stand.GetInteraction(held).Label, customer.GetInteraction(held).Label);
+            }
+
+            Assert.IsFalse(customer.Interact(_firework), "not approved yet");
+            StringAssert.Contains("patio", GameObject.Find("Notice").GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual(0, _session.Wallet.Money);
+
+            EventBus.Publish(new FireworkTested(_firework.Recipe, Vector3.zero));
+            Assert.IsTrue(customer.Interact(_firework));
+            Assert.AreEqual(5, _session.Wallet.Money);
+
+            Assert.AreEqual(InteractionKind.None, customer.GetInteraction(_firework).Kind, "already leaving");
+            Assert.IsFalse(customer.Interact(_firework));
+            Assert.AreEqual(5, _session.Wallet.Money);
+        }
+
+        [UnityTest]
+        public IEnumerator Customer_CanBeAimedAtFromBehindTheCounter_OnlyWhileWaiting()
+        {
+            var prompt = string.Empty;
+            Action<InteractionPromptChanged> onPrompt = change => prompt = change.Text;
+            EventBus.Subscribe(onPrompt);
+            try
+            {
+                yield return WaitUntil(() => _body.activeSelf, 7f, "someone sets off");
+                yield return PlayerView.LookFrom(Chest + new Vector3(0f, 0.3f, -2f), Chest);
+                Assert.IsEmpty(prompt, "on the way");
+
+                yield return WaitForCustomer();
+                var eye = new Vector3(_stand.transform.position.x, 1.62f, Chest.z - 2.7f);
+                yield return PlayerView.LookFrom(eye, Chest);
+                StringAssert.Contains("fosforito aprobado", prompt);
+
+                _stand.EndVisit();
+                PlayerView.LookAt(Chest);
+                yield return null;
+                yield return null;
+                Assert.IsEmpty(prompt, "leaving");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(onPrompt);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Unattended_TheCustomerLeavesAfterFortyFiveSeconds()
         {
             yield return WaitForCustomer();
@@ -139,7 +195,11 @@ namespace PyroCrafter.Tests
             AllocationAssert.UpdateIsFree(_pedestrian);
             AllocationAssert.UpdateIsFree(_stand);
             AllocationAssert.IsFree(() => _stand.GetInteraction(_firework), "aiming at the counter");
+            var customer = _pedestrian.GetComponent<IInteractable>();
+            AllocationAssert.IsFree(() => customer.GetInteraction(_firework), "aiming at the customer");
         }
+
+        private Vector3 Chest => _pedestrian.transform.position + Vector3.up * 1.2f;
 
         // Inactive objects are not found, so null means it is hidden.
         private static GameObject Alert => GameObject.Find("Stand Alert");

@@ -58,6 +58,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   con `stand.Operator`, y `null` le devuelve el puesto al jugador.
 - El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío.
 - `PedestrianAgent` solo aparece de día. Al anochecer se va caminando, y nadie vuelve hasta la mañana.
+- Mientras espera, el cliente también es interactuable: `PedestrianAgent` le pasa todo a `StandController`.
+  Caminando vuelve a la layer `Npc`, que la mira ignora.
 - La paciencia y los intervalos están en `Data/Config/StandConfig`.
 - El NavMesh cubre solo la vereda y lo hornea `Phase1SceneBuilder` en `Scenes/Neighborhood/NavMesh.asset`.
   `autoSyncTransforms` está apagado: sin `Physics.SyncTransforms()` antes de hornear, sale vacío.

@@ -6,9 +6,12 @@ using UnityEngine.AI;
 
 namespace PyroCrafter.NPC
 {
-    /// <summary>A neighbour who walks up to the stand by day, waits to be served, and walks on.</summary>
+    /// <summary>
+    /// A neighbour who walks up to the stand by day, waits to be served, and walks on.
+    /// While waiting, using them is the same as using the counter.
+    /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class PedestrianAgent : MonoBehaviour
+    public sealed class PedestrianAgent : MonoBehaviour, IInteractable
     {
         private enum State { Away, Approaching, Waiting, Leaving }
 
@@ -56,7 +59,7 @@ namespace PyroCrafter.NPC
                     break;
                 case State.Approaching:
                     if (!HasArrived()) return;
-                    _state = State.Waiting;
+                    SetState(State.Waiting);
                     stand.WelcomeCustomer();
                     break;
                 case State.Waiting:
@@ -70,6 +73,12 @@ namespace PyroCrafter.NPC
                     break;
             }
         }
+
+        // The stand answers for the customer, so its rules live in one place.
+        public Interaction GetInteraction(ICarryable heldItem) =>
+            _state == State.Waiting ? stand.GetInteraction(heldItem) : Interaction.None;
+
+        public bool Interact(ICarryable heldItem) => _state == State.Waiting && stand.Interact(heldItem);
 
         private void OnTimeChanged(TimeChanged now)
         {
@@ -95,13 +104,20 @@ namespace PyroCrafter.NPC
         private void GoAway()
         {
             SetPresent(false);
-            _state = State.Away;
+            SetState(State.Away);
         }
 
         private void WalkTo(Transform destination, State state)
         {
             _agent.SetDestination(destination.position);
+            SetState(state);
+        }
+
+        // Out of the player's aim while walking, so they never get in the way of what is behind them.
+        private void SetState(State state)
+        {
             _state = state;
+            body.layer = state == State.Waiting ? GameLayers.Interactable : GameLayers.Npc;
         }
 
         // The agent is the one that needs the NavMesh; this component stays on to count down to the next visit.

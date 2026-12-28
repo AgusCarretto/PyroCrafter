@@ -18,7 +18,8 @@ namespace PyroCrafter.World
         [SerializeField] private Transform viewOrigin;
         [SerializeField] private Transform holdAnchor;
         [SerializeField] private GameTextSO texts;
-        [SerializeField] private float reach = 2.2f;
+        [SerializeField, Min(0.5f), Tooltip("How far from the eyes things can be used or put down, in metres.")]
+        private float reach = 3.2f;
         [SerializeField, Tooltip("Forgiveness when aiming at tiny pieces, in metres.")]
         private float aimAssistRadius = 0.05f;
         [SerializeField, Range(0f, 1f), Tooltip("How horizontal a surface must be to place items on it.")]
