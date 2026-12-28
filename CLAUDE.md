@@ -1,0 +1,71 @@
+# PyroCrafter
+
+Juego 3D en primera persona para PC: fabricar, probar y vender pirotecnia.
+Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uGUI + TextMeshPro, DOTween.
+
+## Reglas de diseño (no negociables)
+
+- Un solo barrio continuo, sin pantallas de carga. Sin prestigio ni resets. No es un clicker.
+- **Encendedor para todo:** cada producto se enciende con el encendedor (acción `Ignite`) sobre su mecha.
+  No existe el raspado contra la cajita. El árbol de taller podrá mejorar el encendedor
+  (largo, soplete, consola remota), pero nunca reemplazar la regla.
+- El fosforito (pedito de vieja) es tubito + pólvora + mecha: chiquito y clásico.
+- Toda receta nace `Untested`. Solo probarla en el patio la pasa a `ApprovedForSale`.
+  La aprobación es por receta, no por unidad.
+- Cliente esperando = campanita + "¡Hay gente en el puesto!".
+
+## Arquitectura
+
+- Todo vive en `Assets/_PyroCrafter/`. Namespace `PyroCrafter.<Área>`: Core, Data, Workshop,
+  Pyrotechnics, Packaging, NPC, Economy, World, UI, Editor.
+- Assemblies: `PyroCrafter.Core` (Core + Data) ← `PyroCrafter.Gameplay` ← Editor y Tests; `PyroCrafter.Core` ← `PyroCrafter.UI`.
+  UI nunca referencia Gameplay: solo escucha eventos.
+- Las áreas se comunican con `EventBus` y los structs de `GameEvents`.
+- Suscribirse en `OnEnable`, desuscribirse en `OnDisable`.
+- Los ScriptableObjects son datos de solo lectura. El estado de partida va en clases C# serializables.
+- Domain Reload está desactivado al entrar a Play Mode: todo estático mutable se resetea con
+  `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`,
+  que no funciona en clases genéricas.
+  Marcar el tipo con `[NoAutoStaticsCleanup]` si se limpia a mano; si no, Unity avisa con UAL0010.
+
+## APIs de Unity 6.7
+
+| No usar | Usar |
+|---|---|
+| `rb.velocity`, `rb.drag` | `rb.linearVelocity`, `rb.linearDamping` |
+| `FindObjectOfType`, `FindFirstObjectByType` | referencia serializada; si no, `FindAnyObjectByType` |
+| `FindObjectsByType(FindObjectsSortMode)` | `FindObjectsByType<T>()` |
+| `GetInstanceID()` | `GetEntityId()` |
+| `Input.GetKey` | acciones del Input System (`InputActionReference`) |
+
+- Dentro de `PyroCrafter.*`, escribir `UnityEditor.Editor` completo: `Editor` choca con el namespace.
+
+## Rendimiento
+
+- `UnityEngine.Pool.ObjectPool<T>` para partículas, proyectiles, chispas y `AudioSource` (pitch 0.9–1.1).
+- Sin allocations por frame ni búsquedas en `Update`/`FixedUpdate`. Sin `Resources.Load` en loops.
+- Layers y tags solo desde `GameLayers`.
+
+## UI y textos
+
+- uGUI + TextMeshPro. No usar UI Toolkit en el juego.
+- Código en inglés; comentarios breves que expliquen el porqué.
+- Textos del jugador en español, siempre desde `GameTextSO`.
+
+## Flujo de trabajo
+
+- Controlar el Editor con `unity command ... --project-path <proyecto>`; no sumar servidores MCP.
+- No editar `.unity`, `.prefab`, `.asset` ni `.meta` como texto.
+- Git LFS es solo para binarios (audio, texturas, modelos); nunca para YAML de Unity.
+- Si hay skills repetidas, manda el plugin oficial de Unity.
+- Cada bloque termina compilando, sin errores en consola y probado en Play Mode.
+- No avanzar de bloque ni de fase sin confirmación.
+
+## Fase 1: parámetros aprobados y pendientes
+
+- Materiales gratis e ilimitados. Guardado JSON recién al inicio de la Fase 2.
+- Día de 12 minutos. La escena arranca a las 10:00; "adelantar a la noche" salta a las 21:30 y
+  "dormir" a las 08:00 del día siguiente.
+- Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
+- 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop y campanita.
+- DOTween ya está importado, con `DOTween.Modules.asmdef`. En 1E, agregar esa referencia a `PyroCrafter.UI`.
