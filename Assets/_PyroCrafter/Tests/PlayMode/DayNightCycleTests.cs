@@ -25,7 +25,7 @@ namespace PyroCrafter.Tests
         {
             EventBus.Subscribe<TimeChanged>(_times.Add);
             SceneManager.sceneLoaded += ForgetPreviousScene;
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
             yield return null;
             _cycle = Object.FindAnyObjectByType<DayNightCycleManager>();
             _bed = Object.FindAnyObjectByType<TimeSkipPoint>();

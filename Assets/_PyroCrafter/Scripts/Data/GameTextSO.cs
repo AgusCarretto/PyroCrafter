@@ -64,6 +64,36 @@ namespace PyroCrafter.Data
         [SerializeField] private string needsFireworkHint = "Traé un fosforito aprobado para vender";
         [SerializeField] private string notApprovedNotice = "Primero probalo y aprobalo en el patio";
 
+        [Header("Supplies ({0} = material)")]
+        [SerializeField, Tooltip("{1} = units left, {2} = capacity")] private string supplyName = "{0} ({1}/{2})";
+        [SerializeField] private string outOfStockHint = "Sin {0}: pedí en la PC";
+        [SerializeField] private string refillLabel = "Recargar";
+        [SerializeField] private string alreadyFullHint = "Ya está lleno";
+        [SerializeField] private string wrongSupplyNotice = "Acá no va: esta caja trae {0}";
+        [SerializeField, Tooltip("{1} = units")] private string boxName = "caja de {0} (x{1})";
+        [SerializeField, Tooltip("{1} = units")] private string boxLabel = "{0}\nx{1}";
+
+        [Header("Online shop")]
+        [SerializeField] private string openShopLabel = "Usar la PC";
+        [SerializeField] private string shopTitle = "Insumos online";
+        [SerializeField, Tooltip("{0} = money")] private string shopBalance = "Tenés ${0}";
+        [SerializeField, Tooltip("{0} = pack, {1} = units")] private string packName = "{0}  ·  x{1}";
+        [SerializeField, Tooltip("{0} = price")] private string buyLabel = "Comprar  ${0}";
+        [SerializeField] private string emergencyLabel = "Te quedaste sin nada: pedir pack de emergencia (gratis)";
+        [SerializeField] private string closeLabel = "Cerrar  [Esc]";
+        [SerializeField] private string notEnoughMoneyNotice = "No te alcanza la plata";
+        [SerializeField] private string orderDeliveredNotice = "¡Llegó tu pedido! Está afuera, al lado de la puerta";
+
+        [Header("Pause and saving")]
+        [SerializeField] private string pauseTitle = "Pausa";
+        [SerializeField] private string continueLabel = "Seguir  [Esc]";
+        [SerializeField] private string saveLabel = "Guardar  [F5]";
+        [SerializeField] private string newGameLabel = "Empezar de cero";
+        [SerializeField, Tooltip("Shown after the first press, so nobody loses their game by accident.")]
+        private string confirmNewGameLabel = "¿Seguro? Se borra lo guardado";
+        [SerializeField] private string gameSavedNotice = "Partida guardada";
+        [SerializeField] private string saveFailedNotice = "No se pudo guardar la partida";
+
         [Header("HUD")]
         [SerializeField, Tooltip("{0} = money, {1} = research points")] private string walletReadout = "${0}  ·  {1} IP";
 
@@ -104,6 +134,21 @@ namespace PyroCrafter.Data
         public string SellLabel => sellLabel;
         public string NeedsFireworkHint => needsFireworkHint;
         public string NotApprovedNotice => notApprovedNotice;
+        public string RefillLabel => refillLabel;
+        public string AlreadyFullHint => alreadyFullHint;
+        public string OpenShopLabel => openShopLabel;
+        public string ShopTitle => shopTitle;
+        public string EmergencyLabel => emergencyLabel;
+        public string CloseLabel => closeLabel;
+        public string NotEnoughMoneyNotice => notEnoughMoneyNotice;
+        public string OrderDeliveredNotice => orderDeliveredNotice;
+        public string PauseTitle => pauseTitle;
+        public string ContinueLabel => continueLabel;
+        public string SaveLabel => saveLabel;
+        public string NewGameLabel => newGameLabel;
+        public string ConfirmNewGameLabel => confirmNewGameLabel;
+        public string GameSavedNotice => gameSavedNotice;
+        public string SaveFailedNotice => saveFailedNotice;
         public string BookTitle => bookTitle;
         public string GuidesHeader => guidesHeader;
         public string ApprovedHeader => approvedHeader;
@@ -116,6 +161,14 @@ namespace PyroCrafter.Data
         public string FormatInteract(string label) => string.Format(interactPrompt, label);
         public string FormatHold(string label) => string.Format(holdPrompt, label);
         public string FormatJar(string chemicalName) => string.Format(jarName, chemicalName);
+        public string FormatSupply(string supply, int units, int capacity) => string.Format(supplyName, supply, units, capacity);
+        public string FormatOutOfStock(string material) => string.Format(outOfStockHint, material);
+        public string FormatWrongSupply(string material) => string.Format(wrongSupplyNotice, material);
+        public string FormatBoxName(string material, int units) => string.Format(boxName, material, units);
+        public string FormatBoxLabel(string material, int units) => string.Format(boxLabel, Capitalize(material), units);
+        public string FormatShopBalance(int money) => string.Format(shopBalance, money);
+        public string FormatPack(string pack, int units) => string.Format(packName, pack, units);
+        public string FormatBuy(int price) => string.Format(buyLabel, price);
         public string FormatUntested(string productName) => string.Format(untestedProduct, productName);
         public string FormatApproved(string productName) => string.Format(approvedProduct, productName);
         public string FormatApproval(string productName, int points) =>

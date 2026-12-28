@@ -1,39 +1,103 @@
 using DG.Tweening;
+using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using PyroCrafter.World;
 using UnityEngine;
 
 namespace PyroCrafter.Workshop
 {
-    /// <summary>A material on the desk: a cardboard, a jar of powder or a fuse, depending on its component.</summary>
-    public sealed class CraftPart : CarryableProp
+    /// <summary>
+    /// A material on the desk: a cardboard, a jar of powder or a fuse, depending on its component.
+    /// It stands for the whole supply, so it cannot be picked up once that runs out, and boxes refill it.
+    /// </summary>
+    public sealed class CraftPart : CarryableProp, IInteractable
     {
         private const float PourTilt = 115f;
         private const float PourSeconds = 0.13f;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly Color EmptyColor = new(0.45f, 0.45f, 0.45f);
 
         [SerializeField] private CraftComponentSO component;
         [SerializeField] private GameTextSO texts;
+        [SerializeField] private GameSession session;
+        [SerializeField] private AudioService sounds;
         [SerializeField, Tooltip("Child with the mesh. Only this moves when pouring, so physics is never involved.")]
         private Transform visual;
 
+        private string _name;
         private string _displayName;
+        private string _outOfStockHint;
+        private MeshRenderer _renderer;
+        private MaterialPropertyBlock _emptyLook;
         private Vector3 _supplyPosition;
         private Quaternion _supplyRotation;
         private Quaternion _visualRotation;
 
         public CraftComponentSO Component => component;
+        public bool IsOutOfStock { get; private set; }
+
+        /// <summary>What to tell the player when there is none left.</summary>
+        public string OutOfStockHint => _outOfStockHint;
         public override string DisplayName => _displayName;
 
         protected override void Awake()
         {
             base.Awake();
-            _displayName = component is ChemicalSO ? texts.FormatJar(component.DisplayName) : component.DisplayName;
+            _name = component is ChemicalSO ? texts.FormatJar(component.DisplayName) : component.DisplayName;
+            _outOfStockHint = texts.FormatOutOfStock(component.DisplayName);
+            _renderer = visual.GetComponent<MeshRenderer>();
+            _emptyLook = new MaterialPropertyBlock();
+            _emptyLook.SetColor(BaseColor, EmptyColor);
             _supplyPosition = transform.position;
             _supplyRotation = transform.rotation;
             _visualRotation = visual.localRotation;
         }
 
-        /// <summary>Materials are unlimited in Phase 1, so a used one reappears where it started.</summary>
+        private void OnEnable()
+        {
+            session.Stock.Changed += Refresh;
+            Refresh();
+        }
+
+        private void OnDisable() => session.Stock.Changed -= Refresh;
+
+        /// <summary>Only speaks up for boxes and when empty. Otherwise it is just something to pick up.</summary>
+        public Interaction GetInteraction(ICarryable heldItem)
+        {
+            if (heldItem is SupplyBox box)
+                return box.Component == component && session.Stock.UnitsOf(component) == component.StockCapacity
+                    ? Interaction.Blocked(texts.AlreadyFullHint)
+                    : Interaction.Tap(texts.RefillLabel);
+            return heldItem == null && IsOutOfStock ? Interaction.Blocked(_outOfStockHint) : Interaction.None;
+        }
+
+        public bool Interact(ICarryable heldItem)
+        {
+            if (heldItem is not SupplyBox box) return false;
+            switch (box.RefillInto(session.Stock, component))
+            {
+                case RefillResult.WrongSupply:
+                    EventBus.Publish(new NoticeRaised(texts.FormatWrongSupply(box.Component.DisplayName)));
+                    break;
+                case RefillResult.Refilled:
+                    sounds.PlayOnce(SoundId.Refill, transform.position);
+                    break;
+            }
+
+            return box.Units == 0;
+        }
+
+        // Rebuilt only when the stock changes, because the prompt reads the name every frame.
+        private void Refresh()
+        {
+            var units = session.Stock.UnitsOf(component);
+            IsOutOfStock = units == 0;
+            _displayName = texts.FormatSupply(_name, units, component.StockCapacity);
+            _renderer.SetPropertyBlock(IsOutOfStock ? _emptyLook : null);
+        }
+
+        /// <summary>The next piece takes the place of the one just used.</summary>
         public void ReturnToSupply() => Drop(_supplyPosition, _supplyRotation);
 
         /// <summary>Tips the jar over a point and brings it back to the hand. Purely visual.</summary>

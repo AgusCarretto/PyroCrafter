@@ -8,16 +8,27 @@ namespace PyroCrafter.Economy
     public sealed class GameSession : MonoBehaviour
     {
         [SerializeField] private GameTextSO texts;
+        [SerializeField] private ComponentCatalogSO catalog;
 
-        public Wallet Wallet { get; } = new();
-        public ProductRegistry Products { get; } = new();
+        public Wallet Wallet { get; private set; } = new();
+        public ProductRegistry Products { get; private set; } = new();
+        public SupplyStock Stock { get; private set; } = new();
 
         private void OnEnable() => EventBus.Subscribe<FireworkTested>(OnFireworkTested);
 
         private void OnDisable() => EventBus.Unsubscribe<FireworkTested>(OnFireworkTested);
 
         // In Start because by then every view has subscribed.
-        private void Start() => Wallet.PublishBalance();
+        private void Start()
+        {
+            Wallet.PublishBalance();
+            foreach (var signature in Products.ApprovedSignatures)
+                if (catalog.ReadRecipe(signature) is { } recipe) EventBus.Publish(new RecipeApproved(recipe));
+        }
+
+        /// <summary>Continues a saved game. Only valid while the scene is waking up, before anyone reads the state.</summary>
+        public void Restore(Wallet wallet, ProductRegistry products, SupplyStock stock) =>
+            (Wallet, Products, Stock) = (wallet, products, stock);
 
         private void OnFireworkTested(FireworkTested test)
         {

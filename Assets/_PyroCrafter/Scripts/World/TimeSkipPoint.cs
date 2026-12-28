@@ -16,8 +16,14 @@ namespace PyroCrafter.World
 
         public bool Interact(ICarryable heldItem)
         {
-            if (cycle.IsDay) cycle.SkipToNight();
-            else cycle.SleepUntilMorning();
+            if (cycle.IsDay)
+            {
+                cycle.SkipToNight();
+                return false;
+            }
+
+            cycle.SleepUntilMorning();
+            EventBus.Publish(new PlayerSlept());
             return false;
         }
     }

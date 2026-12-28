@@ -64,16 +64,41 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El NavMesh cubre solo la vereda y lo hornea `Phase1SceneBuilder` en `Scenes/Neighborhood/NavMesh.asset`.
   `autoSyncTransforms` está apagado: sin `Physics.SyncTransforms()` antes de hornear, sale vacío.
 
+## Insumos, tienda y reparto
+
+- `SupplyStock` (en `GameSession`) guarda cuánto queda de cada insumo. La capacidad está en cada componente (`stockCapacity`)
+  y una partida nueva arranca con todo lleno.
+- Se descuenta al usar: el cartón al ponerlo en la base, la pólvora por dosis y la mecha al colocarla.
+- El descarte devuelve toda la pólvora, y el cartón solo si el tubo no estaba cerrado.
+- La UI nunca vende: pide con `PackRequested` y `SupplyShop` decide. Precios y packs están en `Data/Packs` y `ShopConfig`.
+- **Sin softlock:** el pack de emergencia aparece si falta un insumo, no hay cajas de ese insumo y la plata no alcanza
+  para *su* pack, y no queda ningún fosforito aprobado para vender. Compararlo con el pack más barato dejaría trabado a quien solo puede pagar otra cosa.
+- `DeliveryPoint` crea las cajas junto a la puerta y sabe cuáles siguen en juego. `SupplyBatch` tiene la regla de recarga.
+- Toda pantalla que use el mouse publica `ModalToggled`: frena al jugador y libera el cursor. `PauseMenuView` es dueña de `Esc`.
+
+## Guardado
+
+- `SaveService` corre antes que todo (`DefaultExecutionOrder(-100)`): carga al abrir la escena y guarda con `F5`,
+  desde el menú de pausa, al dormir y al cambiar de día.
+- `SaveFile` escribe a un temporal y reemplaza. Un archivo dañado se aparta como `save.json.unreadable` y empieza partida nueva.
+- Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
+  el sentido, subir `CurrentVersion` y convertir. Agregar un campo no lo necesita.
+- Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
+- También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
+  a medio armar en la mesa. Uno encendido no se guarda.
+- Los tests abren la escena con `TestScene.LoadNewGame()`, que usa otra carpeta: nunca tocar la partida del jugador.
+
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
+  `Pause` = `Esc`. `QuickSave` = `F5`.
 - `Tab` queda reservado para el árbol de habilidades: no asignarlo.
 - `IInteractable.GetInteraction` se consulta por frame: no puede generar allocations.
 
 ## Arquitectura
 
 - Todo vive en `Assets/_PyroCrafter/`. Namespace `PyroCrafter.<Área>`: Core, Data, Workshop,
-  Pyrotechnics, Packaging, NPC, Economy, World, UI, Editor.
+  Pyrotechnics, Packaging, NPC, Economy, World, Save, UI, Editor.
 - Assemblies: `PyroCrafter.Core` (Core + Data) ← `PyroCrafter.Gameplay` ← Editor y Tests; `PyroCrafter.Core` ← `PyroCrafter.UI`.
   UI nunca referencia Gameplay: solo escucha eventos.
 - Las áreas se comunican con `EventBus` y los structs de `GameEvents`.
@@ -124,8 +149,22 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 ## Fase 1: parámetros aprobados y pendientes
 
-- Materiales gratis e ilimitados. Guardado JSON recién al inicio de la Fase 2.
 - Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
 - 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop, campanita y cobro.
 - DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` usa el núcleo
   y `PyroCrafter.UI` referencia también los módulos.
+
+## Roadmap acordado (Fase 2 en adelante)
+
+- **Productos por etapas**, con 3 versiones por etapa al inicio:
+  1. **Fosforito:** 1, 2 o 3 explosiones, en la mesa actual.
+  2. **Bomba:** plástico y una luz de color en la punta antes de explotar. 3 versiones, en un banco o sala ampliada.
+  3. **Cañita voladora:** A tranqui, B silbadora y C lluvia en el cielo. Estación nueva.
+  4. Más adelante, volcanes y tortas.
+- **Árbol de habilidades** visto desde arriba, en `Tab`, con 3 ramas:
+  - *Productos/Taller.*
+  - *Eficiencia/Tienda:* velocidad, capacidad de carga 1 → 2 → 3, y desbloquear y ampliar **estantes** con grilla para exhibir.
+  - *Empleados:* vendedor vía `IStandOperator`, armadores por estación que solo fabrican recetas aprobadas, y logístico.
+- **Encendedor animado (DOTween):** los arrojadizos (fosforitos, bombas) se podrán encender en la mano y lanzar;
+  los de suelo o direccionales (cañitas, volcanes, tortas) se encienden apoyados, con `F`.
+- La mezcla sigue siendo libre: se desbloquean piezas y dosis, nunca recetas cerradas.

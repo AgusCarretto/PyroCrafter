@@ -14,4 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.FuseSO
   id: green_fuse
   displayName: mecha corta
+  stockCapacity: 10
   burnSeconds: 2

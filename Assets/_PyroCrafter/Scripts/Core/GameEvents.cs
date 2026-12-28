@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PyroCrafter.Data;
 using UnityEngine;
 
@@ -47,7 +48,10 @@ namespace PyroCrafter.Core
         public FireworkTested(FireworkRecipe recipe, Vector3 position) => (Recipe, Position) = (recipe, position);
     }
 
-    /// <summary>A recipe may now be sold. Published once per recipe, after its first good test.</summary>
+    /// <summary>
+    /// A recipe may now be sold. Published once per recipe, after its first good test,
+    /// and again when a saved game that had it approved is loaded.
+    /// </summary>
     public readonly struct RecipeApproved : IGameEvent
     {
         public readonly FireworkRecipe Recipe;
@@ -83,6 +87,58 @@ namespace PyroCrafter.Core
         public readonly int Price;
 
         public SaleCompleted(FireworkRecipe recipe, int price) => (Recipe, Price) = (recipe, price);
+    }
+
+    /// <summary>The player went to bed and it is morning.</summary>
+    public readonly struct PlayerSlept : IGameEvent { }
+
+    /// <summary>The player asked to save now.</summary>
+    public readonly struct SaveRequested : IGameEvent { }
+
+    /// <summary>The player asked to forget the saved game and start over.</summary>
+    public readonly struct NewGameRequested : IGameEvent { }
+
+    /// <summary>A screen that needs the mouse opened or closed. Meanwhile the player neither walks, looks nor acts.</summary>
+    public readonly struct ModalToggled : IGameEvent
+    {
+        public readonly bool IsOpen;
+
+        public ModalToggled(bool isOpen) => IsOpen = isOpen;
+    }
+
+    /// <summary>The online shop was opened from the computer, or should close.</summary>
+    public readonly struct ShopToggled : IGameEvent
+    {
+        public readonly bool IsOpen;
+
+        public ShopToggled(bool isOpen) => IsOpen = isOpen;
+    }
+
+    /// <summary>The player pressed the buy button of a pack. The shop decides whether it is sold.</summary>
+    public readonly struct PackRequested : IGameEvent
+    {
+        public readonly SupplyPackSO Pack;
+
+        public PackRequested(SupplyPackSO pack) => Pack = pack;
+    }
+
+    /// <summary>The player asked for the free pack.</summary>
+    public readonly struct EmergencyPackRequested : IGameEvent { }
+
+    /// <summary>Whether the free pack can be claimed right now.</summary>
+    public readonly struct EmergencyPackOffered : IGameEvent
+    {
+        public readonly bool IsAvailable;
+
+        public EmergencyPackOffered(bool isAvailable) => IsAvailable = isAvailable;
+    }
+
+    /// <summary>An order went through. Each item arrives in its own box.</summary>
+    public readonly struct OrderPlaced : IGameEvent
+    {
+        public readonly IReadOnlyList<SupplyAmount> Items;
+
+        public OrderPlaced(IReadOnlyList<SupplyAmount> items) => Items = items;
     }
 
     /// <summary>The balance changed, or the game just started.</summary>

@@ -1,0 +1,172 @@
+using System.Collections.Generic;
+using PyroCrafter.Core;
+using PyroCrafter.Data;
+using PyroCrafter.Economy;
+using PyroCrafter.Pyrotechnics;
+using PyroCrafter.Workshop;
+using PyroCrafter.World;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+
+namespace PyroCrafter.Save
+{
+    /// <summary>
+    /// Loads the game when the scene starts, and saves it on request, after sleeping and whenever a day begins.
+    /// It runs before everything else, so the other components already wake up with the saved state.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    [NoAutoStaticsCleanup] // ResetFolder does it.
+    public sealed class SaveService : MonoBehaviour
+    {
+        [SerializeField] private InputActionReference quickSaveAction;
+        [SerializeField] private GameTextSO texts;
+        [SerializeField] private ComponentCatalogSO catalog;
+        [SerializeField] private GameSession session;
+        [SerializeField] private DayNightCycleManager cycle;
+        [SerializeField] private DeliveryPoint delivery;
+        [SerializeField] private AssemblyStation station;
+
+        private static string _folder;
+
+        private SaveFile _file;
+        private SaveData _loaded;
+        private int _day;
+        private bool _isSaveDue;
+
+        /// <summary>Where the save lives. Tests point it elsewhere so they never touch the player's own game.</summary>
+        public static string Folder
+        {
+            get => _folder ?? Application.persistentDataPath;
+            set => _folder = value;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetFolder() => _folder = null;
+
+        private void Awake()
+        {
+            _file = new SaveFile(Folder);
+            if (!_file.TryRead(out _loaded)) return;
+            session.Restore(_loaded.wallet, _loaded.products, _loaded.stock);
+            cycle.Restore(_loaded.clock);
+        }
+
+        private void OnEnable()
+        {
+            quickSaveAction.action.Enable();
+            quickSaveAction.action.performed += OnQuickSave;
+            EventBus.Subscribe<SaveRequested>(OnSaveRequested);
+            EventBus.Subscribe<NewGameRequested>(OnNewGameRequested);
+            EventBus.Subscribe<PlayerSlept>(OnPlayerSlept);
+            EventBus.Subscribe<TimeChanged>(OnTimeChanged);
+        }
+
+        private void OnDisable()
+        {
+            quickSaveAction.action.performed -= OnQuickSave;
+            EventBus.Unsubscribe<SaveRequested>(OnSaveRequested);
+            EventBus.Unsubscribe<NewGameRequested>(OnNewGameRequested);
+            EventBus.Unsubscribe<PlayerSlept>(OnPlayerSlept);
+            EventBus.Unsubscribe<TimeChanged>(OnTimeChanged);
+        }
+
+        // Not in Awake: boxes and fireworks need the rest of the scene to be awake.
+        private void Start()
+        {
+            if (_loaded == null) return;
+            foreach (var box in _loaded.boxes)
+            {
+                var component = catalog.Find(box.componentId);
+                if (component != null && box.units > 0)
+                    delivery.Place(component, box.units, box.position, Quaternion.Euler(0f, box.yaw, 0f));
+            }
+
+            foreach (var firework in _loaded.fireworks)
+                if (catalog.ReadRecipe(firework.signature) is { } recipe)
+                    station.RestoreFirework(recipe, firework.position, firework.rotation);
+            RestoreStation(_loaded.station);
+            _loaded = null;
+        }
+
+        // Anything the catalog no longer knows is left out, like with boxes and fireworks.
+        private void RestoreStation(SavedStation saved)
+        {
+            if (saved.step is < AssemblyStep.Flat or > AssemblyStep.Sealed || catalog.Find(saved.shellId) is not ShellSO shell)
+                return;
+
+            var doses = new List<ChemicalDose>();
+            foreach (var dose in saved.doses)
+                if (dose.count > 0 && catalog.Find(dose.chemicalId) is ChemicalSO chemical)
+                    doses.Add(new ChemicalDose(chemical, dose.count));
+            station.RestoreWork(saved.step, shell, doses);
+        }
+
+        // Sleeping past midnight is two reasons to save at once. Waiting for the end of the frame makes it a single one.
+        private void LateUpdate()
+        {
+            if (_isSaveDue) Save();
+        }
+
+        public void Save()
+        {
+            _isSaveDue = false;
+            var isSaved = _file.TryWrite(Capture());
+            EventBus.Publish(new NoticeRaised(isSaved ? texts.GameSavedNotice : texts.SaveFailedNotice));
+        }
+
+        /// <summary>Forgets the saved game and starts over.</summary>
+        public void StartNewGame()
+        {
+            _file.Delete();
+            SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        private SaveData Capture()
+        {
+            var data = new SaveData
+            {
+                wallet = session.Wallet, products = session.Products, stock = session.Stock, clock = cycle.Clock
+            };
+            foreach (var box in delivery.Boxes)
+                data.boxes.Add(new SavedBox
+                {
+                    componentId = box.Component.Id, units = box.Units,
+                    position = box.transform.position, yaw = box.transform.eulerAngles.y
+                });
+            foreach (var firework in FindObjectsByType<FireworkItem>())
+            {
+                // Halfway through its fuse there is nothing left to keep.
+                if (firework.IsLit) continue;
+                data.fireworks.Add(new SavedFirework
+                {
+                    signature = firework.Recipe.RecipeSignature,
+                    position = firework.transform.position, rotation = firework.transform.rotation
+                });
+            }
+
+            if (station.Step == AssemblyStep.Empty) return data;
+            data.station.step = station.Step;
+            data.station.shellId = station.Shell.Id;
+            foreach (var dose in station.Doses)
+                data.station.doses.Add(new SavedDose { chemicalId = dose.Chemical.Id, count = dose.Count });
+            return data;
+        }
+
+        private void OnTimeChanged(TimeChanged now)
+        {
+            // The first one only tells which day the game starts on.
+            if (_day != 0 && now.Day != _day) _isSaveDue = true;
+            _day = now.Day;
+        }
+
+        private void OnPlayerSlept(PlayerSlept _) => _isSaveDue = true;
+
+        private void OnSaveRequested(SaveRequested _) => Save();
+
+        private void OnQuickSave(InputAction.CallbackContext _) => Save();
+
+        private void OnNewGameRequested(NewGameRequested _) => StartNewGame();
+    }
+}

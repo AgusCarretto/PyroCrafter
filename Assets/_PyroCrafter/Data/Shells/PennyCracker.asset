@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ShellSO
   id: penny_cracker
   displayName: "cart\xF3n chico"
+  stockCapacity: 10
   productName: fosforito
   value: 3
   maxDoses: 3

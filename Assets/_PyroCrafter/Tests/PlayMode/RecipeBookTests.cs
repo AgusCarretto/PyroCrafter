@@ -5,7 +5,6 @@ using PyroCrafter.Workshop;
 using PyroCrafter.Data;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace PyroCrafter.Tests
@@ -18,7 +17,7 @@ namespace PyroCrafter.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
         }
 
         [UnityTest]

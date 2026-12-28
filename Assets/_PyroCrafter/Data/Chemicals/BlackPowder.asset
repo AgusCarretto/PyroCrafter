@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ChemicalSO
   id: black_powder
   displayName: "p\xF3lvora negra"
+  stockCapacity: 20
   sparkColor: {r: 4, g: 2.2, b: 0.6, a: 1}
   value: 2
   discoveryPoints: 5

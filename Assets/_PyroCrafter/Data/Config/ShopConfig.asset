@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a17851b891d871d4eb1e6343066bb214, type: 3}
+  m_Name: ShopConfig
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ShopConfigSO
+  packs:
+  - {fileID: 11400000, guid: 612f3ddf81668ae4fa67d96efc7fca64, type: 2}
+  - {fileID: 11400000, guid: ed86d7961fb40d843bcdf1283be5119f, type: 2}
+  - {fileID: 11400000, guid: aee395a21c3c6b742a65ed313992b48b, type: 2}
+  emergencyPack:
+  - component: {fileID: 11400000, guid: 02b154498ecf52c4e83a018a18d0b19a, type: 2}
+    units: 2
+  - component: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+    units: 2
+  - component: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
+    units: 2

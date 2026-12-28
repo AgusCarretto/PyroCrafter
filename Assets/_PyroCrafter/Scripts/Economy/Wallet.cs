@@ -20,6 +20,15 @@ namespace PyroCrafter.Economy
             PublishBalance();
         }
 
+        /// <returns>False, leaving the balance as it was, if there is not enough.</returns>
+        public bool TrySpend(int amount)
+        {
+            if (amount > money) return false;
+            money -= amount;
+            PublishBalance();
+            return true;
+        }
+
         public void AddResearchPoints(int amount)
         {
             researchPoints += amount;

@@ -38,13 +38,21 @@ namespace PyroCrafter.Workshop
         public event Action TubeSealed;
         public event Action<FireworkItem> FuseAttached;
         public event Action Discarded;
+        public event Action Restored;
 
         public AssemblyStep Step { get; private set; }
         public int DoseCount { get; private set; }
 
+        /// <summary>The cardboard being worked on, or null.</summary>
+        public ShellSO Shell => _shell;
+        public IReadOnlyList<ChemicalDose> Doses => _doses;
+
         public Interaction GetInteraction(ICarryable heldItem)
         {
-            var component = heldItem is CraftPart part ? part.Component : null;
+            var part = heldItem as CraftPart;
+            if (part != null && part.IsOutOfStock) return Interaction.Blocked(part.OutOfStockHint);
+
+            var component = part != null ? part.Component : null;
             switch (Step)
             {
                 case AssemblyStep.Empty:
@@ -95,17 +103,50 @@ namespace PyroCrafter.Workshop
             }
         }
 
-        /// <summary>Throws away whatever is on the station.</summary>
+        /// <summary>
+        /// Takes apart whatever is on the station. All the powder goes back to the jar, and the cardboard too
+        /// unless the tube was already sealed.
+        /// </summary>
         public void Discard()
         {
             if (Step == AssemblyStep.Empty) return;
+            foreach (var dose in _doses) session.Stock.Add(dose.Chemical, dose.Count);
+            if (Step != AssemblyStep.Sealed) session.Stock.Add(_shell, 1);
             Clear();
             Discarded?.Invoke();
+        }
+
+        /// <summary>Puts back a finished firework from a saved game.</summary>
+        public void RestoreFirework(FireworkRecipe recipe, Vector3 position, Quaternion rotation) =>
+            Create(recipe).Drop(position, rotation);
+
+        /// <summary>Puts back work in progress from a saved game. Its materials were already paid for.</summary>
+        public void RestoreWork(AssemblyStep step, ShellSO shell, IEnumerable<ChemicalDose> doses)
+        {
+            Clear();
+            _shell = shell;
+            Step = step;
+            foreach (var dose in doses)
+            {
+                _doses.Add(dose);
+                DoseCount += dose.Count;
+            }
+
+            if (Step == AssemblyStep.Open) PublishLoad();
+            Restored?.Invoke();
+        }
+
+        private FireworkItem Create(FireworkRecipe recipe)
+        {
+            var firework = Instantiate(recipe.Shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
+            firework.Initialize(recipe, session.Products.StatusOf(recipe), testZone);
+            return firework;
         }
 
         private void PlaceCardboard(CraftPart cardboard)
         {
             _shell = (ShellSO)cardboard.Component;
+            session.Stock.TryTake(_shell);
             cardboard.ReturnToSupply();
             Step = AssemblyStep.Flat;
             CardboardPlaced?.Invoke();
@@ -120,6 +161,7 @@ namespace PyroCrafter.Workshop
 
         private void AddDose(CraftPart jar)
         {
+            session.Stock.TryTake(jar.Component);
             ChemicalDose.AddTo(_doses, (ChemicalSO)jar.Component);
             DoseCount++;
             jar.Pour(pourPoint.position);
@@ -136,10 +178,10 @@ namespace PyroCrafter.Workshop
         private void AttachFuse(CraftPart fuse)
         {
             var recipe = new FireworkRecipe(_shell, _doses, (FuseSO)fuse.Component);
+            session.Stock.TryTake(fuse.Component);
             fuse.ReturnToSupply();
 
-            var firework = Instantiate(_shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
-            firework.Initialize(recipe, session.Products.StatusOf(recipe), testZone);
+            var firework = Create(recipe);
             firework.PlaceOn(FindFreeOutput(), output.rotation);
 
             Clear();

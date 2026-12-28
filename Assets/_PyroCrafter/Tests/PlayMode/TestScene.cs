@@ -1,0 +1,21 @@
+using System.IO;
+using PyroCrafter.Save;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace PyroCrafter.Tests
+{
+    /// <summary>Opens the real scene with a save folder of its own, so tests never read or overwrite the player's game.</summary>
+    internal static class TestScene
+    {
+        public static AsyncOperation LoadNewGame()
+        {
+            SaveService.Folder = Path.Combine(Application.temporaryCachePath, "PlayModeTests");
+            if (Directory.Exists(SaveService.Folder)) Directory.Delete(SaveService.Folder, true);
+            return Reload();
+        }
+
+        /// <summary>Like closing the game and opening it again.</summary>
+        public static AsyncOperation Reload() => SceneManager.LoadSceneAsync("Neighborhood");
+    }
+}

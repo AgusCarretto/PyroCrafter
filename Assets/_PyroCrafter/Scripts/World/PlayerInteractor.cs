@@ -37,21 +37,40 @@ namespace PyroCrafter.World
         private PlayerAction _shownAction;
         private string _shownSubject;
         private bool _shownIgnite;
+        private bool _isModalOpen;
+        private int _modalClosedFrame = -1;
 
         private void OnEnable()
         {
             interactAction.action.Enable();
             igniteAction.action.Enable();
+            EventBus.Subscribe<ModalToggled>(OnModalToggled);
         }
 
         private void OnDisable()
         {
+            EventBus.Unsubscribe<ModalToggled>(OnModalToggled);
+            StopActing();
+        }
+
+        private void OnModalToggled(ModalToggled modal)
+        {
+            _isModalOpen = modal.IsOpen;
+            if (modal.IsOpen) StopActing();
+            else _modalClosedFrame = Time.frameCount;
+        }
+
+        private void StopActing()
+        {
             EndHold();
+            ForgetAim();
             ShowPrompt(PlayerAction.None, null, false);
         }
 
         private void Update()
         {
+            // The press that closes a screen must not also act on whatever is behind it.
+            if (_isModalOpen || _modalClosedFrame == Time.frameCount) return;
             UpdateAim();
 
             var interaction = _aimedInteractable?.GetInteraction(_heldItem) ?? Interaction.None;

@@ -5,7 +5,6 @@ using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Workshop;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace PyroCrafter.Tests
@@ -21,7 +20,7 @@ namespace PyroCrafter.Tests
         {
             _prompt = string.Empty;
             EventBus.Subscribe<InteractionPromptChanged>(OnPrompt);
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
             yield return null;
             _jar = Object.FindObjectsByType<CraftPart>().Single(part => part.Component is ChemicalSO).transform;
         }

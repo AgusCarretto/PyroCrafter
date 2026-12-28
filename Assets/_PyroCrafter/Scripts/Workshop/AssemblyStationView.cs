@@ -24,6 +24,7 @@ namespace PyroCrafter.Workshop
             station.TubeSealed += OnTubeSealed;
             station.FuseAttached += OnFuseAttached;
             station.Discarded += OnDiscarded;
+            station.Restored += OnRestored;
             Show(null);
         }
 
@@ -35,6 +36,7 @@ namespace PyroCrafter.Workshop
             station.TubeSealed -= OnTubeSealed;
             station.FuseAttached -= OnFuseAttached;
             station.Discarded -= OnDiscarded;
+            station.Restored -= OnRestored;
         }
 
         private void OnCardboardPlaced() => Show(flatCardboard);
@@ -59,6 +61,24 @@ namespace PyroCrafter.Workshop
         private void OnFuseAttached(FireworkItem firework) => Show(null);
 
         private void OnDiscarded() => Show(null);
+
+        // Replays the steps up to where the work was left.
+        private void OnRestored()
+        {
+            switch (station.Step)
+            {
+                case AssemblyStep.Flat:
+                    OnCardboardPlaced();
+                    break;
+                case AssemblyStep.Open:
+                    OnRolled();
+                    if (station.DoseCount > 0) OnDoseAdded(station.DoseCount);
+                    break;
+                case AssemblyStep.Sealed:
+                    OnTubeSealed();
+                    break;
+            }
+        }
 
         private void Show(Transform current)
         {

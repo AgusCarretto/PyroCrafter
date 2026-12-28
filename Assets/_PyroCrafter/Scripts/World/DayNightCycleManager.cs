@@ -19,16 +19,17 @@ namespace PyroCrafter.World
         [SerializeField] private Volume nightVolume;
         [SerializeField, Tooltip("Switched on at dusk and off at dawn.")] private GameObject[] nightLamps;
 
-        private GameClock _clock;
         private Material _sky;
         private int _publishedMinute = -1;
         private bool _publishedIsDay;
 
-        public bool IsDay => config.IsDay(_clock.Hour);
+        public GameClock Clock { get; private set; }
+        public bool IsDay => config.IsDay(Clock.Hour);
 
         private void Awake()
         {
-            _clock = new GameClock(config.StartHour);
+            // A saved game sets it before this runs.
+            Clock ??= new GameClock(config.StartHour);
             // A copy, because darkening the original would change the asset itself.
             _sky = new Material(RenderSettings.skybox);
             RenderSettings.skybox = _sky;
@@ -39,11 +40,14 @@ namespace PyroCrafter.World
 
         private void Update()
         {
-            _clock.Advance(Time.deltaTime * config.HoursPerSecond);
+            Clock.Advance(Time.deltaTime * config.HoursPerSecond);
             Refresh();
         }
 
         private void OnDestroy() => Destroy(_sky);
+
+        /// <summary>Continues from a saved time. Only valid while the scene is waking up.</summary>
+        public void Restore(GameClock clock) => Clock = clock;
 
         public void SkipToNight() => JumpTo(config.SkipToNightHour);
 
@@ -78,25 +82,25 @@ namespace PyroCrafter.World
 
         private void JumpTo(float hour)
         {
-            _clock.SkipTo(hour);
+            Clock.SkipTo(hour);
             Refresh();
         }
 
         private void Refresh()
         {
-            ShowHour(_clock.Hour);
+            ShowHour(Clock.Hour);
             PublishTime();
         }
 
         private void PublishTime()
         {
-            var minute = _clock.MinuteOfDay;
+            var minute = Clock.MinuteOfDay;
             var isDay = IsDay;
             if (minute == _publishedMinute && isDay == _publishedIsDay) return;
 
             _publishedMinute = minute;
             _publishedIsDay = isDay;
-            EventBus.Publish(new TimeChanged(_clock.Day, minute / 60, minute % 60, isDay));
+            EventBus.Publish(new TimeChanged(Clock.Day, minute / 60, minute % 60, isDay));
         }
     }
 }

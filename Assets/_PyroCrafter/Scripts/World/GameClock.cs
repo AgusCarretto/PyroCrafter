@@ -17,6 +17,8 @@ namespace PyroCrafter.World
 
         public int Day => day;
         public float Hour => (float)hour;
+        /// <summary>False only for a damaged save.</summary>
+        public bool IsValid => day >= 1 && hour is >= 0.0 and < HoursPerDay;
         public int MinuteOfDay => (int)(hour * 60.0);
 
         public void Advance(double hours)

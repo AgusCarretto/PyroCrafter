@@ -15,13 +15,13 @@ namespace PyroCrafter.Pyrotechnics
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
         private TestZone _testZone;
-        private bool _isLit;
 
         public FireworkRecipe Recipe { get; private set; }
         public ProductStatus Status { get; private set; }
+        public bool IsLit { get; private set; }
         public Transform FuseTip => fuseTip;
         public override string DisplayName => _displayName;
-        public bool CanIgnite => !_isLit && !IsHeld && _testZone.Contains(transform.position);
+        public bool CanIgnite => !IsLit && !IsHeld && _testZone.Contains(transform.position);
 
         private void OnEnable() => EventBus.Subscribe<RecipeApproved>(OnRecipeApproved);
 
@@ -38,14 +38,14 @@ namespace PyroCrafter.Pyrotechnics
 
         public void Ignite()
         {
-            if (_isLit) return;
+            if (IsLit) return;
             if (!CanIgnite)
             {
                 EventBus.Publish(new NoticeRaised(texts.IgniteInYardNotice));
                 return;
             }
 
-            _isLit = true;
+            IsLit = true;
             // Out of reach from here on: a burning fuse means stepping back, not picking it up.
             gameObject.layer = GameLayers.Default;
             _testZone.StartTest(this);

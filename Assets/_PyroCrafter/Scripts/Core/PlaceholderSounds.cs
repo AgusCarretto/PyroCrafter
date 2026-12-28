@@ -22,6 +22,8 @@ namespace PyroCrafter.Core
             SoundId.HarshBurst => Render(sound, 0.75f, HarshBurst),
             SoundId.StandBell => Render(sound, 1.2f, StandBell),
             SoundId.CashIn => Render(sound, 0.45f, CashIn),
+            SoundId.Purchase => Render(sound, 0.6f, Purchase),
+            SoundId.Refill => Render(sound, 0.35f, Refill),
             _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
         };
 
@@ -77,6 +79,14 @@ namespace PyroCrafter.Core
         // Two quick rising notes, so it never gets mistaken for the bell.
         private static float CashIn(float time, float noise, float previousNoise) =>
             0.5f * (Chime(time, 1568f, 18f) + Chime(time - 0.09f, 2093f, 12f));
+
+        // Three soft steps up, like an order confirmation on a website.
+        private static float Purchase(float time, float noise, float previousNoise) =>
+            0.4f * (Chime(time, 660f, 10f) + Chime(time - 0.1f, 830f, 10f) + Chime(time - 0.2f, 990f, 8f));
+
+        // Rattling grains that settle.
+        private static float Refill(float time, float noise, float previousNoise) =>
+            (noise - previousNoise) * 0.5f * Mathf.Abs(Mathf.Sin(Tau * 9f * time)) * Mathf.Exp(-7f * time);
 
         // The second partial is out of tune on purpose: that is what makes it sound like metal.
         private static float Chime(float time, float pitch, float decay) => time < 0f ? 0f

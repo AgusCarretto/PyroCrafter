@@ -7,7 +7,6 @@ using PyroCrafter.Economy;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.Workshop;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace PyroCrafter.Tests
@@ -23,7 +22,7 @@ namespace PyroCrafter.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
             var parts = Object.FindObjectsByType<CraftPart>();
             _cardboard = parts.Single(p => p.Component is ShellSO);
             _jar = parts.Single(p => p.Component is ChemicalSO);

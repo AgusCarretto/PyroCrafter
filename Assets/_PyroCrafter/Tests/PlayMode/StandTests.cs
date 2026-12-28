@@ -13,7 +13,6 @@ using PyroCrafter.World;
 using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -34,7 +33,7 @@ namespace PyroCrafter.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
             yield return null;
             _stand = Object.FindAnyObjectByType<StandController>();
             _pedestrian = Object.FindAnyObjectByType<PedestrianAgent>();

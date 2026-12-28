@@ -9,7 +9,10 @@ namespace PyroCrafter.Data
         private string id;
         [SerializeField, Tooltip("Player-facing name, in lower case.")] private string displayName;
 
+        [SerializeField, Min(1), Tooltip("Units that fit on the desk. A new game starts full.")] private int stockCapacity = 10;
+
         public string Id => id;
         public string DisplayName => displayName;
+        public int StockCapacity => stockCapacity;
     }
 }

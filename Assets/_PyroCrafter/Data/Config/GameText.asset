@@ -49,6 +49,31 @@ MonoBehaviour:
   sellLabel: Vender
   needsFireworkHint: "Tra\xE9 un fosforito aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
+  supplyName: '{0} ({1}/{2})'
+  outOfStockHint: "Sin {0}: ped\xED en la PC"
+  refillLabel: Recargar
+  alreadyFullHint: "Ya est\xE1 lleno"
+  wrongSupplyNotice: "Ac\xE1 no va: esta caja trae {0}"
+  boxName: caja de {0} (x{1})
+  boxLabel: '{0}
+
+    x{1}'
+  openShopLabel: Usar la PC
+  shopTitle: Insumos online
+  shopBalance: "Ten\xE9s ${0}"
+  packName: "{0}  \xB7  x{1}"
+  buyLabel: Comprar  ${0}
+  emergencyLabel: 'Te quedaste sin nada: pedir pack de emergencia (gratis)'
+  closeLabel: 'Cerrar  [Esc]'
+  notEnoughMoneyNotice: No te alcanza la plata
+  orderDeliveredNotice: "\xA1Lleg\xF3 tu pedido! Est\xE1 afuera, al lado de la puerta"
+  pauseTitle: Pausa
+  continueLabel: 'Seguir  [Esc]'
+  saveLabel: 'Guardar  [F5]'
+  newGameLabel: Empezar de cero
+  confirmNewGameLabel: "\xBFSeguro? Se borra lo guardado"
+  gameSavedNotice: Partida guardada
+  saveFailedNotice: No se pudo guardar la partida
   walletReadout: "${0}  \xB7  {1} IP"
   bookTitle: Libro de recetas
   guidesHeader: "Gu\xEDas"

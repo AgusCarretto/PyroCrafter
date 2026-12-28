@@ -18,6 +18,8 @@ namespace PyroCrafter.Economy
     {
         [SerializeField] private List<string> approvedSignatures = new();
 
+        public IReadOnlyList<string> ApprovedSignatures => approvedSignatures;
+
         public ProductStatus StatusOf(FireworkRecipe recipe) =>
             approvedSignatures.Contains(recipe.RecipeSignature) ? ProductStatus.ApprovedForSale : ProductStatus.Untested;
 

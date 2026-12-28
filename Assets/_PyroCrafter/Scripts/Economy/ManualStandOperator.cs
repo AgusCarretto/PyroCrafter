@@ -32,6 +32,8 @@ namespace PyroCrafter.Economy
                 return false;
             }
 
+            // Destroying waits for the end of the frame; a save before that must not find what was just sold.
+            firework.gameObject.SetActive(false);
             Object.Destroy(firework.gameObject);
             return true;
         }

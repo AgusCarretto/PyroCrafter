@@ -1,3 +1,4 @@
+using PyroCrafter.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -31,6 +32,7 @@ namespace PyroCrafter.World
         private CharacterController _controller;
         private float _pitch;
         private float _verticalVelocity;
+        private bool _isModalOpen;
 
         private void Awake() => _controller = GetComponent<CharacterController>();
 
@@ -40,19 +42,30 @@ namespace PyroCrafter.World
             lookAction.action.Enable();
             jumpAction.action.Enable();
             sprintAction.action.Enable();
+            EventBus.Subscribe<ModalToggled>(OnModalToggled);
             SetCursorLocked(true);
         }
 
-        private void OnDisable() => SetCursorLocked(false);
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<ModalToggled>(OnModalToggled);
+            SetCursorLocked(false);
+        }
+
+        private void OnModalToggled(ModalToggled modal)
+        {
+            _isModalOpen = modal.IsOpen;
+            SetCursorLocked(!modal.IsOpen);
+        }
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus && isActiveAndEnabled) SetCursorLocked(true);
+            if (hasFocus && isActiveAndEnabled && !_isModalOpen) SetCursorLocked(true);
         }
 
         private void Update()
         {
-            Look();
+            if (!_isModalOpen) Look();
             Move();
         }
 
@@ -73,13 +86,14 @@ namespace PyroCrafter.World
 
         private void Move()
         {
-            var input = Vector2.ClampMagnitude(moveAction.action.ReadValue<Vector2>(), 1f);
+            // Gravity goes on with a screen open, so nobody is left hanging in mid-jump.
+            var input = _isModalOpen ? Vector2.zero : Vector2.ClampMagnitude(moveAction.action.ReadValue<Vector2>(), 1f);
             var speed = sprintAction.action.IsPressed() ? sprintSpeed : walkSpeed;
             var velocity = (transform.right * input.x + transform.forward * input.y) * speed;
 
             if (_controller.isGrounded)
             {
-                _verticalVelocity = jumpAction.action.WasPressedThisFrame()
+                _verticalVelocity = !_isModalOpen && jumpAction.action.WasPressedThisFrame()
                     ? Mathf.Sqrt(-2f * gravity * jumpHeight)
                     : GroundedVelocity;
             }

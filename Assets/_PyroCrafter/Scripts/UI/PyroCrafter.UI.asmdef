@@ -1,6 +1,6 @@
 {
     "name": "PyroCrafter.UI",
     "rootNamespace": "PyroCrafter",
-    "references": ["PyroCrafter.Core", "DOTween.Modules", "Unity.TextMeshPro", "UnityEngine.UI"],
+    "references": ["PyroCrafter.Core", "DOTween.Modules", "Unity.InputSystem", "Unity.TextMeshPro", "UnityEngine.UI"],
     "autoReferenced": true
 }

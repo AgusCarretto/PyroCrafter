@@ -12,7 +12,6 @@ using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -41,7 +40,7 @@ namespace PyroCrafter.Tests
             _notices.Clear();
             _tests.Clear();
             _approvals.Clear();
-            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            yield return TestScene.LoadNewGame();
             var parts = Object.FindObjectsByType<CraftPart>();
             _cardboard = parts.Single(p => p.Component is ShellSO);
             _jar = parts.Single(p => p.Component is ChemicalSO);
