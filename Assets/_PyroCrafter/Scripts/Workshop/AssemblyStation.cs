@@ -141,6 +141,16 @@ namespace PyroCrafter.Workshop
         public void RestoreFirework(FireworkRecipe recipe, Vector3 position, Quaternion rotation) =>
             Create(recipe).Drop(position, rotation);
 
+        /// <summary>The same, on a free spot of the desk.</summary>
+        public FireworkItem RestoreOnDesk(FireworkRecipe recipe)
+        {
+            var firework = Create(recipe);
+            firework.PlaceOn(FindFreeOutput(), output.rotation);
+            // So the next one already finds this spot taken.
+            Physics.SyncTransforms();
+            return firework;
+        }
+
         /// <summary>Puts back work in progress from a saved game. Its materials were already paid for.</summary>
         public void RestoreWork(AssemblyStep step, ShellSO shell, IEnumerable<List<ChemicalDose>> chambers)
         {

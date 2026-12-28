@@ -1,8 +1,12 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using PyroCrafter.Core;
+using PyroCrafter.Economy;
 using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
+using PyroCrafter.Workshop;
+using PyroCrafter.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -156,6 +160,190 @@ namespace PyroCrafter.Tests
             yield return Press(Key.W, 0.3f);
             Assert.Greater(Vector3.Distance(at, body.position), 0.3f, "walks again");
         }
+
+        [UnityTest]
+        public IEnumerator Hand_HoldsOneTwoThenThree()
+        {
+            Assert.IsNull(GameObject.Find("Hand Readout"), "hidden while empty");
+            var row = PutInARow(4);
+            yield return new WaitForSeconds(0.3f);
+
+            for (var capacity = 1; capacity <= 3; capacity++)
+            {
+                if (capacity == 2) _bench.Unlock("quick_hands", "carry_more");
+                if (capacity == 3) _bench.Unlock("carry_three");
+                yield return Aim(row[capacity - 1]);
+                yield return Press(Key.E);
+                Assert.AreEqual(capacity, Hand.Held.Count);
+                Assert.AreSame(row[capacity - 1], Hand.Held[^1], "the last one is in front");
+                Assert.AreEqual($"En mano: {capacity}/{capacity}", Readout);
+
+                // One more does not fit: E puts down the one in front, like it always did with a full hand.
+                yield return Aim(row[capacity]);
+                StringAssert.DoesNotContain("Agarrar", _prompt);
+            }
+
+            var spots = Hand.Held.Select(item => ((FireworkItem)item).transform.position).ToArray();
+            for (var i = 0; i < spots.Length; i++)
+            for (var j = i + 1; j < spots.Length; j++)
+                Assert.Greater(Vector3.Distance(spots[i], spots[j]), 0.05f, "side by side");
+            foreach (var spot in spots)
+            {
+                var onScreen = Camera.main.WorldToViewportPoint(spot);
+                Assert.IsTrue(onScreen is { x: > 0f and < 1f, y: > 0f and < 1f, z: > 0f }, $"off the screen: {onScreen}");
+            }
+
+            AllocationAssert.UpdateIsFree(Hand);
+        }
+
+        [UnityTest]
+        public IEnumerator Drop_LetsGoOfTheFrontOne_AndTheNextTakesItsPlace()
+        {
+            yield return FillTheHand(3);
+            var (first, second, third) = ((FireworkItem)Hand.Held[0], (FireworkItem)Hand.Held[1], (FireworkItem)Hand.Held[2]);
+            var front = third.transform.position;
+            yield return Press(Key.G);
+            Assert.IsFalse(third.IsHeld);
+            Assert.IsTrue(first.IsHeld && second.IsHeld);
+            Assert.AreEqual("En mano: 2/3", Readout);
+            yield return new WaitForSeconds(0.4f);
+            Assert.Less(Vector3.Distance(front, second.transform.position), 0.02f);
+            yield return new WaitForSeconds(1f);
+            Assert.Greater(third.transform.position.y, 0f, "on the ground, not under it");
+
+            yield return Press(Key.G);
+            yield return Press(Key.G);
+            Assert.IsEmpty(Hand.Held);
+            Assert.IsNull(GameObject.Find("Hand Readout"));
+            yield return Press(Key.G);
+            Assert.AreEqual(4, Object.FindObjectsByType<FireworkItem>().Length, "none lost, none twice");
+        }
+
+        [UnityTest]
+        public IEnumerator LightingAndThrowing_OnlyUseTheFrontOne()
+        {
+            yield return FillTheHand(3);
+            var items = Hand.Held.Cast<FireworkItem>().ToArray();
+            yield return Press(Key.F);
+            yield return new WaitForSeconds(0.4f);
+            CollectionAssert.AreEqual(new[] { false, false, true }, items.Select(item => item.IsLit));
+
+            yield return RightClick();
+            CollectionAssert.AreEqual(new[] { true, true, false }, items.Select(item => item.IsHeld));
+            CollectionAssert.AreEqual(items.Take(2), Hand.Held);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(items[1].IsLit, "the flame does not pass on");
+        }
+
+        [UnityTest]
+        public IEnumerator BlowingUpInTheHand_KeepsTheOthers()
+        {
+            yield return FillTheHand(2);
+            var items = Hand.Held.Cast<FireworkItem>().ToArray();
+            yield return Press(Key.F);
+            yield return new WaitForSeconds(2.6f);
+            Assert.IsTrue(items[1] == null);
+            Assert.AreSame(items[0], Hand.Held.Single());
+            Assert.IsFalse(items[0].IsLit);
+            Assert.AreEqual("En mano: 1/2", Readout);
+        }
+
+        [UnityTest]
+        public IEnumerator Boxes_NeverShareTheHand()
+        {
+            _bench.Unlock("quick_hands", "carry_more", "carry_three");
+            var delivery = Object.FindAnyObjectByType<DeliveryPoint>();
+            var box = delivery.Place(_bench.Jar.Component, 5, Yard + new Vector3(1f, 0.2f, 0f), Quaternion.identity);
+            var firework = PutInARow(1)[0];
+            yield return new WaitForSeconds(0.5f);
+
+            Assert.IsTrue(Hand.TryHold(box));
+            Assert.IsFalse(Hand.TryHold(firework), "a firework on top of a box");
+            Assert.IsNull(GameObject.Find("Hand Readout"), "it counts fireworks");
+            yield return Press(Key.G);
+            Assert.IsEmpty(Hand.Held);
+            yield return null;
+
+            Assert.IsTrue(Hand.TryHold(firework));
+            Assert.IsFalse(Hand.TryHold(box), "a box on top of a firework");
+            Assert.IsFalse(box.IsHeld);
+            Assert.AreSame(firework, Hand.Held.Single());
+        }
+
+        [UnityTest]
+        public IEnumerator Shelf_IsFilledFromTheFront_AndEmptiedWithTheHandFree()
+        {
+            _bench.Unlock("quick_hands", "carry_more", "shelves");
+            var shelf = Object.FindAnyObjectByType<StandShelves>().Shelves[0];
+            var (back, front) = (_bench.Make(1), _bench.Make(2));
+            Hand.TryHold(back);
+            Hand.TryHold(front);
+            var board = shelf.transform.position + new Vector3(0f, 0.95f, 0f);
+            yield return PlayerView.LookFrom(board + new Vector3(0f, 0.7f, -1.4f), board);
+            StringAssert.Contains("Exhibir", _prompt);
+            yield return Press(Key.E);
+            Assert.AreSame(front, shelf.ItemAt(0));
+            Assert.AreSame(back, Hand.Held.Single());
+            yield return Press(Key.E);
+            Assert.AreSame(back, shelf.ItemAt(1));
+            Assert.IsEmpty(Hand.Held);
+
+            yield return new WaitForSeconds(0.3f);
+            yield return Aim(front);
+            StringAssert.Contains("Agarrar", _prompt);
+            yield return Press(Key.E);
+            Assert.AreSame(front, Hand.Held.Single());
+            Assert.IsNull(shelf.ItemAt(0));
+            Assert.AreSame(back, shelf.ItemAt(1));
+        }
+
+        [UnityTest]
+        public IEnumerator Selling_TakesOnlyTheFrontOne()
+        {
+            _bench.Unlock("quick_hands", "carry_more");
+            var (back, front) = (_bench.Make(1), _bench.Make(2));
+            Hand.TryHold(back);
+            Hand.TryHold(front);
+            var stand = Object.FindAnyObjectByType<StandController>();
+            stand.WelcomeCustomer();
+            var counter = stand.transform.position + new Vector3(0.4f, 0.9f, -0.2f);
+            yield return PlayerView.LookFrom(counter + new Vector3(0f, 0.7f, -1.2f), counter);
+            yield return Press(Key.E);
+            Assert.IsFalse(stand.HasCustomer);
+            Assert.AreEqual(front.Recipe.SalePrice, _bench.Session.Wallet.Money);
+            Assert.AreSame(back, Hand.Held.Single());
+        }
+
+        private static PlayerInteractor Hand => Object.FindAnyObjectByType<PlayerInteractor>();
+
+        private static string Readout => GameObject.Find("Hand Readout").GetComponentInChildren<TMPro.TMP_Text>().text;
+
+        // The yard is where they can be lit.
+        private FireworkItem[] PutInARow(int count)
+        {
+            var row = new FireworkItem[count];
+            for (var i = 0; i < count; i++)
+            {
+                row[i] = _bench.Make(1);
+                row[i].PlaceOn(Yard + Vector3.right * (0.5f * i), Quaternion.identity);
+            }
+
+            return row;
+        }
+
+        private IEnumerator FillTheHand(int count)
+        {
+            _bench.Unlock("quick_hands", "carry_more");
+            if (count > 2) _bench.Unlock("carry_three");
+            var row = PutInARow(count + 1);
+            yield return new WaitForSeconds(0.2f);
+            yield return PlayerView.LookFrom(Yard + new Vector3(0f, 1.5f, 1.2f), Yard + new Vector3(0f, 1.2f, -6f));
+            for (var i = 0; i < count; i++) Assert.IsTrue(Hand.TryHold(row[i]));
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        private static IEnumerator Aim(FireworkItem item) =>
+            PlayerView.LookFrom(item.transform.position + new Vector3(0f, 1.1f, 1.1f), item.transform.position);
 
         private IEnumerator TakeInTheYard(FireworkItem firework)
         {

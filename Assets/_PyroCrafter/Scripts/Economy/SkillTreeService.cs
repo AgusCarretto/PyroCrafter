@@ -22,6 +22,14 @@ namespace PyroCrafter.Economy
         /// <summary>Multiplies the time it takes to roll and seal.</summary>
         public float HoldTimeFactor { get; private set; }
 
+        /// <summary>How many fireworks the player can hold at once.</summary>
+        public int CarryCapacity { get; private set; }
+
+        /// <summary>How many shelves there are at the stand.</summary>
+        public int ShelfCount { get; private set; }
+
+        public bool HasSeller { get; private set; }
+
         /// <param name="unlocked">Ids of the unlocked skills. Kept up to date, so it is also what gets saved.</param>
         public SkillTreeService(SkillTreeSO tree, List<string> unlocked, ProgressionService progression)
         {
@@ -67,11 +75,21 @@ namespace PyroCrafter.Economy
         {
             MaxChambers = 1;
             HoldTimeFactor = 1f;
+            CarryCapacity = 1;
+            ShelfCount = 0;
+            HasSeller = false;
             foreach (var node in _tree.Nodes)
             {
                 if (!IsUnlocked(node)) continue;
-                if (node.Effect == SkillEffect.Chambers) MaxChambers = Mathf.Max(MaxChambers, Mathf.RoundToInt(node.Amount));
-                else if (node.Effect == SkillEffect.HoldTime) HoldTimeFactor *= node.Amount;
+                var amount = Mathf.RoundToInt(node.Amount);
+                switch (node.Effect)
+                {
+                    case SkillEffect.Chambers: MaxChambers = Mathf.Max(MaxChambers, amount); break;
+                    case SkillEffect.HoldTime: HoldTimeFactor *= node.Amount; break;
+                    case SkillEffect.CarryCapacity: CarryCapacity = Mathf.Max(CarryCapacity, amount); break;
+                    case SkillEffect.Shelves: ShelfCount = Mathf.Max(ShelfCount, amount); break;
+                    case SkillEffect.Seller: HasSeller = true; break;
+                }
             }
         }
     }

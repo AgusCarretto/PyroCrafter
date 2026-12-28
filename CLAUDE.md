@@ -72,13 +72,25 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - `StandController` tiene las reglas y es el único que vende: `TrySell` consulta `ProductRegistry` y paga `FireworkRecipe.SalePrice`
   (valor de la carcasa + cada separador + cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
   con `stand.Operator`, y `null` le devuelve el puesto al jugador.
-- El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío.
+- El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío. Los estantes usan el mismo.
+- Estantes: `StandShelf` guarda uno por lugar y solo acepta `ApprovedForSale`. Un lugar está ocupado mientras el fosforito sea su hijo,
+  así que agarrarlo ya lo libera. `StandShelves` los muestra según `SkillTreeService.ShelfCount`.
+- El cliente reserva al salir hacia el puesto (`StandController.Reserved`). Lo reservado no se mueve del estante hasta que se paga:
+  irse solo borra la reserva. Con la mano libre, `E` en el mostrador lo cobra.
+- `SellerAgent` aparece con la habilidad `seller` y enchufa `AutomatedStandOperator`, que solo cobra lo reservado y no tiene
+  reglas propias. `dailyWage` está en `StandConfig`, pero todavía no se cobra.
 - `PedestrianAgent` solo aparece de día. Al anochecer se va caminando, y nadie vuelve hasta la mañana.
 - Mientras espera, el cliente también es interactuable: `PedestrianAgent` le pasa todo a `StandController`.
   Caminando vuelve a la layer `Npc`, que la mira ignora.
 - La paciencia y los intervalos están en `Data/Config/StandConfig`.
 - El NavMesh cubre solo la vereda y lo hornea `Phase1SceneBuilder` en `Scenes/Neighborhood/NavMesh.asset`.
   `autoSyncTransforms` está apagado: sin `Physics.SyncTransforms()` antes de hornear, sale vacío.
+
+## Mano
+
+- `PlayerInteractor` sostiene hasta `SkillTreeService.CarryCapacity` (1 → 2 → 3) cosas con `IsStackable`, hoy solo fosforitos apagados.
+  Una caja o un frasco ocupan la mano entera.
+- La del frente es la última que se agarró, y es la única que se usa, prende, lanza, exhibe, vende o suelta.
 
 ## Insumos, tienda y reparto
 
@@ -101,6 +113,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
   el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
 - Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
+- Versión 3: estantes y mano. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
 - También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
   a medio armar en la mesa. Uno encendido no se guarda.
@@ -109,7 +122,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
-  `Pause` = `Esc`. `QuickSave` = `F5`. `Throw` = clic derecho. `ToggleSkillTree` = `Tab`.
+  `Pause` = `Esc`. `QuickSave` = `F5`. `Throw` = clic derecho. `Drop` = `G`. `ToggleSkillTree` = `Tab`.
 - `Esc` cierra primero la pantalla abierta. `Tab` no abre el árbol sobre otra pantalla.
 - `IInteractable.GetInteraction` se consulta por frame: no puede generar allocations.
 

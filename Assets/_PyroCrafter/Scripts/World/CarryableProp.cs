@@ -11,6 +11,7 @@ namespace PyroCrafter.World
         private Transform _worldParent;
 
         public abstract string DisplayName { get; }
+        public virtual bool IsStackable => false;
         public bool IsHeld { get; private set; }
 
         protected Rigidbody Body { get; private set; }
@@ -43,6 +44,19 @@ namespace PyroCrafter.World
         {
             Drop(surfacePoint, rotation);
             RestOn(surfacePoint);
+        }
+
+        /// <summary>Stands still on a spot of its own, as its child, until someone grabs it.</summary>
+        public void StoreAt(Transform spot)
+        {
+            IsHeld = false;
+            Body.isKinematic = true;
+            Body.interpolation = RigidbodyInterpolation.None;
+            Body.detectCollisions = true;
+            gameObject.layer = RestingLayer;
+            transform.SetParent(spot, false);
+            transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            RestOn(spot.position);
         }
 
         public void Drop(Vector3 position, Quaternion rotation)

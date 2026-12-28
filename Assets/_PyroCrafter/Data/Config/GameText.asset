@@ -19,6 +19,8 @@ MonoBehaviour:
   holdPrompt: "[Manten\xE9 E] {0}"
   ignitePrompt: '[F] Encender'
   throwPrompt: '[Clic der.] Lanzar'
+  dropShortcutPrompt: '[G] Soltar'
+  handReadout: 'En mano: {0}/{1}'
   placeCardboardLabel: "Poner el cart\xF3n"
   rollLabel: Enrollar
   addDoseLabel: Agregar 1 dosis
@@ -82,6 +84,10 @@ MonoBehaviour:
   nightClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De noche"
   customerAlert: "\xA1Hay gente en el puesto!"
   sellLabel: Vender
+  chargeLabel: Cobrar lo del estante
+  displayLabel: Exhibir en el estante
+  shelfFullHint: "El estante est\xE1 lleno"
+  shelfHint: Para exhibir fosforitos aprobados
   needsFireworkHint: "Tra\xE9 un fosforito aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
   supplyName: '{0} ({1}/{2})'

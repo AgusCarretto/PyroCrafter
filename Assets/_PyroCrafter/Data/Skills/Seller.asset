@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: seller
   displayName: Vendedor
-  description: Atiende el puesto
+  description: Cobra lo que hay en los estantes
   branch: 2
   parent: {fileID: 0}
-  cost: 1
-  isComingSoon: 1
+  cost: 2
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 5
+  amount: 1

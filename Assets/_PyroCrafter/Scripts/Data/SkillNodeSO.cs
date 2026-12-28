@@ -10,7 +10,13 @@ namespace PyroCrafter.Data
         /// <summary>The amount is how many chambers a firework can have.</summary>
         Chambers,
         /// <summary>The amount multiplies how long rolling and sealing take.</summary>
-        HoldTime
+        HoldTime,
+        /// <summary>The amount is how many fireworks fit in the hand.</summary>
+        CarryCapacity,
+        /// <summary>The amount is how many shelves stand by the counter.</summary>
+        Shelves,
+        /// <summary>Somebody serves at the stand.</summary>
+        Seller
     }
 
     /// <summary>What can be done with a skill right now.</summary>

@@ -20,6 +20,8 @@ namespace PyroCrafter.Data
         private string ignitePrompt = "[F] Encender";
         [SerializeField, Tooltip("Added after the main prompt when the held item can be thrown.")]
         private string throwPrompt = "[Clic der.] Lanzar";
+        [SerializeField, Tooltip("Added after the main prompt when that one does something else.")] private string dropShortcutPrompt = "[G] Soltar";
+        [SerializeField, Tooltip("{0} = held, {1} = how many fit")] private string handReadout = "En mano: {0}/{1}";
 
         [Header("Workshop: actions")]
         [SerializeField] private string placeCardboardLabel = "Poner el cartón";
@@ -101,6 +103,10 @@ namespace PyroCrafter.Data
         [Header("Stand")]
         [SerializeField] private string customerAlert = "¡Hay gente en el puesto!";
         [SerializeField] private string sellLabel = "Vender";
+        [SerializeField] private string chargeLabel = "Cobrar lo del estante";
+        [SerializeField] private string displayLabel = "Exhibir en el estante";
+        [SerializeField] private string shelfFullHint = "El estante está lleno";
+        [SerializeField] private string shelfHint = "Para exhibir fosforitos aprobados";
         [SerializeField] private string needsFireworkHint = "Traé un fosforito aprobado para vender";
         [SerializeField] private string notApprovedNotice = "Primero probalo y aprobalo en el patio";
 
@@ -161,6 +167,7 @@ namespace PyroCrafter.Data
 
         public string IgnitePrompt => ignitePrompt;
         public string ThrowPrompt => throwPrompt;
+        public string DropShortcutPrompt => dropShortcutPrompt;
         public string PlaceCardboardLabel => placeCardboardLabel;
         public string RollLabel => rollLabel;
         public string AddDoseLabel => addDoseLabel;
@@ -188,6 +195,10 @@ namespace PyroCrafter.Data
         public string SleepLabel => sleepLabel;
         public string CustomerAlert => customerAlert;
         public string SellLabel => sellLabel;
+        public string ChargeLabel => chargeLabel;
+        public string DisplayLabel => displayLabel;
+        public string ShelfFullHint => shelfFullHint;
+        public string ShelfHint => shelfHint;
         public string NeedsFireworkHint => needsFireworkHint;
         public string NotApprovedNotice => notApprovedNotice;
         public string RefillLabel => refillLabel;
@@ -233,6 +244,7 @@ namespace PyroCrafter.Data
         public string FormatRepeatReward(int xp, decimal money) => string.Format(repeatReward, xp, FormatMoney(money));
         public string FormatLevelUp(int level, int points) => string.Format(points == 1 ? levelUp : levelUpMany, level, points);
         public string FormatLevel(int level) => string.Format(levelReadout, level);
+        public string FormatHand(int count, int capacity) => string.Format(handReadout, count, capacity);
         public string FormatXp(int xp, int xpForNextLevel) => string.Format(xpReadout, xp, xpForNextLevel);
         public string FormatSkillPoints(int points) => string.Format(skillPointsReadout, points);
         public string FormatSkillBalance(int points) => string.Format(skillPointsBalance, points);

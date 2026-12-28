@@ -30,6 +30,15 @@ namespace PyroCrafter.Tests
             return Object.FindObjectsByType<FireworkItem>().Except(before).Single();
         }
 
+        /// <summary>One chamber, already on the desk and without spending any supplies.</summary>
+        public FireworkItem Make(int doses, bool isApproved = true)
+        {
+            var mix = doses == 0 ? new ChemicalDose[0] : new[] { new ChemicalDose((ChemicalSO)Jar.Component, doses) };
+            var recipe = new FireworkRecipe((ShellSO)Cardboard.Component, mix, (FuseSO)Fuse.Component);
+            if (isApproved) Session.Products.RecordTest(recipe);
+            return Station.RestoreOnDesk(recipe);
+        }
+
         /// <summary>Everything but sealing it.</summary>
         public void Load(params int[] doses)
         {

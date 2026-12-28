@@ -24,6 +24,8 @@ namespace PyroCrafter.Pyrotechnics
         public bool IsLit { get; private set; }
         public Transform FuseTip => fuseTip;
         public override string DisplayName => _displayName;
+        // Whatever is burning has to stay at hand to be thrown, so nothing is put in front of it.
+        public override bool IsStackable => !IsLit;
         public bool CanThrow => Recipe.Shell.IsThrowable;
         public bool CanIgnite => !IsLit && (!IsHeld || CanThrow) && _testZone.Contains(transform.position);
 
@@ -69,6 +71,14 @@ namespace PyroCrafter.Pyrotechnics
         {
             Body.AddForce(velocity, ForceMode.VelocityChange);
             Body.AddTorque(spin, ForceMode.VelocityChange);
+        }
+
+        /// <summary>Sold or used up.</summary>
+        public void Consume()
+        {
+            // Destroying waits for the end of the frame; a save before that must not find what is already gone.
+            gameObject.SetActive(false);
+            Destroy(gameObject);
         }
 
         // Units built before the approval are the same recipe, so they are approved too.

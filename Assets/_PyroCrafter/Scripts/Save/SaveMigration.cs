@@ -36,8 +36,15 @@ namespace PyroCrafter.Save
         /// <param name="json">The same file, to look for what the current format no longer has.</param>
         public static void Apply(SaveData data, string json)
         {
-            if (data is not { version: 1 }) return;
+            if (data == null) return;
+            // One step at a time, so each version only has to know about the next one.
+            if (data.version == 1) FromOneToTwo(data, json);
+            // Version 3 added the shelves and the hand. Before, what was held was written as a loose firework, which still works.
+            if (data.version == 2) data.version = 3;
+        }
 
+        private static void FromOneToTwo(SaveData data, string json)
+        {
             var old = JsonUtility.FromJson<VersionOne>(json);
             data.wallet = new Wallet(old.wallet.money);
             // Finished fireworks need nothing: a recipe with one chamber is still written the same.
@@ -45,7 +52,7 @@ namespace PyroCrafter.Save
             var points = Math.Max(0, old.wallet.researchPoints);
             // The levels it is worth are worked out when the game starts.
             data.progression = new ProgressionState { xp = points * XpPerResearchPoint };
-            data.version = SaveData.CurrentVersion;
+            data.version = 2;
             Debug.Log($"Save converted from version 1: {points} IP became {data.progression.xp} XP.");
         }
     }

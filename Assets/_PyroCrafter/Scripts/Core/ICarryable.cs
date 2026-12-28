@@ -7,6 +7,10 @@ namespace PyroCrafter.Core
     {
         string DisplayName { get; }
 
+        /// <summary>Small enough to be held together with others like it. Asked every frame, so it must not allocate.</summary>
+        bool IsStackable { get; }
+
+        /// <summary>Also moves it from one spot of the hand to another.</summary>
         void Grab(Transform holdAnchor);
 
         /// <summary>Rests the item on a surface, with its lowest point touching <paramref name="surfacePoint"/>.</summary>

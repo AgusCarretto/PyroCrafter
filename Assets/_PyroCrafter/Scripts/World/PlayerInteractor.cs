@@ -1,12 +1,17 @@
+using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
 
 namespace PyroCrafter.World
 {
-    /// <summary>Finds what the player is aiming at and grabs, places, drops, throws, uses or lights it.</summary>
+    /// <summary>
+    /// Finds what the player is aiming at and grabs, places, drops, throws, uses or lights it.
+    /// Several small things fit in the hand, and everything is done with the one in front: the last one grabbed.
+    /// </summary>
     public sealed class PlayerInteractor : MonoBehaviour
     {
         private enum PlayerAction { None, Grab, Place, Drop, Tap, Hold, Blocked }
@@ -19,9 +24,11 @@ namespace PyroCrafter.World
         [SerializeField] private InputActionReference interactAction;
         [SerializeField] private InputActionReference igniteAction;
         [SerializeField] private InputActionReference throwAction;
+        [SerializeField] private InputActionReference dropAction;
+        [SerializeField] private GameSession session;
         [SerializeField] private Lighter lighter;
         [SerializeField] private Transform viewOrigin;
-        [SerializeField] private Transform holdAnchor;
+        [SerializeField, Tooltip("Where things are held, from the one in front to the one at the back.")] private Transform[] holdAnchors;
         [SerializeField] private GameTextSO texts;
         [SerializeField, Min(0.5f), Tooltip("How far from the eyes things can be used or put down, in metres.")]
         private float reach = 3.2f;
@@ -36,7 +43,8 @@ namespace PyroCrafter.World
         private IInteractable _aimedInteractable;
         private ICarryable _aimedCarryable;
         private IIgnitable _aimedIgnitable;
-        private ICarryable _heldItem;
+        // The one in front is the last.
+        private readonly List<ICarryable> _held = new();
         private IInteractable _holdTarget;
         private float _holdElapsed;
         private RaycastHit _surface;
@@ -45,11 +53,22 @@ namespace PyroCrafter.World
         private string _shownSubject;
         private bool _shownIgnite;
         private bool _shownThrow;
+        private bool _shownDrop;
+        private int _shownCount;
+        private int _shownCapacity;
         private bool _isModalOpen;
         private int _modalClosedFrame = -1;
 
+        /// <summary>From the back to the front.</summary>
+        public IReadOnlyList<ICarryable> Held => _held;
+
+        private ICarryable Front => _held.Count > 0 ? _held[^1] : null;
+        private int Capacity => Mathf.Min(session.Skills.CarryCapacity, holdAnchors.Length);
+
         private void OnEnable()
         {
+            session.Skills.Changed += PublishHand;
+            dropAction.action.Enable();
             interactAction.action.Enable();
             igniteAction.action.Enable();
             throwAction.action.Enable();
@@ -58,6 +77,7 @@ namespace PyroCrafter.World
 
         private void OnDisable()
         {
+            session.Skills.Changed -= PublishHand;
             EventBus.Unsubscribe<ModalToggled>(OnModalToggled);
             StopActing();
         }
@@ -69,33 +89,48 @@ namespace PyroCrafter.World
             else _modalClosedFrame = Time.frameCount;
         }
 
+        /// <summary>Puts one more thing in the hand, in front of the rest.</summary>
+        /// <returns>False if it does not fit with what is already there.</returns>
+        public bool TryHold(ICarryable item)
+        {
+            if (!CanHold(item)) return false;
+            // The flame would reach what was in front, which no longer is.
+            lighter.Cancel(Front as IIgnitable);
+            _held.Add(item);
+            Arrange();
+            ForgetAim();
+            return true;
+        }
+
         private void StopActing()
         {
             EndHold();
             ForgetAim();
-            ShowPrompt(PlayerAction.None, null, false, false);
+            ShowPrompt(PlayerAction.None, null, false, false, false);
         }
 
         private void Update()
         {
             // The press that closes a screen must not also act on whatever is behind it.
             if (_isModalOpen || _modalClosedFrame == Time.frameCount) return;
-            // It may have blown up in the hand.
-            if (_heldItem is Object held && held == null) _heldItem = null;
+            ForgetDestroyed();
             UpdateAim();
 
-            var interaction = _aimedInteractable?.GetInteraction(_heldItem) ?? Interaction.None;
+            var front = Front;
+            var interaction = _aimedInteractable?.GetInteraction(front) ?? Interaction.None;
             var action = ResolveAction(interaction);
-            ShowPrompt(action, SubjectOf(action, interaction), IgnitableInReach is { CanIgnite: true }, _heldItem is IThrowable { CanThrow: true });
+            ShowPrompt(action, SubjectOf(action, interaction), IgnitableInReach is { CanIgnite: true }, front is IThrowable { CanThrow: true },
+                front != null && action is not (PlayerAction.Place or PlayerAction.Drop));
 
             if (_holdTarget != null) UpdateHold(interaction);
             else if (interactAction.action.WasPressedThisFrame()) Execute(action);
             else if (igniteAction.action.WasPressedThisFrame()) UseLighter();
-            else if (throwAction.action.WasPressedThisFrame()) ThrowHeld();
+            else if (throwAction.action.WasPressedThisFrame()) ThrowFront();
+            else if (dropAction.action.WasPressedThisFrame()) DropFront();
         }
 
         // What the player aims at goes before what they hold.
-        private IIgnitable IgnitableInReach => _aimedIgnitable ?? _heldItem as IIgnitable;
+        private IIgnitable IgnitableInReach => _aimedIgnitable ?? Front as IIgnitable;
 
         private void UseLighter()
         {
@@ -107,9 +142,16 @@ namespace PyroCrafter.World
             ForgetAim();
         }
 
-        private void ThrowHeld()
+        private void DropFront()
         {
-            if (_heldItem is not IThrowable { CanThrow: true } item) return;
+            if (_held.Count == 0) return;
+            Front.Drop(FindDropPosition(), FacingRotation());
+            LetGo();
+        }
+
+        private void ThrowFront()
+        {
+            if (Front is not IThrowable { CanThrow: true } item) return;
             var start = FindDropPosition();
             var aim = _hasSurface && _surface.distance > MinThrowAim
                 ? (_surface.point - start).normalized
@@ -121,9 +163,48 @@ namespace PyroCrafter.World
         private void LetGo()
         {
             // Otherwise it would catch fire from across the yard.
-            lighter.Cancel(_heldItem as IIgnitable);
-            _heldItem = null;
+            lighter.Cancel(Front as IIgnitable);
+            _held.RemoveAt(_held.Count - 1);
+            Arrange();
             ForgetAim();
+        }
+
+        // Whatever was lit may have blown up in the hand.
+        private void ForgetDestroyed()
+        {
+            var isMissing = false;
+            for (var i = _held.Count - 1; i >= 0; i--)
+            {
+                if (_held[i] is not Object item || item != null) continue;
+                _held.RemoveAt(i);
+                isMissing = true;
+            }
+
+            if (isMissing) Arrange();
+        }
+
+        // Only small things that are alike share the hand; a box or a jar takes it whole.
+        private bool CanHold(ICarryable item)
+        {
+            if (_held.Count == 0) return true;
+            if (!item.IsStackable || _held.Count >= Capacity) return false;
+            foreach (var held in _held)
+                if (!held.IsStackable) return false;
+            return true;
+        }
+
+        private void Arrange()
+        {
+            for (var i = 0; i < _held.Count; i++) _held[i].Grab(holdAnchors[_held.Count - 1 - i]);
+            PublishHand();
+        }
+
+        private void PublishHand()
+        {
+            var count = Front is IThrowable ? _held.Count : 0;
+            if (count == _shownCount && Capacity == _shownCapacity) return;
+            (_shownCount, _shownCapacity) = (count, Capacity);
+            EventBus.Publish(new HandChanged(count, Capacity));
         }
 
         private void BeginHold()
@@ -164,7 +245,7 @@ namespace PyroCrafter.World
 
         private void UseAimed()
         {
-            if (_aimedInteractable.Interact(_heldItem)) LetGo();
+            if (_aimedInteractable.Interact(Front)) LetGo();
             else ForgetAim();
         }
 
@@ -213,14 +294,15 @@ namespace PyroCrafter.World
                 case InteractionKind.Blocked: return PlayerAction.Blocked;
             }
 
-            if (_heldItem == null) return _aimedCarryable != null ? PlayerAction.Grab : PlayerAction.None;
+            if (_aimedCarryable != null && CanHold(_aimedCarryable)) return PlayerAction.Grab;
+            if (_held.Count == 0) return PlayerAction.None;
             return _hasSurface && _surface.normal.y >= minSurfaceUp ? PlayerAction.Place : PlayerAction.Drop;
         }
 
         private string SubjectOf(PlayerAction action, in Interaction interaction) => action switch
         {
             PlayerAction.Grab => _aimedCarryable.DisplayName,
-            PlayerAction.Place or PlayerAction.Drop => _heldItem.DisplayName,
+            PlayerAction.Place or PlayerAction.Drop => Front.DisplayName,
             PlayerAction.None => null,
             _ => interaction.Label
         };
@@ -230,17 +312,14 @@ namespace PyroCrafter.World
             switch (action)
             {
                 case PlayerAction.Grab:
-                    _heldItem = _aimedCarryable;
-                    _heldItem.Grab(holdAnchor);
-                    ForgetAim();
+                    TryHold(_aimedCarryable);
                     break;
                 case PlayerAction.Place:
-                    _heldItem.PlaceOn(_surface.point, FacingRotation());
+                    Front.PlaceOn(_surface.point, FacingRotation());
                     LetGo();
                     break;
                 case PlayerAction.Drop:
-                    _heldItem.Drop(FindDropPosition(), FacingRotation());
-                    LetGo();
+                    DropFront();
                     break;
                 case PlayerAction.Tap:
                     UseAimed();
@@ -256,20 +335,23 @@ namespace PyroCrafter.World
         private Vector3 FindDropPosition()
         {
             // The hand can poke through a wall, so the item must start on the player's side of it.
-            return Physics.Linecast(viewOrigin.position, holdAnchor.position, out var hit,
+            var hand = holdAnchors[0].position;
+            return Physics.Linecast(viewOrigin.position, hand, out var hit,
                 GameLayers.AimMask, QueryTriggerInteraction.Ignore)
                 ? hit.point + hit.normal * WallClearance
-                : holdAnchor.position;
+                : hand;
         }
 
-        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite, bool canThrow)
+        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite, bool canThrow, bool canDrop)
         {
             // Formats and publishes only on change to avoid per-frame string allocations.
-            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite && canThrow == _shownThrow) return;
+            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite && canThrow == _shownThrow
+                && canDrop == _shownDrop) return;
             _shownAction = action;
             _shownSubject = subject;
             _shownIgnite = canIgnite;
             _shownThrow = canThrow;
+            _shownDrop = canDrop;
 
             var prompt = action switch
             {
@@ -283,6 +365,7 @@ namespace PyroCrafter.World
             };
             if (canIgnite) prompt = $"{prompt}    {texts.IgnitePrompt}";
             if (canThrow) prompt = $"{prompt}    {texts.ThrowPrompt}";
+            if (canDrop) prompt = $"{prompt}    {texts.DropShortcutPrompt}";
             EventBus.Publish(new InteractionPromptChanged(prompt));
         }
     }

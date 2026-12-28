@@ -52,10 +52,17 @@ namespace PyroCrafter.Tests
             for (var i = 0; i < 6; i++) data.stock.TryTake(_powder);
             data.boxes.Add(new SavedBox { componentId = "green_fuse", units = 7, position = new Vector3(1f, 2f, 3f), yaw = 90f });
 
+            data.shelves.Add(new SavedShelfItem { shelf = 1, spot = 4, signature = signature });
+            data.hand.AddRange(new[] { signature, "penny_cracker||green_fuse" });
+
             Assert.IsTrue(_file.TryWrite(data));
             Assert.IsTrue(_file.TryRead(out var read));
 
+            Assert.AreEqual(3, SaveData.CurrentVersion);
             Assert.AreEqual(SaveData.CurrentVersion, read.version);
+            var shown = read.shelves.Single();
+            Assert.AreEqual((1, 4, signature), (shown.shelf, shown.spot, shown.signature));
+            CollectionAssert.AreEqual(new[] { signature, "penny_cracker||green_fuse" }, read.hand, "in order");
             Assert.AreEqual(37.5m, read.wallet.Money);
             Assert.AreEqual((3, 41, 2), (read.progression.level, read.progression.xp, read.progression.skillPoints));
             Assert.AreEqual("penny_cracker_2", read.unlockedSkills.Single());
@@ -134,6 +141,25 @@ namespace PyroCrafter.Tests
             _file.TryWrite(read);
             Assert.IsTrue(_file.TryRead(out read), "no second conversion");
             Assert.AreEqual((37m, 150), (read.wallet.Money, read.progression.xp));
+        }
+
+        [Test]
+        public void VersionTwo_IsConverted_WithEmptyShelvesAndHand()
+        {
+            WriteByHand(@"{ ""version"": 2, ""wallet"": { ""cents"": 3750 }, ""clock"": { ""day"": 4, ""hour"": 9.5 },
+                ""progression"": { ""level"": 3, ""xp"": 41, ""skillPoints"": 2 }, ""unlockedSkills"": [ ""penny_cracker_2"" ],
+                ""fireworks"": [ { ""signature"": ""penny_cracker|black_powder:1/black_powder:2|green_fuse"" } ],
+                ""station"": { ""step"": 2, ""shellId"": ""penny_cracker"", ""chambers"": [ { ""doses"": [ { ""chemicalId"": ""black_powder"", ""count"": 3 } ] } ] } }");
+            Assert.IsTrue(_file.TryRead(out var read));
+
+            Assert.AreEqual(SaveData.CurrentVersion, read.version);
+            Assert.AreEqual(37.5m, read.wallet.Money);
+            Assert.AreEqual((3, 41, 2), (read.progression.level, read.progression.xp, read.progression.skillPoints), "not converted twice");
+            Assert.AreEqual("penny_cracker_2", read.unlockedSkills.Single());
+            Assert.AreEqual(2, _catalog.ReadRecipe(read.fireworks.Single().signature).Chambers.Count);
+            Assert.AreEqual(3, read.station.chambers.Single().doses.Single().count);
+            Assert.IsEmpty(read.shelves);
+            Assert.IsEmpty(read.hand);
         }
 
         [Test]

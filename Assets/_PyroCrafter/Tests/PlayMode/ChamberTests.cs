@@ -322,8 +322,8 @@ namespace PyroCrafter.Tests
             Assert.AreEqual("Productos / Taller", branch.GetComponent<TMP_Text>().text);
             Assert.Greater(branch.transform.GetSiblingIndex(), GameObject.Find("Branch 1 Back").transform.GetSiblingIndex(), "behind its badge");
             var nodes = Object.FindObjectsByType<Button>().Where(button => button.transform.parent.name == "Nodes").ToArray();
-            Assert.AreEqual(11, nodes.Length);
-            Assert.AreEqual(7, nodes.Count(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
+            Assert.AreEqual(13, nodes.Length);
+            Assert.AreEqual(4, nodes.Count(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
             for (var i = 0; i < nodes.Length; i++)
             {
                 var rect = WorldRect(nodes[i].gameObject);

@@ -86,7 +86,11 @@ namespace PyroCrafter.NPC
             _isDay = now.IsDay;
 
             if (_isDay) _untilNextVisit = config.FirstVisitDelay;
-            else if (_state == State.Approaching) Leave();
+            else if (_state == State.Approaching)
+            {
+                stand.CancelVisit();
+                Leave();
+            }
             // Ending the visit is what makes a waiting customer leave.
             else if (_state == State.Waiting) stand.EndVisit();
         }
@@ -97,6 +101,7 @@ namespace PyroCrafter.NPC
             transform.SetPositionAndRotation(entrance.position, entrance.rotation);
             SetPresent(true);
             WalkTo(counterSpot, State.Approaching);
+            stand.ExpectCustomer();
         }
 
         private void Leave() => WalkTo(exit, State.Leaving);

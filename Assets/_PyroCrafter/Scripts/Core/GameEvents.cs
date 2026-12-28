@@ -20,6 +20,14 @@ namespace PyroCrafter.Core
         public HoldProgressChanged(float progress) => Progress = progress;
     }
 
+    /// <summary>The fireworks in the player's hand changed, or how many fit in it. Zero when it is empty or holds something else.</summary>
+    public readonly struct HandChanged : IGameEvent
+    {
+        public readonly int Count, Capacity;
+
+        public HandChanged(int count, int capacity) => (Count, Capacity) = (count, capacity);
+    }
+
     /// <summary>Short-lived note about the firework being built. An empty text hides it.</summary>
     public readonly struct CraftReadoutChanged : IGameEvent
     {

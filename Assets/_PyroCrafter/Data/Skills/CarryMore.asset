@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: CarryMore
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: carry_more
-  displayName: "Carga m\xFAltiple"
-  description: Llevar 2 o 3 a la vez
+  displayName: Carga doble
+  description: 2 fosforitos en la mano
   branch: 1
   parent: {fileID: 11400000, guid: 5d05b46000cf1d84e898cffc98ddbfe1, type: 2}
   cost: 1
-  isComingSoon: 1
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 3
+  amount: 2

@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: shelves
   displayName: Estantes
-  description: Para exhibir en el puesto
+  description: 6 lugares junto al puesto
   branch: 1
   parent: {fileID: 11400000, guid: 5d05b46000cf1d84e898cffc98ddbfe1, type: 2}
   cost: 1
-  isComingSoon: 1
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 4
+  amount: 1

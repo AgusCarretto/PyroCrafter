@@ -177,7 +177,23 @@ namespace PyroCrafter.Tests
             Assert.IsInstanceOf<ManualStandOperator>(_stand.Operator, "without an employee, the player serves");
         }
 
-        // Stands in for the employee of a later phase: it serves by itself, without the player.
+        [Test]
+        public void Seller_WithoutShelves_ChargesNothing_AndThePlayerStillServes()
+        {
+            _session.Products.RecordTest(Recipe(1));
+            var seller = new AutomatedStandOperator(_stand, _texts, serviceSeconds: 2f);
+            _stand.Operator = seller;
+            _stand.WelcomeCustomer();
+            _stand.Tick(10f);
+            Assert.AreEqual(0, _session.Wallet.Money);
+            Assert.AreEqual(0f, seller.Progress);
+            Assert.IsTrue(_stand.HasCustomer);
+            Assert.AreEqual(InteractionKind.Tap, _stand.GetInteraction(Firework(1)).Kind);
+            Assert.IsFalse(_stand.Interact(Firework(2)));
+            Assert.AreEqual(_texts.NotApprovedNotice, _notices.Single(), "the same rules as without a seller");
+        }
+
+        // An operator with rules of its own.
         private sealed class AutomaticOperator : IStandOperator
         {
             public FireworkRecipe Product;

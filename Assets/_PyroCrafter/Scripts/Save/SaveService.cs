@@ -27,6 +27,8 @@ namespace PyroCrafter.Save
         [SerializeField] private DayNightCycleManager cycle;
         [SerializeField] private DeliveryPoint delivery;
         [SerializeField] private AssemblyStation station;
+        [SerializeField] private StandShelves shelves;
+        [SerializeField] private PlayerInteractor player;
 
         private static string _folder;
 
@@ -86,6 +88,16 @@ namespace PyroCrafter.Save
             foreach (var firework in _loaded.fireworks)
                 if (catalog.ReadRecipe(firework.signature) is { } recipe)
                     station.RestoreFirework(recipe, firework.position, firework.rotation);
+            foreach (var saved in _loaded.shelves)
+                if (catalog.ReadRecipe(saved.signature) is { } recipe)
+                {
+                    var item = station.RestoreOnDesk(recipe);
+                    // Whatever no longer has a place stays on the desk instead of getting lost.
+                    shelves.TryPut(item, saved.shelf, saved.spot);
+                }
+
+            foreach (var signature in _loaded.hand)
+                if (catalog.ReadRecipe(signature) is { } recipe) player.TryHold(station.RestoreOnDesk(recipe));
             RestoreStation(_loaded.station);
             _loaded = null;
         }
@@ -146,12 +158,23 @@ namespace PyroCrafter.Save
             {
                 // Halfway through its fuse there is nothing left to keep.
                 if (firework.IsLit) continue;
+                // Written below, in order.
+                if (firework.IsHeld && IsInHand(firework)) continue;
+                if (shelves.TryLocate(firework, out var shelf, out var spot))
+                {
+                    data.shelves.Add(new SavedShelfItem { shelf = shelf, spot = spot, signature = firework.Recipe.RecipeSignature });
+                    continue;
+                }
+
                 data.fireworks.Add(new SavedFirework
                 {
                     signature = firework.Recipe.RecipeSignature,
                     position = firework.transform.position, rotation = firework.transform.rotation
                 });
             }
+
+            foreach (var item in player.Held)
+                if (item is FireworkItem { IsLit: false } held && held != null) data.hand.Add(held.Recipe.RecipeSignature);
 
             if (station.Step == AssemblyStep.Empty) return data;
             data.station.step = station.Step;
@@ -164,6 +187,13 @@ namespace PyroCrafter.Save
             }
 
             return data;
+        }
+
+        private bool IsInHand(FireworkItem firework)
+        {
+            foreach (var item in player.Held)
+                if (ReferenceEquals(item, firework)) return true;
+            return false;
         }
 
         private void OnTimeChanged(TimeChanged now)

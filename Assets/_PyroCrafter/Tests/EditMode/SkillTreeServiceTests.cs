@@ -132,7 +132,33 @@ namespace PyroCrafter.Tests
 
             int Cost(string id) => tree.Nodes.Single(node => node.Id == id).Cost;
             Assert.AreEqual((1, 2, 1), (Cost("penny_cracker_2"), Cost("penny_cracker_3"), Cost("quick_hands")));
-            Assert.AreEqual(4, tree.Nodes.Count(node => !node.IsComingSoon));
+            Assert.AreEqual((1, 2), (Cost("shelves"), Cost("more_shelves")));
+            Assert.AreEqual((1, 2), (Cost("carry_more"), Cost("carry_three")));
+            Assert.AreEqual(2, Cost("seller"));
+            Assert.AreEqual(9, tree.Nodes.Count(node => !node.IsComingSoon));
+            foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && node.Parent != null))
+                Assert.IsFalse(node.Parent.IsComingSoon, $"{node.Id} could never be reached");
+        }
+
+        [Test]
+        public void ProjectTree_CanBeCompleted_AndEveryStepCounts()
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<SkillTreeSO>("Assets/_PyroCrafter/Data/Config/SkillTree.asset");
+            _skills = new SkillTreeService(tree, _unlocked, _progression);
+            Assert.AreEqual((1, 0, false), (_skills.CarryCapacity, _skills.ShelfCount, _skills.HasSeller));
+
+            var steps = new List<(int, int, bool)>();
+            // Parents come before their children in the list.
+            foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && _skills.StatusOf(node) != SkillStatus.Unlocked))
+            {
+                GivePoints(node.Cost);
+                Assert.IsTrue(_skills.TryUnlock(node), node.Id);
+                var now = (_skills.CarryCapacity, _skills.ShelfCount, _skills.HasSeller);
+                if (node.Effect is SkillEffect.CarryCapacity or SkillEffect.Shelves or SkillEffect.Seller) steps.Add(now);
+            }
+
+            Assert.AreEqual((3, 2, true), steps.Last());
+            CollectionAssert.AllItemsAreUnique(steps, "each of these skills changes something");
         }
 
         private void GivePoints(int count)

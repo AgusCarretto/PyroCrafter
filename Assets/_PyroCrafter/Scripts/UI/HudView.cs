@@ -20,6 +20,8 @@ namespace PyroCrafter.UI
         [SerializeField, Min(0.5f)] private float noticeSeconds = 4f;
         [SerializeField] private TMP_Text walletLabel;
         [SerializeField] private TMP_Text clockLabel;
+        [SerializeField, Tooltip("Only shown while there are fireworks in the hand.")] private GameObject handPanel;
+        [SerializeField] private TMP_Text handLabel;
 
         private Coroutine _hideReadout;
         private Coroutine _hideNotice;
@@ -32,10 +34,12 @@ namespace PyroCrafter.UI
             clockLabel.text = string.Empty;
             holdBar.SetActive(false);
             noticePanel.SetActive(false);
+            handPanel.SetActive(false);
         }
 
         private void OnEnable()
         {
+            EventBus.Subscribe<HandChanged>(OnHandChanged);
             EventBus.Subscribe<InteractionPromptChanged>(OnPromptChanged);
             EventBus.Subscribe<HoldProgressChanged>(OnHoldProgressChanged);
             EventBus.Subscribe<CraftReadoutChanged>(OnReadoutChanged);
@@ -46,6 +50,7 @@ namespace PyroCrafter.UI
 
         private void OnDisable()
         {
+            EventBus.Unsubscribe<HandChanged>(OnHandChanged);
             EventBus.Unsubscribe<InteractionPromptChanged>(OnPromptChanged);
             EventBus.Unsubscribe<HoldProgressChanged>(OnHoldProgressChanged);
             EventBus.Unsubscribe<CraftReadoutChanged>(OnReadoutChanged);
@@ -55,6 +60,12 @@ namespace PyroCrafter.UI
         }
 
         private void OnPromptChanged(InteractionPromptChanged change) => promptLabel.text = change.Text;
+
+        private void OnHandChanged(HandChanged hand)
+        {
+            handPanel.SetActive(hand.Count > 0);
+            handLabel.text = texts.FormatHand(hand.Count, hand.Capacity);
+        }
 
         private void OnHoldProgressChanged(HoldProgressChanged change)
         {
