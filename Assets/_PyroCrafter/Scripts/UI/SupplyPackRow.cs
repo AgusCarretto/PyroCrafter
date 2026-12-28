@@ -32,6 +32,15 @@ namespace PyroCrafter.UI
             buyLabel.text = texts.FormatBuy(pack.Price);
         }
 
-        public void ShowBalance(int money) => buyLabel.color = money < _pack.Price ? tooExpensive : _affordable;
+        public void ShowBalance(decimal money) => buyLabel.color = money < _pack.Price ? tooExpensive : _affordable;
+
+        /// <summary>Packs of something that needs a skill are on show, but cannot be bought before it.</summary>
+        public void ShowSkill(SkillNodeSO skill, bool isUnlocked)
+        {
+            if (skill != _pack.Contents.Component.RequiredSkill) return;
+            buyButton.interactable = isUnlocked;
+            var pack = texts.FormatPack(_pack.DisplayName, _pack.Contents.Units);
+            nameLabel.text = isUnlocked ? pack : texts.FormatLockedPack(pack);
+        }
     }
 }

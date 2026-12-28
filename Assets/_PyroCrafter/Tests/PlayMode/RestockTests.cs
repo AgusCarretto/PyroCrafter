@@ -78,7 +78,7 @@ namespace PyroCrafter.Tests
             stand.WelcomeCustomer();
             firework.Grab(_hand);
             Assert.IsTrue(stand.Interact(firework));
-            Assert.AreEqual(17, _session.Wallet.Money);
+            Assert.AreEqual(20.5m, _session.Wallet.Money, "half its price for the test, and all of it for the sale");
 
             // Something left at the door, so boxes are covered too.
             Buy("FusePack");
@@ -90,14 +90,14 @@ namespace PyroCrafter.Tests
 
             yield return TestScene.Reload();
             yield return FindEverything();
-            Assert.AreEqual((12, 5), (_session.Wallet.Money, _session.Wallet.ResearchPoints));
+            Assert.AreEqual((15.5m, 74), (_session.Wallet.Money, _session.Progression.Xp));
             Assert.AreEqual((9, 18, 9), (Units(_cardboard), Units(_jar), Units(_fuse)));
             Assert.AreEqual(21.5f, _cycle.Clock.Hour, 0.1f);
             Assert.IsFalse(_cycle.IsDay);
             Assert.AreEqual(ProductStatus.ApprovedForSale, Craft(doses: 2).Status, "still approved");
-            StringAssert.Contains("$12", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
+            StringAssert.Contains("$15,50", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
             EventBus.Publish(new RecipeBookToggled());
-            StringAssert.Contains("2 dosis de pólvora negra", GameObject.Find("Approved").GetComponent<TMP_Text>().text);
+            StringAssert.Contains("dosis de pólvora negra</b>\n2", GameObject.Find("Approved").GetComponent<TMP_Text>().text);
 
             yield return new WaitForSeconds(0.5f);
             var restored = _delivery.Boxes.Single();
@@ -342,7 +342,7 @@ namespace PyroCrafter.Tests
             yield return null;
             yield return FindEverything();
             Assert.IsFalse(HasSave);
-            Assert.AreEqual((0, 20), (_session.Wallet.Money, Units(_jar)));
+            Assert.AreEqual((0m, 20), (_session.Wallet.Money, Units(_jar)));
         }
 
         [UnityTest]
@@ -352,7 +352,7 @@ namespace PyroCrafter.Tests
             File.WriteAllText(SavePath, "{ broken");
             yield return TestScene.Reload();
             yield return FindEverything();
-            Assert.AreEqual((0, 20), (_session.Wallet.Money, Units(_jar)));
+            Assert.AreEqual((0m, 20), (_session.Wallet.Money, Units(_jar)));
             Assert.AreEqual(1, _cycle.Clock.Day);
         }
 

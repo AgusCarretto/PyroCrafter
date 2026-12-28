@@ -20,16 +20,22 @@ namespace PyroCrafter.Data
             var parts = signature.Split('|');
             if (parts.Length != 3 || Find(parts[0]) is not ShellSO shell || Find(parts[2]) is not FuseSO fuse) return null;
 
-            var doses = new List<ChemicalDose>();
-            foreach (var entry in parts[1].Split('+', StringSplitOptions.RemoveEmptyEntries))
+            var chambers = new List<List<ChemicalDose>>();
+            foreach (var chamber in parts[1].Split('/'))
             {
-                var dose = entry.Split(':');
-                if (dose.Length != 2 || Find(dose[0]) is not ChemicalSO chemical || !int.TryParse(dose[1], out var count))
-                    return null;
-                doses.Add(new ChemicalDose(chemical, count));
+                var doses = new List<ChemicalDose>();
+                foreach (var entry in chamber.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var dose = entry.Split(':');
+                    if (dose.Length != 2 || Find(dose[0]) is not ChemicalSO chemical || !int.TryParse(dose[1], out var count))
+                        return null;
+                    doses.Add(new ChemicalDose(chemical, count));
+                }
+
+                chambers.Add(doses);
             }
 
-            return new FireworkRecipe(shell, doses, fuse);
+            return new FireworkRecipe(shell, chambers, fuse);
         }
     }
 }

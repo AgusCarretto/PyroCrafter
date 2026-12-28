@@ -39,13 +39,76 @@ namespace PyroCrafter.Core
     /// <summary>The player asked to open or close the recipe book.</summary>
     public readonly struct RecipeBookToggled : IGameEvent { }
 
-    /// <summary>A firework went off in the test yard, well or badly. Its recipe says which.</summary>
+    public enum BurstPlace { TestYard, InHand, Elsewhere }
+
+    /// <summary>
+    /// A firework finished going off, well or badly: its recipe says which. Only in the test yard does it count,
+    /// and it had to be there for every one of its explosions.
+    /// </summary>
     public readonly struct FireworkTested : IGameEvent
     {
         public readonly FireworkRecipe Recipe;
         public readonly Vector3 Position;
+        public readonly BurstPlace Place;
 
-        public FireworkTested(FireworkRecipe recipe, Vector3 position) => (Recipe, Position) = (recipe, position);
+        public FireworkTested(FireworkRecipe recipe, Vector3 position, BurstPlace place = BurstPlace.TestYard) =>
+            (Recipe, Position, Place) = (recipe, position, place);
+    }
+
+    /// <summary>A good test in the yard paid off. The first one of each recipe is a milestone.</summary>
+    public readonly struct FireworkRewarded : IGameEvent
+    {
+        public readonly int Xp;
+        public readonly decimal Money;
+        public readonly bool IsFirstApproval;
+
+        public FireworkRewarded(int xp, decimal money, bool isFirstApproval) =>
+            (Xp, Money, IsFirstApproval) = (xp, money, isFirstApproval);
+    }
+
+    /// <summary>XP was earned or skill points spent, or the game just started.</summary>
+    public readonly struct ProgressChanged : IGameEvent
+    {
+        public readonly int Level, Xp, XpForNextLevel, SkillPoints;
+
+        public ProgressChanged(int level, int xp, int xpForNextLevel, int skillPoints) =>
+            (Level, Xp, XpForNextLevel, SkillPoints) = (level, xp, xpForNextLevel, skillPoints);
+    }
+
+    /// <summary>The player went up one level. Going up several publishes one of these for each.</summary>
+    public readonly struct LevelReached : IGameEvent
+    {
+        public readonly int Level;
+
+        /// <summary>The ones won with this level, not the total.</summary>
+        public readonly int SkillPoints;
+
+        public LevelReached(int level, int skillPoints) => (Level, SkillPoints) = (level, skillPoints);
+    }
+
+    /// <summary>What can be done with one skill. Published for all of them when any may have changed.</summary>
+    public readonly struct SkillStatusChanged : IGameEvent
+    {
+        public readonly SkillNodeSO Node;
+        public readonly SkillStatus Status;
+
+        public SkillStatusChanged(SkillNodeSO node, SkillStatus status) => (Node, Status) = (node, status);
+    }
+
+    /// <summary>The player asked to unlock a skill. The rules decide whether it happens.</summary>
+    public readonly struct SkillRequested : IGameEvent
+    {
+        public readonly SkillNodeSO Node;
+
+        public SkillRequested(SkillNodeSO node) => Node = node;
+    }
+
+    /// <summary>The skill tree was opened, or should close.</summary>
+    public readonly struct SkillTreeToggled : IGameEvent
+    {
+        public readonly bool IsOpen;
+
+        public SkillTreeToggled(bool isOpen) => IsOpen = isOpen;
     }
 
     /// <summary>
@@ -144,9 +207,8 @@ namespace PyroCrafter.Core
     /// <summary>The balance changed, or the game just started.</summary>
     public readonly struct WalletChanged : IGameEvent
     {
-        public readonly int Money;
-        public readonly int ResearchPoints;
+        public readonly decimal Money;
 
-        public WalletChanged(int money, int researchPoints) => (Money, ResearchPoints) = (money, researchPoints);
+        public WalletChanged(decimal money) => Money = money;
     }
 }

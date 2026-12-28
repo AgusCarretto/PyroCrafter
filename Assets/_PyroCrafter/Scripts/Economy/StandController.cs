@@ -64,6 +64,7 @@ namespace PyroCrafter.Economy
             if (!HasCustomer || session.Products.StatusOf(recipe) != ProductStatus.ApprovedForSale) return false;
 
             session.Wallet.AddMoney(recipe.SalePrice);
+            session.Progression.RewardSale(recipe);
             EventBus.Publish(new SaleCompleted(recipe, recipe.SalePrice));
             EndVisit();
             return true;

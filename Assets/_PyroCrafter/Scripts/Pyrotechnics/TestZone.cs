@@ -22,7 +22,12 @@ namespace PyroCrafter.Pyrotechnics
         // and the matching exit event would never arrive.
         public bool Contains(Vector3 position) => area.bounds.Contains(position);
 
+        /// <summary>Where a firework is, for deciding whether its burst counts.</summary>
+        public BurstPlace PlaceOf(FireworkItem firework) =>
+            firework.IsHeld ? BurstPlace.InHand :
+            Contains(firework.transform.position) ? BurstPlace.TestYard : BurstPlace.Elsewhere;
+
         /// <summary>Burns the fuse and sets the firework off. The result arrives as <see cref="FireworkTested"/>.</summary>
-        public void StartTest(FireworkItem firework) => pool.Get(effectPrefab).Play(firework, sounds, _releaseEffect);
+        public void StartTest(FireworkItem firework) => pool.Get(effectPrefab).Play(firework, this, sounds, _releaseEffect);
     }
 }

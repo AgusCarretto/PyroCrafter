@@ -18,14 +18,14 @@ namespace PyroCrafter.Economy
         {
             // Without a customer the counter is just a surface to rest things on.
             if (!stand.HasCustomer) return Interaction.None;
-            return heldItem is FireworkItem
+            return heldItem is FireworkItem { IsLit: false }
                 ? Interaction.Tap(_texts.SellLabel)
                 : Interaction.Blocked(_texts.NeedsFireworkHint);
         }
 
         public bool Interact(StandController stand, ICarryable heldItem)
         {
-            if (!stand.HasCustomer || heldItem is not FireworkItem firework) return false;
+            if (!stand.HasCustomer || heldItem is not FireworkItem { IsLit: false } firework) return false;
             if (!stand.TrySell(firework.Recipe))
             {
                 EventBus.Publish(new NoticeRaised(_texts.NotApprovedNotice));

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebd57fd78c97d404d9dd2017b58b39c6, type: 3}
+  m_Name: SkillTree
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillTreeSO
+  nodes:
+  - {fileID: 11400000, guid: 95d201ce219156d4d9796e42559607f2, type: 2}
+  - {fileID: 11400000, guid: 05fd8d8af4721d04fa01de62ca02e882, type: 2}
+  - {fileID: 11400000, guid: 727df30fb5c2c8f4dad0ae3c7bec1d1a, type: 2}
+  - {fileID: 11400000, guid: 2e14943e30a995549a7e7ae765dba321, type: 2}
+  - {fileID: 11400000, guid: 2ac53ea0081fd834296363058181a5f0, type: 2}
+  - {fileID: 11400000, guid: 5d05b46000cf1d84e898cffc98ddbfe1, type: 2}
+  - {fileID: 11400000, guid: f51ac3219dd3a9149bbfb70d18bd3ff7, type: 2}
+  - {fileID: 11400000, guid: 7ea12467d4ac1be439ecaf183978d0de, type: 2}
+  - {fileID: 11400000, guid: 5f88079bef29c814fa4d5df7533410f8, type: 2}
+  - {fileID: 11400000, guid: dede8976e8914d54db43a3c8cfb85eff, type: 2}
+  - {fileID: 11400000, guid: 1d828591675363645a1473027d531903, type: 2}

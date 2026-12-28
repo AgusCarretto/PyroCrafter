@@ -15,7 +15,10 @@ MonoBehaviour:
   id: penny_cracker
   displayName: "cart\xF3n chico"
   stockCapacity: 10
+  requiredSkill: {fileID: 0}
   productName: fosforito
   value: 3
   maxDoses: 3
+  separator: {fileID: 11400000, guid: 3365c16aa4f7d2e498c44b90005a1814, type: 2}
+  isThrowable: 1
   fireworkPrefab: {fileID: 2921958274693635126, guid: 57205ba984b28794a974a986340a33e5, type: 3}

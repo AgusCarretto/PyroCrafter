@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
@@ -9,6 +10,7 @@ using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace PyroCrafter.Tests
 {
@@ -42,7 +44,9 @@ namespace PyroCrafter.Tests
         {
             const string signature = "penny_cracker|black_powder:2|green_fuse";
             var data = Sample(money: 37);
-            data.wallet.AddResearchPoints(15);
+            data.wallet.AddMoney(0.5m);
+            data.progression = new ProgressionState { level = 3, xp = 41, skillPoints = 2 };
+            data.unlockedSkills.Add("penny_cracker_2");
             data.products.RecordTest(_catalog.ReadRecipe(signature));
             data.clock.Advance(20);
             for (var i = 0; i < 6; i++) data.stock.TryTake(_powder);
@@ -52,8 +56,9 @@ namespace PyroCrafter.Tests
             Assert.IsTrue(_file.TryRead(out var read));
 
             Assert.AreEqual(SaveData.CurrentVersion, read.version);
-            Assert.AreEqual(37, read.wallet.Money);
-            Assert.AreEqual(15, read.wallet.ResearchPoints);
+            Assert.AreEqual(37.5m, read.wallet.Money);
+            Assert.AreEqual((3, 41, 2), (read.progression.level, read.progression.xp, read.progression.skillPoints));
+            Assert.AreEqual("penny_cracker_2", read.unlockedSkills.Single());
             Assert.AreEqual(ProductStatus.ApprovedForSale, read.products.StatusOf(_catalog.ReadRecipe(signature)));
             Assert.AreEqual(2, read.clock.Day);
             Assert.AreEqual(6f, read.clock.Hour, 1e-4f);
@@ -91,19 +96,50 @@ namespace PyroCrafter.Tests
             data.station = new SavedStation
             {
                 step = AssemblyStep.Open, shellId = "penny_cracker",
-                doses = new List<SavedDose> { new() { chemicalId = "black_powder", count = 3 } }
+                chambers = new List<SavedChamber> { Load(3), Load(), Load(1) }
             };
             _file.TryWrite(data);
             _file.TryRead(out var read);
             Assert.AreEqual((AssemblyStep.Open, "penny_cracker"), (read.station.step, read.station.shellId));
-            Assert.AreEqual(("black_powder", 3), (read.station.doses.Single().chemicalId, read.station.doses.Single().count));
+            CollectionAssert.AreEqual(new[] { 3, 0, 1 }, read.station.chambers.Select(chamber => chamber.doses.Sum(dose => dose.count)));
+            Assert.AreEqual("black_powder", read.station.chambers[0].doses.Single().chemicalId);
+        }
+
+        [Test]
+        public void VersionOne_IsConverted_WithoutLosingAnything()
+        {
+            WriteByHand(@"{ ""version"": 1, ""wallet"": { ""money"": 37, ""researchPoints"": 15 },
+                ""products"": { ""approvedSignatures"": [ ""penny_cracker|black_powder:2|green_fuse"" ] },
+                ""stock"": { ""entries"": [ { ""id"": ""black_powder"", ""units"": 14 } ] },
+                ""clock"": { ""day"": 2, ""hour"": 9.5 },
+                ""boxes"": [ { ""componentId"": ""green_fuse"", ""units"": 7 } ],
+                ""fireworks"": [ { ""signature"": ""penny_cracker|black_powder:1|green_fuse"" } ],
+                ""station"": { ""step"": 2, ""shellId"": ""penny_cracker"", ""doses"": [ { ""chemicalId"": ""black_powder"", ""count"": 3 } ] } }");
+            LogAssert.Expect(LogType.Log, new Regex("15 IP.*150 XP"));
+            Assert.IsTrue(_file.TryRead(out var read));
+
+            Assert.AreEqual(SaveData.CurrentVersion, read.version);
+            Assert.AreEqual(37m, read.wallet.Money);
+            Assert.AreEqual((1, 150, 0), (read.progression.level, read.progression.xp, read.progression.skillPoints));
+            Assert.IsEmpty(read.unlockedSkills);
+            Assert.AreEqual(ProductStatus.ApprovedForSale,
+                read.products.StatusOf(_catalog.ReadRecipe("penny_cracker|black_powder:2|green_fuse")));
+            Assert.AreEqual(14, read.stock.UnitsOf(_powder));
+            Assert.AreEqual(2, read.clock.Day);
+            Assert.AreEqual(7, read.boxes.Single().units);
+            Assert.AreEqual(1, _catalog.ReadRecipe(read.fireworks.Single().signature).Chambers.Count);
+            Assert.AreEqual(AssemblyStep.Open, read.station.step);
+            Assert.AreEqual(3, read.station.chambers.Single().doses.Single().count);
+
+            _file.TryWrite(read);
+            Assert.IsTrue(_file.TryRead(out read), "no second conversion");
+            Assert.AreEqual((37m, 150), (read.wallet.Money, read.progression.xp));
         }
 
         [Test]
         public void SaveFromBeforeFireworksWereKept_StillLoads()
         {
-            Directory.CreateDirectory(_folder);
-            File.WriteAllText(FilePath, "{ \"version\": 1, \"wallet\": { \"money\": 8 }, \"clock\": { \"day\": 2, \"hour\": 9.5 } }");
+            WriteByHand("{ \"version\": 1, \"wallet\": { \"money\": 8 }, \"clock\": { \"day\": 2, \"hour\": 9.5 } }");
             Assert.IsTrue(_file.TryRead(out var read));
             Assert.AreEqual(8, read.wallet.Money);
             Assert.IsEmpty(read.fireworks);
@@ -139,10 +175,11 @@ namespace PyroCrafter.Tests
         [TestCase("{ \"version\": 1, \"wallet\": { \"mon")]
         [TestCase("{ \"version\": 999 }")]
         [TestCase("{ \"version\": 1, \"clock\": { \"day\": 1, \"hour\": 90.0 } }")]
+        [TestCase("{ \"version\": 1, \"wallet\": { \"money\": -5 }, \"clock\": { \"day\": 1, \"hour\": 9.0 } }")]
+        [TestCase("{ \"version\": 2, \"clock\": { \"day\": 1, \"hour\": 9.0 }, \"progression\": { \"level\": 0 } }")]
         public void UnreadableFile_IsANewGame_AndIsKeptAside(string content)
         {
-            Directory.CreateDirectory(_folder);
-            File.WriteAllText(FilePath, content);
+            WriteByHand(content);
             Assert.IsFalse(_file.TryRead(out _));
             Assert.IsFalse(File.Exists(FilePath));
             Assert.AreEqual(1, Directory.GetFiles(_folder).Length, "kept in case it can be rescued");
@@ -159,6 +196,9 @@ namespace PyroCrafter.Tests
 
         [TestCase("penny_cracker|black_powder:3|green_fuse", true)]
         [TestCase("penny_cracker||green_fuse", true)]
+        [TestCase("penny_cracker|black_powder:3/black_powder:1|green_fuse", true)]
+        [TestCase("penny_cracker|/black_powder:1/|green_fuse", true)]
+        [TestCase("penny_cracker|black_powder:1/oops|green_fuse", false)]
         [TestCase("removed_shell|black_powder:3|green_fuse", false)]
         [TestCase("penny_cracker|black_powder:x|green_fuse", false)]
         [TestCase("nonsense", false)]
@@ -173,6 +213,19 @@ namespace PyroCrafter.Tests
                 var component = AssetDatabase.LoadAssetAtPath<CraftComponentSO>(AssetDatabase.GUIDToAssetPath(guid));
                 Assert.AreEqual(component, _catalog.Find(component.Id), component.name);
             }
+        }
+
+        private void WriteByHand(string content)
+        {
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(FilePath, content);
+        }
+
+        private static SavedChamber Load(int doses = 0)
+        {
+            var chamber = new SavedChamber { doses = new List<SavedDose>() };
+            if (doses > 0) chamber.doses.Add(new SavedDose { chemicalId = "black_powder", count = doses });
+            return chamber;
         }
 
         private static SaveData Sample(int money)

@@ -14,6 +14,8 @@ namespace PyroCrafter.Workshop
         [SerializeField] private Transform openTube;
         [SerializeField] private Transform sealedTube;
         [SerializeField, Tooltip("Mound at the mouth of the open tube.")] private Transform powder;
+        [SerializeField, Tooltip("Disc at the mouth, on top of the chambers already closed.")] private Transform separator;
+        [SerializeField, Tooltip("One ring per closed chamber, around the open tube.")] private GameObject[] chamberRings;
         [SerializeField, Tooltip("Mound growth per measure, so overloading is visible.")] private float moundPerDose = 0.009f;
 
         private void OnEnable()
@@ -21,6 +23,7 @@ namespace PyroCrafter.Workshop
             station.CardboardPlaced += OnCardboardPlaced;
             station.Rolled += OnRolled;
             station.DoseAdded += OnDoseAdded;
+            station.SeparatorPlaced += OnSeparatorPlaced;
             station.TubeSealed += OnTubeSealed;
             station.FuseAttached += OnFuseAttached;
             station.Discarded += OnDiscarded;
@@ -33,6 +36,7 @@ namespace PyroCrafter.Workshop
             station.CardboardPlaced -= OnCardboardPlaced;
             station.Rolled -= OnRolled;
             station.DoseAdded -= OnDoseAdded;
+            station.SeparatorPlaced -= OnSeparatorPlaced;
             station.TubeSealed -= OnTubeSealed;
             station.FuseAttached -= OnFuseAttached;
             station.Discarded -= OnDiscarded;
@@ -43,8 +47,23 @@ namespace PyroCrafter.Workshop
 
         private void OnRolled()
         {
-            powder.gameObject.SetActive(false);
+            ShowChamber();
             Show(openTube);
+        }
+
+        private void OnSeparatorPlaced()
+        {
+            ShowChamber();
+            Punch(openTube);
+        }
+
+        // A new chamber starts empty, with the disc of the previous one in sight.
+        private void ShowChamber()
+        {
+            var closed = station.Chambers.Count - 1;
+            powder.gameObject.SetActive(false);
+            separator.gameObject.SetActive(closed > 0);
+            for (var i = 0; i < chamberRings.Length; i++) chamberRings[i].SetActive(i < closed);
         }
 
         private void OnDoseAdded(int doseCount)

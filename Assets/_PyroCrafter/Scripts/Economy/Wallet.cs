@@ -4,37 +4,38 @@ using UnityEngine;
 
 namespace PyroCrafter.Economy
 {
-    /// <summary>The player's two currencies: cash and research points.</summary>
+    /// <summary>The player's money. Kept in whole cents, so halves and quarters never drift.</summary>
     [Serializable]
     public sealed class Wallet
     {
-        [SerializeField] private int money;
-        [SerializeField] private int researchPoints;
+        private const decimal CentsPerUnit = 100m;
 
-        public int Money => money;
-        public int ResearchPoints => researchPoints;
+        [SerializeField] private long cents;
 
-        public void AddMoney(int amount)
+        public decimal Money => cents / CentsPerUnit;
+
+        public Wallet() { }
+
+        public Wallet(decimal money) => cents = ToCents(money);
+
+        public void AddMoney(decimal amount)
         {
-            money += amount;
+            cents += ToCents(amount);
             PublishBalance();
         }
 
         /// <returns>False, leaving the balance as it was, if there is not enough.</returns>
-        public bool TrySpend(int amount)
+        public bool TrySpend(decimal amount)
         {
-            if (amount > money) return false;
-            money -= amount;
+            var price = ToCents(amount);
+            if (price > cents) return false;
+            cents -= price;
             PublishBalance();
             return true;
         }
 
-        public void AddResearchPoints(int amount)
-        {
-            researchPoints += amount;
-            PublishBalance();
-        }
+        public void PublishBalance() => EventBus.Publish(new WalletChanged(Money));
 
-        public void PublishBalance() => EventBus.Publish(new WalletChanged(money, researchPoints));
+        private static long ToCents(decimal money) => (long)Math.Round(money * CentsPerUnit, MidpointRounding.AwayFromZero);
     }
 }

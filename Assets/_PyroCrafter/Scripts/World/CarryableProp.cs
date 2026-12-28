@@ -7,16 +7,20 @@ namespace PyroCrafter.World
     [RequireComponent(typeof(Rigidbody), typeof(Collider))]
     public abstract class CarryableProp : MonoBehaviour, ICarryable
     {
-        private Rigidbody _body;
         private Collider _collider;
         private Transform _worldParent;
 
         public abstract string DisplayName { get; }
         public bool IsHeld { get; private set; }
 
+        protected Rigidbody Body { get; private set; }
+
+        /// <summary>The layer it has whenever nobody is holding it.</summary>
+        protected virtual int RestingLayer => GameLayers.Interactable;
+
         protected virtual void Awake()
         {
-            _body = GetComponent<Rigidbody>();
+            Body = GetComponent<Rigidbody>();
             _collider = GetComponent<Collider>();
             _worldParent = transform.parent;
         }
@@ -24,11 +28,11 @@ namespace PyroCrafter.World
         public void Grab(Transform holdAnchor)
         {
             IsHeld = true;
-            _body.isKinematic = true;
+            Body.isKinematic = true;
             // Otherwise the held item sweeps everything off the desk as the player looks around.
-            _body.detectCollisions = false;
+            Body.detectCollisions = false;
             // Interpolation fights the parent transform and makes the item jitter in hand.
-            _body.interpolation = RigidbodyInterpolation.None;
+            Body.interpolation = RigidbodyInterpolation.None;
             gameObject.layer = GameLayers.HeldItem;
 
             transform.SetParent(holdAnchor, false);
@@ -49,13 +53,13 @@ namespace PyroCrafter.World
             // The body must know the new pose before interpolation is back on,
             // or it restores the old one and the item falls from the hand.
             Physics.SyncTransforms();
-            gameObject.layer = GameLayers.Interactable;
+            gameObject.layer = RestingLayer;
 
-            _body.detectCollisions = true;
-            _body.isKinematic = false;
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
-            _body.interpolation = RigidbodyInterpolation.Interpolate;
+            Body.detectCollisions = true;
+            Body.isKinematic = false;
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+            Body.interpolation = RigidbodyInterpolation.Interpolate;
         }
 
         private void RestOn(Vector3 surfacePoint)

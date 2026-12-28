@@ -66,7 +66,7 @@ namespace PyroCrafter.Tests
         }
 
         [UnityTest]
-        public IEnumerator ValidFirework_ApprovesItsRecipe_ForEveryUnit_AndPaysOnce()
+        public IEnumerator ValidFirework_ApprovesItsRecipe_ForEveryUnit_AndTheMilestoneOnce()
         {
             var tested = Craft(doses: 2, at: Yard);
             var sibling = Craft(doses: 2, at: Yard + Vector3.right);
@@ -75,20 +75,23 @@ namespace PyroCrafter.Tests
 
             tested.Ignite();
             yield return WaitForTests(1);
-            Assert.AreEqual(5, _session.Wallet.ResearchPoints);
+            Assert.AreEqual((70, 3.5m), (_session.Progression.Xp, _session.Wallet.Money));
             Assert.AreEqual(ProductStatus.ApprovedForSale, sibling.Status, "built before the approval");
             Assert.AreEqual(ProductStatus.Untested, other.Status, "different measures");
             Assert.AreEqual(ProductStatus.ApprovedForSale, Craft(doses: 2, at: Yard + Vector3.back).Status, "born approved");
-            StringAssert.Contains("5 IP", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
+            StringAssert.Contains("$3,50", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual("Nivel 1", GameObject.Find("Progress/Level").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("70/100 XP", GameObject.Find("Progress/XP").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("¡Receta aprobada! +70 XP · +$3,50", Toast);
 
             sibling.Ignite();
             yield return WaitForTests(2);
-            Assert.AreEqual(5, _session.Wallet.ResearchPoints, "paid once per recipe");
+            Assert.AreEqual((84, 7m), (_session.Progression.Xp, _session.Wallet.Money), "five times the XP only once");
             Assert.AreEqual(1, _approvals.Count);
             Assert.IsTrue(tested == null && sibling == null, "used up");
 
             EventBus.Publish(new RecipeBookToggled());
-            StringAssert.Contains("2 dosis de pólvora negra", GameObject.Find("Approved").GetComponent<TMP_Text>().text);
+            StringAssert.Contains("dosis de pólvora negra</b>\n2", GameObject.Find("Approved").GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]
@@ -100,7 +103,8 @@ namespace PyroCrafter.Tests
             yield return WaitForTests(1);
 
             Assert.AreEqual(recipe, _tests.Single().Recipe);
-            Assert.AreEqual(0, _session.Wallet.ResearchPoints);
+            Assert.AreEqual((0, 0m), (_session.Progression.Xp, _session.Wallet.Money));
+            Assert.IsNull(Toast);
             Assert.IsEmpty(_approvals);
             Assert.AreEqual(ProductStatus.Untested, Craft(doses, Yard).Status);
             StringAssert.Contains(doses == 0 ? "pólvora" : $"{doses} dosis", _notices.Single());
@@ -132,7 +136,7 @@ namespace PyroCrafter.Tests
             Assert.Greater(sparks[1], sparks[0]);
             Assert.Greater(sparks[2], sparks[1]);
             Assert.Less(sparks[2], sparks[0] * 2, "only a little");
-            Assert.AreEqual(15, _session.Wallet.ResearchPoints, "each amount is a recipe of its own");
+            Assert.AreEqual((2, 110), (_session.Progression.Level, _session.Progression.Xp), "each amount is a recipe of its own");
         }
 
         [UnityTest]
@@ -162,10 +166,10 @@ namespace PyroCrafter.Tests
             StringAssert.Contains("patio", _notices[0]);
             Assert.IsNotNull(GameObject.Find("Notice"), "shown on the HUD");
 
-            _hand.position = Yard + Vector3.up;
+            _hand.position = Sidewalk + Vector3.up;
             firework.Grab(_hand);
             firework.Ignite();
-            Assert.AreEqual(2, _notices.Count, "in the yard, but still in hand");
+            Assert.AreEqual(2, _notices.Count, "in the hand it is the same");
 
             yield return new WaitForSeconds(3f);
             Assert.IsEmpty(_tests);
@@ -237,14 +241,15 @@ namespace PyroCrafter.Tests
                 Assert.AreEqual(1, Active<AudioSource>(), "fuse hiss");
                 yield return WaitForTests(round + 1);
                 yield return new WaitForSeconds(2.3f);
-                yield return new WaitForSecondsRealtime(0.1f);
+                // The jingles take their time, whatever the speed of the game.
+                yield return new WaitForSecondsRealtime(1f);
                 Assert.AreEqual(0, Active<PyroEffect>());
                 Assert.AreEqual(0, Active<AudioSource>());
             }
 
             Assert.AreEqual(1, All<PyroEffect>(), "the same effect every round");
-            // The hiss is handed back just before the pop, so a single source is enough for both.
-            Assert.AreEqual(1, All<AudioSource>());
+            // The hiss is handed back just before the pop, so one source is enough for both. The other is the reward.
+            Assert.AreEqual(2, All<AudioSource>());
         }
 
         [UnityTest]
@@ -331,6 +336,9 @@ namespace PyroCrafter.Tests
             // Lets destroyed objects actually go away.
             yield return null;
         }
+
+        // Inactive objects are not found, so null means nothing is being celebrated.
+        private static string Toast => GameObject.Find("Reward Toast")?.GetComponentInChildren<TMP_Text>().text;
 
         private static int Active<T>() where T : Component => Object.FindObjectsByType<T>().Length;
 

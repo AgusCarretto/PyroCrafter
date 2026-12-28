@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
@@ -55,16 +57,20 @@ namespace PyroCrafter.UI
         private string BuildGuides()
         {
             var text = StartSection(texts.GuidesHeader);
+            ShellSO noted = null;
             foreach (var guide in guides)
             {
                 var recipe = guide.CreateRecipe();
-                AppendEntry(text, texts.FormatGuideName(recipe.Shell.ProductName), recipe);
+                text.Append("\n<b>").Append(texts.FormatGuideName(texts.FormatProduct(recipe))).Append("</b>\n").Append(texts.FormatRecipe(recipe));
                 for (var i = 0; i < guide.Steps.Count; i++)
                     text.Append('\n').Append(i + 1).Append(". ").Append(guide.Steps[i]);
-                text.Append("\n<i>").Append(texts.FormatOverloadNote(recipe.Shell.MaxDoses)).Append("</i>");
+                // Once per casing: it says the same for every guide that uses it, and the page is short.
+                if (recipe.Shell != noted) text.Append("\n<i>").Append(texts.FormatOverloadNote(recipe.Shell.MaxDoses)).Append("</i>");
+                noted = recipe.Shell;
+                text.Append('\n');
             }
 
-            return text.ToString();
+            return text.Append('\n').Append(texts.BookTips).ToString();
         }
 
         private string BuildApproved()
@@ -72,15 +78,14 @@ namespace PyroCrafter.UI
             var text = StartSection(texts.ApprovedHeader);
             if (_approved.Count == 0) return text.Append('\n').Append(texts.NoApprovedRecipes).ToString();
 
-            foreach (var recipe in _approved)
-                AppendEntry(text, GameTextSO.Capitalize(recipe.Shell.ProductName), recipe);
+            // One line per group, with the simplest products first.
+            foreach (var group in _approved.OrderBy(recipe => recipe.Chambers.Count).GroupBy(texts.FormatApprovedGroup))
+                text.Append("\n<b>").Append(group.Key).Append("</b>\n")
+                    .Append(string.Join("  ·  ", group.Select(GameTextSO.FormatApprovedMix).OrderBy(mix => mix, StringComparer.Ordinal)));
             return text.ToString();
         }
 
         private static StringBuilder StartSection(string header) =>
             new StringBuilder("<size=130%><b>").Append(header).Append("</b></size>");
-
-        private void AppendEntry(StringBuilder text, string title, FireworkRecipe recipe) =>
-            text.Append("\n<b>").Append(title).Append("</b>\n").Append(texts.FormatRecipe(recipe));
     }
 }

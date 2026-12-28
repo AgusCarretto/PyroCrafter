@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using UnityEngine;
@@ -9,39 +10,77 @@ namespace PyroCrafter.Economy
     {
         [SerializeField] private GameTextSO texts;
         [SerializeField] private ComponentCatalogSO catalog;
+        [SerializeField] private ProgressionConfigSO progressionConfig;
+        [SerializeField] private SkillTreeSO skillTree;
+
+        private ProgressionState _progressionState = new();
+        private List<string> _unlockedSkills = new();
+        private ProgressionService _progression;
+        private SkillTreeService _skills;
 
         public Wallet Wallet { get; private set; } = new();
         public ProductRegistry Products { get; private set; } = new();
         public SupplyStock Stock { get; private set; } = new();
 
-        private void OnEnable() => EventBus.Subscribe<FireworkTested>(OnFireworkTested);
+        // Made on demand: other components may ask while the scene is still waking up.
+        public ProgressionService Progression => _progression ??= new ProgressionService(progressionConfig, _progressionState);
+        public SkillTreeService Skills => _skills ??= new SkillTreeService(skillTree, _unlockedSkills, Progression);
+        public IReadOnlyList<string> UnlockedSkills => _unlockedSkills;
 
-        private void OnDisable() => EventBus.Unsubscribe<FireworkTested>(OnFireworkTested);
+        private void OnEnable()
+        {
+            EventBus.Subscribe<FireworkTested>(RecordTest);
+            EventBus.Subscribe<SkillRequested>(OnSkillRequested);
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<FireworkTested>(RecordTest);
+            EventBus.Unsubscribe<SkillRequested>(OnSkillRequested);
+        }
 
         // In Start because by then every view has subscribed.
         private void Start()
         {
             Wallet.PublishBalance();
+            Progression.Publish();
+            Skills.PublishStatuses();
             foreach (var signature in Products.ApprovedSignatures)
                 if (catalog.ReadRecipe(signature) is { } recipe) EventBus.Publish(new RecipeApproved(recipe));
         }
 
         /// <summary>Continues a saved game. Only valid while the scene is waking up, before anyone reads the state.</summary>
-        public void Restore(Wallet wallet, ProductRegistry products, SupplyStock stock) =>
-            (Wallet, Products, Stock) = (wallet, products, stock);
+        public void Restore(Wallet wallet, ProductRegistry products, SupplyStock stock, ProgressionState progression,
+            List<string> unlockedSkills) =>
+            (Wallet, Products, Stock, _progressionState, _unlockedSkills) = (wallet, products, stock, progression, unlockedSkills);
 
-        private void OnFireworkTested(FireworkTested test)
+        /// <summary>Approves and rewards a firework that went off, or tells the player why it did not count.</summary>
+        public void RecordTest(FireworkTested test)
         {
             var recipe = test.Recipe;
-            if (Products.RecordTest(recipe))
-            {
-                Wallet.AddResearchPoints(recipe.DiscoveryPoints);
-                EventBus.Publish(new RecipeApproved(recipe));
-                Notify(texts.FormatApproval(recipe.Shell.ProductName, recipe.DiscoveryPoints));
-            }
-            else if (recipe.Validity == MixValidity.Empty) Notify(texts.EmptyNotice);
-            else if (recipe.Validity == MixValidity.Overloaded)
-                Notify(texts.FormatOverload(recipe.TotalDoses, recipe.Shell.MaxDoses));
+            // An empty first chamber never bursts, so there is nothing to say about the hand.
+            if (test.Place == BurstPlace.InHand && recipe.Chambers[0].Validity != MixValidity.Empty) Notify(texts.BurstInHandNotice);
+            else if (recipe.Validity != MixValidity.Valid) Notify(texts.FormatFailure(recipe));
+            else if (test.Place == BurstPlace.Elsewhere) Notify(texts.BurstOutsideNotice);
+            else Reward(recipe);
+        }
+
+        private void Reward(FireworkRecipe recipe)
+        {
+            var isFirstApproval = Products.RecordTest(recipe);
+            var money = progressionConfig.DetonationCash(recipe);
+            // Announced before the XP, so that a new level is told after what earned it.
+            EventBus.Publish(new FireworkRewarded(progressionConfig.DetonationXp(recipe, isFirstApproval), money, isFirstApproval));
+            if (money > 0m) Wallet.AddMoney(money);
+            Progression.RewardDetonation(recipe, isFirstApproval);
+            if (isFirstApproval) EventBus.Publish(new RecipeApproved(recipe));
+        }
+
+        private void OnSkillRequested(SkillRequested request)
+        {
+            Notify(Skills.TryUnlock(request.Node)
+                ? texts.FormatSkillUnlocked(request.Node)
+                : texts.FormatSkillStatus(request.Node, Skills.StatusOf(request.Node)));
         }
 
         private static void Notify(string text) => EventBus.Publish(new NoticeRaised(text));

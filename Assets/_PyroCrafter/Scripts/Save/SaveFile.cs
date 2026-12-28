@@ -51,7 +51,9 @@ namespace PyroCrafter.Save
 
             try
             {
-                data = JsonUtility.FromJson<SaveData>(File.ReadAllText(_path));
+                var json = File.ReadAllText(_path);
+                data = JsonUtility.FromJson<SaveData>(json);
+                SaveMigration.Apply(data, json);
             }
             catch (ArgumentException)
             {

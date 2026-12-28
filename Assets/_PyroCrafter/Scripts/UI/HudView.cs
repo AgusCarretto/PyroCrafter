@@ -90,7 +90,7 @@ namespace PyroCrafter.UI
         }
 
         private void OnWalletChanged(WalletChanged balance) =>
-            walletLabel.text = texts.FormatWallet(balance.Money, balance.ResearchPoints);
+            walletLabel.text = GameTextSO.FormatMoney(balance.Money);
 
         // Twice per second at the default speed, so it avoids building a new string each time.
         private void OnTimeChanged(TimeChanged now) =>

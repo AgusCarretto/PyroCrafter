@@ -24,6 +24,9 @@ namespace PyroCrafter.Core
             SoundId.CashIn => Render(sound, 0.45f, CashIn),
             SoundId.Purchase => Render(sound, 0.6f, Purchase),
             SoundId.Refill => Render(sound, 0.35f, Refill),
+            SoundId.Lighter => Render(sound, 0.28f, Lighter),
+            SoundId.Approval => Render(sound, 1.1f, Approval),
+            SoundId.LevelUp => Render(sound, 1.4f, LevelUp),
             _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
         };
 
@@ -87,6 +90,18 @@ namespace PyroCrafter.Core
         // Rattling grains that settle.
         private static float Refill(float time, float noise, float previousNoise) =>
             (noise - previousNoise) * 0.5f * Mathf.Abs(Mathf.Sin(Tau * 9f * time)) * Mathf.Exp(-7f * time);
+
+        // The lid clinks open and then the wheel scrapes.
+        private static float Lighter(float time, float noise, float previousNoise) =>
+            0.6f * Chime(time, 3100f, 60f) + (time < 0.12f ? 0f : (noise - previousNoise) * 0.45f * Mathf.Exp(-22f * (time - 0.12f)));
+
+        // A little fanfare: a major chord, one note at a time.
+        private static float Approval(float time, float noise, float previousNoise) =>
+            0.4f * (Chime(time, 784f, 7f) + Chime(time - 0.12f, 988f, 7f) + Chime(time - 0.24f, 1175f, 6f) + Chime(time - 0.36f, 1568f, 5f));
+
+        // Starts lower and ends higher, so it stands out when it follows the fanfare.
+        private static float LevelUp(float time, float noise, float previousNoise) =>
+            0.4f * (Chime(time, 523f, 5f) + Chime(time - 0.18f, 784f, 5f) + Chime(time - 0.36f, 1047f, 3.5f));
 
         // The second partial is out of tune on purpose: that is what makes it sound like metal.
         private static float Chime(float time, float pitch, float decay) => time < 0f ? 0f

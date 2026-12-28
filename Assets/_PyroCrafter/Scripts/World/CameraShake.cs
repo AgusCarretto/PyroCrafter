@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace PyroCrafter.World
 {
-    /// <summary>Gives the camera a small jolt when an overloaded firework blows up nearby.</summary>
+    /// <summary>Gives the camera a small jolt when a firework blows up overloaded nearby, or in the hand.</summary>
     public sealed class CameraShake : MonoBehaviour
     {
         private const int Vibrato = 24;
@@ -20,7 +20,8 @@ namespace PyroCrafter.World
 
         private void OnFireworkTested(FireworkTested test)
         {
-            if (test.Recipe.Validity != MixValidity.Overloaded) return;
+            var isInHand = test.Place == BurstPlace.InHand && test.Recipe.Chambers[0].Validity != MixValidity.Empty;
+            if (!isInHand && test.Recipe.Validity != MixValidity.Overloaded) return;
             var closeness = 1f - Vector3.Distance(transform.position, test.Position) / reach;
             if (closeness <= 0f) return;
 

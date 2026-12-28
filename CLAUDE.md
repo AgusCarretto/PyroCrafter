@@ -17,26 +17,42 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Armado paso a paso
 
 - Se arma por pasos y medidas, nunca tirando piezas para que se junten solas:
-  poner cartón → mantener para enrollar → N dosis → mantener para cerrar → poner la mecha.
+  poner cartón → mantener para enrollar → N dosis → (separador → N dosis) → mantener para cerrar → poner la mecha.
 - Sin manos ni rigs: los objetos se mueven solos, con animaciones cortas de DOTween sobre el visual,
   nunca sobre el Rigidbody.
 - `AssemblyStation` tiene las reglas y un evento C# por paso; `AssemblyStationView` tiene lo visual.
-- Los errores son reales y no se bloquean: se puede cerrar vacío o sobrecargar hasta `MaxPhysicalDoses`
-  (`maxDoses + 2`). `MixValidity` (`Valid`, `Empty`, `Overloaded`) se deriva, y la falla ocurre al prenderlo.
-- `FireworkRecipe` = carcasa + dosis `(químico, cantidad)` + mecha. `RecipeSignature` no depende del orden
-  de carga y usa el `id` de cada asset: no cambiar un `id` ya publicado.
+- Los errores son reales y no se bloquean: cada cámara se puede dejar vacía o sobrecargar hasta `MaxPhysicalDoses`
+  (`maxDoses + 2`). `MixValidity` (`Valid`, `Empty`, `Overloaded`) se deriva por cámara, y la falla ocurre al prenderlo.
+- `FireworkRecipe` = carcasa + lista ordenada de `Chamber` + mecha. Es `Valid` solo si todas lo son; si no, manda la
+  primera que falla (`FailedChamber`).
+- `RecipeSignature`: `carcasa|cámara/cámara|mecha`. Dentro de una cámara no importa el orden de carga; el orden de las
+  cámaras sí. Usa el `id` de cada asset: no cambiar un `id` ya publicado. Con 1 cámara es igual que antes de que existieran.
+- El separador (`SeparatorSO`) lo define la carcasa, y cuántas cámaras entran, el árbol (`SkillTreeService.MaxChambers`).
 - El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
-- Por ahora, solo cartón chico, pólvora negra y mecha corta. Sin sales de color ni polvo brillante.
+- Por ahora, solo cartón chico, pólvora negra, separador y mecha corta. Sin sales de color ni polvo brillante.
 
 ## Encendido y prueba
 
-- `Ignite` solo prende un `FireworkItem` apoyado y dentro de `TestZone` (el patio). Afuera o en la mano, avisa con `NoticeRaised`.
-- Cadena: `TestZone` → `PyroEffect` (del pool) → `FireworkTested` → `GameSession` actualiza `ProductRegistry` y `Wallet`
-  → `RecipeApproved`, `WalletChanged` y `NoticeRaised` para la UI.
-- Solo `Valid` aprueba y da IP, una vez por `RecipeSignature`: la suma de `DiscoveryPoints` de sus químicos.
-  Cada cantidad de dosis es una receta distinta.
-- El vacío quema la mecha entera antes de fallar, para no delatarse; el sobrecargado explota al 40 % de la mecha.
+- `Ignite` solo prende un `FireworkItem` dentro de `TestZone` (el patio): apoyado, o en la mano si su carcasa es
+  arrojable (`isThrowable`). Afuera, avisa con `NoticeRaised`. `IIgnitable.Ignite()` no sabe quién lo prende.
+- `Lighter` anima el encendedor y recién prende cuando hay llama. Soltar o lanzar antes lo cancela.
+- Cadena: `TestZone` → `PyroEffect` (del pool) → `FireworkTested` → `GameSession` aprueba y paga
+  → `FireworkRewarded`, `RecipeApproved`, `WalletChanged` y `ProgressChanged` para la UI, o `NoticeRaised` si falló.
+- Con varias cámaras explota de a una, y cada explosión que no es la última empuja el `Rigidbody`.
+  La cadena se corta en la primera cámara mala, y también en la mano.
+- Solo cuenta si todas las explosiones son `Valid` y ocurren en el patio, fuera de la mano (`BurstPlace`). Si no: $0, 0 XP y sin aprobar.
+- Una primera cámara vacía quema la mecha entera antes de fallar, para no delatarse; una sobrecargada explota al 40 % de la mecha.
 - Lo encendido pasa a la layer `Default`: `PlayerInteractor` solo toma como objetivo lo que está en `Interactable`.
+
+## Progresión y árbol
+
+- Una sola progresión: XP → nivel → puntos de habilidad. Los IP ya no existen. Todos los valores están en `Data/Config/ProgressionConfig`.
+- XP base según cámaras y dosis. La primera aprobación vale 5 veces la base **en total**; repetir vale 1, y vender, el 25 %.
+- Cada detonación que cuenta paga el 50 % del precio de venta, también al repetir.
+- `Wallet` usa `decimal` y guarda centavos enteros: nunca `float` ni enteros para plata. En pantalla, siempre `GameTextSO.FormatMoney`.
+- Los nodos están en `Data/Skills` y su lista, con los padres antes que los hijos, en `Data/Config/SkillTree`. La vista se arma sola con eso.
+- Un insumo que depende de una habilidad lo dice en `requiredSkill`: hasta entonces no se compra ni se usa.
+- La UI no decide: pide con `SkillRequested` y escucha `SkillStatusChanged`.
 
 ## Día y noche
 
@@ -54,7 +70,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Puesto y clientes
 
 - `StandController` tiene las reglas y es el único que vende: `TrySell` consulta `ProductRegistry` y paga `FireworkRecipe.SalePrice`
-  (valor de la carcasa + valor de cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
+  (valor de la carcasa + cada separador + cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
   con `stand.Operator`, y `null` le devuelve el puesto al jugador.
 - El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío.
 - `PedestrianAgent` solo aparece de día. Al anochecer se va caminando, y nadie vuelve hasta la mañana.
@@ -69,10 +85,11 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - `SupplyStock` (en `GameSession`) guarda cuánto queda de cada insumo. La capacidad está en cada componente (`stockCapacity`)
   y una partida nueva arranca con todo lleno.
 - Se descuenta al usar: el cartón al ponerlo en la base, la pólvora por dosis y la mecha al colocarla.
-- El descarte devuelve toda la pólvora, y el cartón solo si el tubo no estaba cerrado.
+- El descarte devuelve toda la pólvora, y el cartón y los separadores solo si el tubo no estaba cerrado.
 - La UI nunca vende: pide con `PackRequested` y `SupplyShop` decide. Precios y packs están en `Data/Packs` y `ShopConfig`.
 - **Sin softlock:** el pack de emergencia aparece si falta un insumo, no hay cajas de ese insumo y la plata no alcanza
   para *su* pack, y no queda ningún fosforito aprobado para vender. Compararlo con el pack más barato dejaría trabado a quien solo puede pagar otra cosa.
+  Solo cuentan los insumos que trae ese pack: sin separadores se puede seguir con el simple.
 - `DeliveryPoint` crea las cajas junto a la puerta y sabe cuáles siguen en juego. `SupplyBatch` tiene la regla de recarga.
 - Toda pantalla que use el mouse publica `ModalToggled`: frena al jugador y libera el cursor. `PauseMenuView` es dueña de `Esc`.
 
@@ -82,7 +99,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   desde el menú de pausa, al dormir y al cambiar de día.
 - `SaveFile` escribe a un temporal y reemplaza. Un archivo dañado se aparta como `save.json.unreadable` y empieza partida nueva.
 - Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
-  el sentido, subir `CurrentVersion` y convertir. Agregar un campo no lo necesita.
+  el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
+- Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
 - También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
   a medio armar en la mesa. Uno encendido no se guarda.
@@ -91,8 +109,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
-  `Pause` = `Esc`. `QuickSave` = `F5`.
-- `Tab` queda reservado para el árbol de habilidades: no asignarlo.
+  `Pause` = `Esc`. `QuickSave` = `F5`. `Throw` = clic derecho. `ToggleSkillTree` = `Tab`.
+- `Esc` cierra primero la pantalla abierta. `Tab` no abre el árbol sobre otra pantalla.
 - `IInteractable.GetInteraction` se consulta por frame: no puede generar allocations.
 
 ## Arquitectura

@@ -10,9 +10,12 @@ namespace PyroCrafter.Data
         [SerializeField, Tooltip("Player-facing name, in lower case.")] private string displayName;
 
         [SerializeField, Min(1), Tooltip("Units that fit on the desk. A new game starts full.")] private int stockCapacity = 10;
+        [SerializeField, Tooltip("Cannot be bought or used until this skill is unlocked. Empty if it is always available.")]
+        private SkillNodeSO requiredSkill;
 
         public string Id => id;
         public string DisplayName => displayName;
         public int StockCapacity => stockCapacity;
+        public SkillNodeSO RequiredSkill => requiredSkill;
     }
 }

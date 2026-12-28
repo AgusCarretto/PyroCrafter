@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27cf832372d7b6341a4430c761a036ad, type: 3}
+  m_Name: Bombs
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
+  id: bombs
+  displayName: Bombas
+  description: Con una luz antes de explotar
+  branch: 0
+  parent: {fileID: 11400000, guid: 727df30fb5c2c8f4dad0ae3c7bec1d1a, type: 2}
+  cost: 1
+  isComingSoon: 1
+  startsUnlocked: 0
+  effect: 0
+  amount: 0

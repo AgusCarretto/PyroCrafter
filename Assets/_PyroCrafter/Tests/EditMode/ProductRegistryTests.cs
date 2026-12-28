@@ -18,8 +18,8 @@ namespace PyroCrafter.Tests
         {
             _shell = Create<ShellSO>("shell", "maxDoses", 3);
             _fuse = Create<FuseSO>("fuse");
-            _black = Create<ChemicalSO>("black", "discoveryPoints", 5);
-            _red = Create<ChemicalSO>("red", "discoveryPoints", 8);
+            _black = Create<ChemicalSO>("black");
+            _red = Create<ChemicalSO>("red");
             _registry = new ProductRegistry();
         }
 
@@ -78,10 +78,16 @@ namespace PyroCrafter.Tests
         }
 
         [Test]
-        public void DiscoveryPoints_CountEachPowderOnce()
+        public void Approval_IsPerChamberSequence()
         {
-            Assert.AreEqual(5, Black(3).DiscoveryPoints);
-            Assert.AreEqual(13, Recipe(new ChemicalDose(_black, 2), new ChemicalDose(_red, 1)).DiscoveryPoints);
+            FireworkRecipe Double(int first, int second) =>
+                new(_shell, new[] { new[] { new ChemicalDose(_black, first) }, new[] { new ChemicalDose(_black, second) } }, _fuse);
+
+            Assert.IsTrue(_registry.RecordTest(Double(1, 2)));
+            Assert.AreEqual(ProductStatus.ApprovedForSale, _registry.StatusOf(Double(1, 2)));
+            Assert.AreEqual(ProductStatus.Untested, _registry.StatusOf(Double(2, 1)));
+            Assert.AreEqual(ProductStatus.Untested, _registry.StatusOf(Black(3)));
+            Assert.IsFalse(_registry.RecordTest(Double(1, 4)), "one bad chamber is enough");
         }
 
         private FireworkRecipe Black(int doses) =>

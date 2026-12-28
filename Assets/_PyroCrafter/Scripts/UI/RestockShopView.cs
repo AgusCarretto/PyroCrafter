@@ -45,6 +45,7 @@ namespace PyroCrafter.UI
             EventBus.Subscribe<ShopToggled>(OnShopToggled);
             EventBus.Subscribe<WalletChanged>(OnWalletChanged);
             EventBus.Subscribe<EmergencyPackOffered>(OnEmergencyPackOffered);
+            EventBus.Subscribe<SkillStatusChanged>(OnSkillStatusChanged);
         }
 
         private void OnDisable()
@@ -52,6 +53,7 @@ namespace PyroCrafter.UI
             EventBus.Unsubscribe<ShopToggled>(OnShopToggled);
             EventBus.Unsubscribe<WalletChanged>(OnWalletChanged);
             EventBus.Unsubscribe<EmergencyPackOffered>(OnEmergencyPackOffered);
+            EventBus.Unsubscribe<SkillStatusChanged>(OnSkillStatusChanged);
         }
 
         private void BuildRows()
@@ -82,6 +84,11 @@ namespace PyroCrafter.UI
         {
             balanceLabel.text = texts.FormatShopBalance(balance.Money);
             foreach (var row in _rows) row.ShowBalance(balance.Money);
+        }
+
+        private void OnSkillStatusChanged(SkillStatusChanged change)
+        {
+            foreach (var row in _rows) row.ShowSkill(change.Node, change.Status == SkillStatus.Unlocked);
         }
 
         private void OnEmergencyPackOffered(EmergencyPackOffered offer) =>

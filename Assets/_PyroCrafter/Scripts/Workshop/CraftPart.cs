@@ -8,8 +8,9 @@ using UnityEngine;
 namespace PyroCrafter.Workshop
 {
     /// <summary>
-    /// A material on the desk: a cardboard, a jar of powder or a fuse, depending on its component.
+    /// A material on the desk: a cardboard, a jar of powder, a separator or a fuse, depending on its component.
     /// It stands for the whole supply, so it cannot be picked up once that runs out, and boxes refill it.
+    /// Some need a skill first; until then they are just on show.
     /// </summary>
     public sealed class CraftPart : CarryableProp, IInteractable
     {
@@ -27,7 +28,9 @@ namespace PyroCrafter.Workshop
 
         private string _name;
         private string _displayName;
-        private string _outOfStockHint;
+        private string _emptyHint;
+        private string _lockedHint;
+        private bool _isLocked;
         private MeshRenderer _renderer;
         private MaterialPropertyBlock _emptyLook;
         private Vector3 _supplyPosition;
@@ -35,17 +38,19 @@ namespace PyroCrafter.Workshop
         private Quaternion _visualRotation;
 
         public CraftComponentSO Component => component;
-        public bool IsOutOfStock { get; private set; }
+        /// <summary>None left, or not unlocked yet.</summary>
+        public bool IsUnavailable { get; private set; }
 
-        /// <summary>What to tell the player when there is none left.</summary>
-        public string OutOfStockHint => _outOfStockHint;
+        /// <summary>What to tell the player when it cannot be used.</summary>
+        public string UnavailableHint => _isLocked ? _lockedHint : _emptyHint;
         public override string DisplayName => _displayName;
 
         protected override void Awake()
         {
             base.Awake();
             _name = component is ChemicalSO ? texts.FormatJar(component.DisplayName) : component.DisplayName;
-            _outOfStockHint = texts.FormatOutOfStock(component.DisplayName);
+            _emptyHint = texts.FormatOutOfStock(component.DisplayName);
+            if (component.RequiredSkill != null) _lockedHint = texts.FormatLockedSupply(component.RequiredSkill);
             _renderer = visual.GetComponent<MeshRenderer>();
             _emptyLook = new MaterialPropertyBlock();
             _emptyLook.SetColor(BaseColor, EmptyColor);
@@ -57,10 +62,15 @@ namespace PyroCrafter.Workshop
         private void OnEnable()
         {
             session.Stock.Changed += Refresh;
+            session.Skills.Changed += Refresh;
             Refresh();
         }
 
-        private void OnDisable() => session.Stock.Changed -= Refresh;
+        private void OnDisable()
+        {
+            session.Stock.Changed -= Refresh;
+            session.Skills.Changed -= Refresh;
+        }
 
         /// <summary>Only speaks up for boxes and when empty. Otherwise it is just something to pick up.</summary>
         public Interaction GetInteraction(ICarryable heldItem)
@@ -69,7 +79,7 @@ namespace PyroCrafter.Workshop
                 return box.Component == component && session.Stock.UnitsOf(component) == component.StockCapacity
                     ? Interaction.Blocked(texts.AlreadyFullHint)
                     : Interaction.Tap(texts.RefillLabel);
-            return heldItem == null && IsOutOfStock ? Interaction.Blocked(_outOfStockHint) : Interaction.None;
+            return heldItem == null && IsUnavailable ? Interaction.Blocked(UnavailableHint) : Interaction.None;
         }
 
         public bool Interact(ICarryable heldItem)
@@ -92,9 +102,10 @@ namespace PyroCrafter.Workshop
         private void Refresh()
         {
             var units = session.Stock.UnitsOf(component);
-            IsOutOfStock = units == 0;
+            _isLocked = !session.Skills.IsAvailable(component);
+            IsUnavailable = units == 0 || _isLocked;
             _displayName = texts.FormatSupply(_name, units, component.StockCapacity);
-            _renderer.SetPropertyBlock(IsOutOfStock ? _emptyLook : null);
+            _renderer.SetPropertyBlock(IsUnavailable ? _emptyLook : null);
         }
 
         /// <summary>The next piece takes the place of the one just used.</summary>

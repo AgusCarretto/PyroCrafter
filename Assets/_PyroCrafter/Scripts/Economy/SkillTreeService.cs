@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using PyroCrafter.Core;
+using PyroCrafter.Data;
+using UnityEngine;
+
+namespace PyroCrafter.Economy
+{
+    /// <summary>Which skills are unlocked, what they cost, and what they change in the rest of the game.</summary>
+    public sealed class SkillTreeService
+    {
+        private readonly SkillTreeSO _tree;
+        private readonly List<string> _unlocked;
+        private readonly ProgressionService _progression;
+
+        /// <summary>A skill was unlocked.</summary>
+        public event Action Changed;
+
+        /// <summary>How many chambers the station can build.</summary>
+        public int MaxChambers { get; private set; }
+
+        /// <summary>Multiplies the time it takes to roll and seal.</summary>
+        public float HoldTimeFactor { get; private set; }
+
+        /// <param name="unlocked">Ids of the unlocked skills. Kept up to date, so it is also what gets saved.</param>
+        public SkillTreeService(SkillTreeSO tree, List<string> unlocked, ProgressionService progression)
+        {
+            (_tree, _unlocked, _progression) = (tree, unlocked, progression);
+            // A point won or spent changes what can be afforded.
+            progression.Changed += PublishStatuses;
+            ApplyEffects();
+        }
+
+        public SkillStatus StatusOf(SkillNodeSO node)
+        {
+            if (IsUnlocked(node)) return SkillStatus.Unlocked;
+            if (node.IsComingSoon) return SkillStatus.ComingSoon;
+            if (node.Parent != null && !IsUnlocked(node.Parent)) return SkillStatus.NeedsParent;
+            return _progression.SkillPoints < node.Cost ? SkillStatus.TooExpensive : SkillStatus.Available;
+        }
+
+        public bool IsUnlocked(SkillNodeSO node) => node.StartsUnlocked || _unlocked.Contains(node.Id);
+
+        /// <summary>Whether a material can already be bought and used.</summary>
+        public bool IsAvailable(CraftComponentSO component) =>
+            component.RequiredSkill == null || IsUnlocked(component.RequiredSkill);
+
+        /// <returns>False if it is already unlocked, or something is missing. Nothing is spent then.</returns>
+        public bool TryUnlock(SkillNodeSO node)
+        {
+            if (StatusOf(node) != SkillStatus.Available) return false;
+            // Before paying, because that already announces the new statuses.
+            _unlocked.Add(node.Id);
+            ApplyEffects();
+            _progression.TrySpendPoints(node.Cost);
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void PublishStatuses()
+        {
+            foreach (var node in _tree.Nodes) EventBus.Publish(new SkillStatusChanged(node, StatusOf(node)));
+        }
+
+        // Kept instead of looked up, because the station asks every frame.
+        private void ApplyEffects()
+        {
+            MaxChambers = 1;
+            HoldTimeFactor = 1f;
+            foreach (var node in _tree.Nodes)
+            {
+                if (!IsUnlocked(node)) continue;
+                if (node.Effect == SkillEffect.Chambers) MaxChambers = Mathf.Max(MaxChambers, Mathf.RoundToInt(node.Amount));
+                else if (node.Effect == SkillEffect.HoldTime) HoldTimeFactor *= node.Amount;
+            }
+        }
+    }
+}

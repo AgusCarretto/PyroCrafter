@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -16,11 +18,14 @@ namespace PyroCrafter.Data
         [SerializeField] private string holdPrompt = "[Mantené E] {0}";
         [SerializeField, Tooltip("Added after the main prompt when the lighter can be used.")]
         private string ignitePrompt = "[F] Encender";
+        [SerializeField, Tooltip("Added after the main prompt when the held item can be thrown.")]
+        private string throwPrompt = "[Clic der.] Lanzar";
 
         [Header("Workshop: actions")]
         [SerializeField] private string placeCardboardLabel = "Poner el cartón";
         [SerializeField] private string rollLabel = "Enrollar";
         [SerializeField] private string addDoseLabel = "Agregar 1 dosis";
+        [SerializeField] private string placeSeparatorLabel = "Colocar el separador";
         [SerializeField] private string sealLabel = "Cerrar el tubito";
         [SerializeField] private string attachFuseLabel = "Colocar la mecha";
         [SerializeField] private string discardLabel = "Descartar y empezar de cero";
@@ -32,23 +37,58 @@ namespace PyroCrafter.Data
         [SerializeField] private string needsSealingHint = "Cerrá el tubito con la mano vacía";
         [SerializeField] private string needsFuseHint = "Falta la mecha";
         [SerializeField] private string tubeFullHint = "No entra más pólvora";
+        [SerializeField] private string noMoreChambersHint = "No entran más cámaras";
 
         [Header("Workshop: names and labels")]
         [SerializeField, Tooltip("{0} = powder")] private string jarName = "frasco de {0}";
+        [SerializeField, Tooltip("{0} = product. One entry per number of chambers.")] private string[] productByChambers =
+            { "{0}", "{0} doble", "{0} triple" };
         [SerializeField, Tooltip("{0} = product")] private string untestedProduct = "{0} (sin probar)";
         [SerializeField, Tooltip("{0} = product")] private string approvedProduct = "{0} (aprobado)";
         [SerializeField] private string discardTrayLabel = "Descarte";
         [SerializeField] private string notebookLabel = "Recetas";
+        [SerializeField, Tooltip("Before the load, once there can be more than one chamber. {0} = chamber, {1} = maximum")]
+        private string chamberReadout = "Cámara {0}/{1} · ";
         [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string loadReadout = "Carga: {0}/{1}";
         [SerializeField, Tooltip("{0} = powder, {1} = measures")] private string loadReadoutDose = " · {0} x{1}";
 
         [Header("Test yard")]
-        [SerializeField] private string igniteInYardNotice = "Probalo en el patio: apoyalo en el piso y encendelo ahí";
-        [SerializeField, Tooltip("{0} = product, {1} = research points")] private string approvalNotice =
-            "¡{0} aprobado para la venta! +{1} IP";
+        [SerializeField] private string onlyInYardNotice = "Solo se enciende en el patio";
+        [SerializeField] private string burstInHandNotice = "¡Te reventó en la mano! Así no cuenta: lanzalo antes";
+        [SerializeField] private string burstOutsideNotice = "Reventó fuera del patio: así no cuenta";
+        [SerializeField, Tooltip("Before the reason, when there are several chambers. {0} = chamber")]
+        private string failedChamber = "Cámara {0}: ";
         [SerializeField] private string emptyNotice = "No tenía pólvora: apenas largó humo";
         [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string overloadNotice =
             "Sobrecargado: {0} dosis y aguanta {1}. Reventó antes de tiempo";
+
+        [Header("Progress ({0} = XP, {1} = money)")]
+        [SerializeField] private string approvalReward = "¡Receta aprobada! +{0} XP · +{1}";
+        [SerializeField] private string repeatReward = "+{0} XP · +{1}";
+        [SerializeField, Tooltip("{0} = level")] private string levelUp = "¡Nivel {0}! +1 punto de habilidad";
+        [SerializeField, Tooltip("When a level gives several. {0} = level, {1} = skill points")] private string levelUpMany =
+            "¡Nivel {0}! +{1} puntos de habilidad";
+        [SerializeField, Tooltip("{0} = level")] private string levelReadout = "Nivel {0}";
+        [SerializeField, Tooltip("{0} = XP, {1} = XP for the next level")] private string xpReadout = "{0}/{1} XP";
+        [SerializeField, Tooltip("{0} = skill points")] private string skillPointsReadout = "Puntos de habilidad: {0}  [Tab]";
+
+        [Header("Skill tree")]
+        [SerializeField] private string skillTreeTitle = "Árbol de habilidades";
+        [SerializeField, Tooltip("{0} = skill points")] private string skillPointsBalance = "Puntos disponibles: {0}";
+        [SerializeField] private string skillTreeRoot = "Tu emprendimiento";
+        [SerializeField, Tooltip("Products, shop and staff, in that order.")] private string[] branchNames =
+            { "Productos / Taller", "Eficiencia / Tienda", "Empleados" };
+        [SerializeField] private string closeSkillTreeLabel = "Cerrar  [Tab]";
+        [SerializeField] private string skillUnlocked = "Desbloqueado";
+        [SerializeField] private string skillComingSoon = "Próximamente";
+        [SerializeField, Tooltip("{0} = skill it needs")] private string skillNeedsParent = "Necesita: {0}";
+        [SerializeField, Tooltip("{0} = price")] private string skillPrice = "Desbloquear por {0}";
+        [SerializeField, Tooltip("{0} = price")] private string skillTooExpensive = "Cuesta {0}";
+        [SerializeField] private string onePoint = "1 punto";
+        [SerializeField, Tooltip("{0} = points")] private string manyPoints = "{0} puntos";
+        [SerializeField, Tooltip("{0} = skill")] private string skillUnlockedNotice = "¡Desbloqueaste {0}!";
+        [SerializeField, Tooltip("{0} = skill it needs")] private string lockedSupplyHint = "Se desbloquea con {0}  [Tab]";
+        [SerializeField, Tooltip("{0} = pack")] private string lockedPackName = "{0}  ·  bloqueado";
 
         [Header("Day and night")]
         [SerializeField] private string skipToNightLabel = "Adelantar a la noche";
@@ -76,9 +116,9 @@ namespace PyroCrafter.Data
         [Header("Online shop")]
         [SerializeField] private string openShopLabel = "Usar la PC";
         [SerializeField] private string shopTitle = "Insumos online";
-        [SerializeField, Tooltip("{0} = money")] private string shopBalance = "Tenés ${0}";
+        [SerializeField, Tooltip("{0} = money")] private string shopMoney = "Tenés {0}";
         [SerializeField, Tooltip("{0} = pack, {1} = units")] private string packName = "{0}  ·  x{1}";
-        [SerializeField, Tooltip("{0} = price")] private string buyLabel = "Comprar  ${0}";
+        [SerializeField, Tooltip("{0} = price")] private string buyFor = "Comprar  {0}";
         [SerializeField] private string emergencyLabel = "Te quedaste sin nada: pedir pack de emergencia (gratis)";
         [SerializeField] private string closeLabel = "Cerrar  [Esc]";
         [SerializeField] private string notEnoughMoneyNotice = "No te alcanza la plata";
@@ -94,15 +134,23 @@ namespace PyroCrafter.Data
         [SerializeField] private string gameSavedNotice = "Partida guardada";
         [SerializeField] private string saveFailedNotice = "No se pudo guardar la partida";
 
-        [Header("HUD")]
-        [SerializeField, Tooltip("{0} = money, {1} = research points")] private string walletReadout = "${0}  ·  {1} IP";
-
         [Header("Recipe book")]
         [SerializeField] private string bookTitle = "Libro de recetas";
         [SerializeField] private string guidesHeader = "Guías";
         [SerializeField] private string approvedHeader = "Aprobadas";
         [SerializeField] private string noApprovedRecipes = "Todavía no aprobaste ninguna.";
         [SerializeField, Tooltip("{0} = product")] private string guideName = "{0} clásico";
+        [SerializeField, Tooltip("Group of approved recipes. {0} = product, {1} = chambers, {2} = powder")]
+        private string approvedGroup = "{0} ({1})  ·  dosis de {2}";
+        [SerializeField, Tooltip("Same, for recipes that mix powders. {0} = product, {1} = chambers")]
+        private string approvedMixedGroup = "{0} ({1})";
+        [SerializeField] private string oneChamber = "1 cámara";
+        [SerializeField, Tooltip("{0} = chambers")] private string manyChambers = "{0} cámaras";
+        [SerializeField, TextArea(4, 10)] private string bookTips =
+            "<size=130%><b>Probar y progresar</b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. " +
+            "Si lo prendés en la mano, lanzalo con clic derecho antes de que reviente.\n" +
+            "Cada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprobás una receta, 5 veces más XP. " +
+            "Vender también suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab].";
         [SerializeField, Tooltip("{0} = measures, {1} = powder")] private string recipeDose = "{0} dosis de {1}";
         [SerializeField, TextArea, Tooltip("{0} = safe maximum")] private string overloadNote =
             "Carga segura: hasta {0} dosis. Entran más, pero queda sobrecargado.";
@@ -112,9 +160,11 @@ namespace PyroCrafter.Data
             "Renuncio.\n\nMe voy a hacer\nfuegos artificiales.";
 
         public string IgnitePrompt => ignitePrompt;
+        public string ThrowPrompt => throwPrompt;
         public string PlaceCardboardLabel => placeCardboardLabel;
         public string RollLabel => rollLabel;
         public string AddDoseLabel => addDoseLabel;
+        public string PlaceSeparatorLabel => placeSeparatorLabel;
         public string SealLabel => sealLabel;
         public string AttachFuseLabel => attachFuseLabel;
         public string DiscardLabel => discardLabel;
@@ -124,10 +174,16 @@ namespace PyroCrafter.Data
         public string NeedsSealingHint => needsSealingHint;
         public string NeedsFuseHint => needsFuseHint;
         public string TubeFullHint => tubeFullHint;
+        public string NoMoreChambersHint => noMoreChambersHint;
         public string DiscardTrayLabel => discardTrayLabel;
         public string NotebookLabel => notebookLabel;
-        public string IgniteInYardNotice => igniteInYardNotice;
-        public string EmptyNotice => emptyNotice;
+        public string OnlyInYardNotice => onlyInYardNotice;
+        public string BurstInHandNotice => burstInHandNotice;
+        public string BurstOutsideNotice => burstOutsideNotice;
+        public string SkillTreeTitle => skillTreeTitle;
+        public string SkillTreeRoot => skillTreeRoot;
+        public string CloseSkillTreeLabel => closeSkillTreeLabel;
+        public string BookTips => bookTips;
         public string SkipToNightLabel => skipToNightLabel;
         public string SleepLabel => sleepLabel;
         public string CustomerAlert => customerAlert;
@@ -166,24 +222,64 @@ namespace PyroCrafter.Data
         public string FormatWrongSupply(string material) => string.Format(wrongSupplyNotice, material);
         public string FormatBoxName(string material, int units) => string.Format(boxName, material, units);
         public string FormatBoxLabel(string material, int units) => string.Format(boxLabel, Capitalize(material), units);
-        public string FormatShopBalance(int money) => string.Format(shopBalance, money);
+        public string FormatShopBalance(decimal money) => string.Format(shopMoney, FormatMoney(money));
         public string FormatPack(string pack, int units) => string.Format(packName, pack, units);
-        public string FormatBuy(int price) => string.Format(buyLabel, price);
+        public string FormatBuy(int price) => string.Format(buyFor, FormatMoney(price));
+        public string FormatLockedPack(string pack) => string.Format(lockedPackName, pack);
+        public string FormatLockedSupply(SkillNodeSO skill) => string.Format(lockedSupplyHint, skill.DisplayName);
         public string FormatUntested(string productName) => string.Format(untestedProduct, productName);
         public string FormatApproved(string productName) => string.Format(approvedProduct, productName);
-        public string FormatApproval(string productName, int points) =>
-            string.Format(approvalNotice, Capitalize(productName), points);
-        public string FormatOverload(int doses, int maxDoses) => string.Format(overloadNotice, doses, maxDoses);
-        public string FormatWallet(int money, int researchPoints) => string.Format(walletReadout, money, researchPoints);
+        public string FormatApprovalReward(int xp, decimal money) => string.Format(approvalReward, xp, FormatMoney(money));
+        public string FormatRepeatReward(int xp, decimal money) => string.Format(repeatReward, xp, FormatMoney(money));
+        public string FormatLevelUp(int level, int points) => string.Format(points == 1 ? levelUp : levelUpMany, level, points);
+        public string FormatLevel(int level) => string.Format(levelReadout, level);
+        public string FormatXp(int xp, int xpForNextLevel) => string.Format(xpReadout, xp, xpForNextLevel);
+        public string FormatSkillPoints(int points) => string.Format(skillPointsReadout, points);
+        public string FormatSkillBalance(int points) => string.Format(skillPointsBalance, points);
+        public string FormatSkillUnlocked(SkillNodeSO skill) => string.Format(skillUnlockedNotice, skill.DisplayName);
+        public string BranchName(SkillBranch branch) => branchNames[(int)branch];
+
+        public string FormatSkillStatus(SkillNodeSO skill, SkillStatus status) => status switch
+        {
+            SkillStatus.Unlocked => skillUnlocked,
+            SkillStatus.ComingSoon => skillComingSoon,
+            SkillStatus.NeedsParent => string.Format(skillNeedsParent, skill.Parent.DisplayName),
+            SkillStatus.TooExpensive => string.Format(skillTooExpensive, FormatPoints(skill.Cost)),
+            _ => string.Format(skillPrice, FormatPoints(skill.Cost))
+        };
+
+        private string FormatPoints(int points) => points == 1 ? onePoint : string.Format(manyPoints, points);
+
+        /// <summary>For example "$2,50". Always the same, whatever the language of the computer.</summary>
+        public static string FormatMoney(decimal money) => "$" + money.ToString("N2", LocalNumbers);
+
+        private static readonly NumberFormatInfo LocalNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
+
+        /// <summary>For example "fosforito doble".</summary>
+        public string FormatProduct(FireworkRecipe recipe) => string.Format(
+            productByChambers[Mathf.Min(recipe.Chambers.Count, productByChambers.Length) - 1], recipe.Shell.ProductName);
+
+        /// <summary>Why a firework failed, naming the chamber if there are several.</summary>
+        public string FormatFailure(FireworkRecipe recipe)
+        {
+            var chamber = recipe.Chambers[recipe.FailedChamber];
+            var reason = chamber.Validity == MixValidity.Empty
+                ? emptyNotice
+                : string.Format(overloadNotice, chamber.TotalDoses, recipe.Shell.MaxDoses);
+            return recipe.Chambers.Count > 1 ? string.Format(failedChamber, recipe.FailedChamber + 1) + reason : reason;
+        }
+
         /// <summary>For TMP's SetText, which fills in the numbers without building a string every minute.</summary>
         public string ClockFormat(bool isDay) => isDay ? dayClock : nightClock;
         public string FormatGuideName(string productName) => Capitalize(string.Format(guideName, productName));
         public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);
 
-        /// <summary>For example "Carga: 2/3 · Pólvora negra x2".</summary>
-        public string FormatLoad(IReadOnlyList<ChemicalDose> doses, int total, int maxDoses)
+        /// <summary>For example "Cámara 1/2 · Carga: 2/3 · Pólvora negra x2". With a single chamber, it is not mentioned.</summary>
+        public string FormatLoad(int chamber, int maxChambers, IReadOnlyList<ChemicalDose> doses, int total, int maxDoses)
         {
-            var text = new StringBuilder().AppendFormat(loadReadout, total, maxDoses);
+            var text = new StringBuilder();
+            if (maxChambers > 1) text.AppendFormat(chamberReadout, chamber, maxChambers);
+            text.AppendFormat(loadReadout, total, maxDoses);
             foreach (var dose in doses)
                 text.AppendFormat(loadReadoutDose, Capitalize(dose.Chemical.DisplayName), dose.Count);
             return text.ToString();
@@ -193,10 +289,37 @@ namespace PyroCrafter.Data
         public string FormatRecipe(FireworkRecipe recipe)
         {
             var text = new StringBuilder(Capitalize(recipe.Shell.DisplayName));
-            foreach (var dose in recipe.Doses)
-                text.Append(" + ").AppendFormat(recipeDose, dose.Count, dose.Chemical.DisplayName);
+            for (var i = 0; i < recipe.Chambers.Count; i++)
+            {
+                if (i > 0) text.Append(" + ").Append(recipe.Shell.Separator.DisplayName);
+                foreach (var dose in recipe.Chambers[i].Doses)
+                    text.Append(" + ").AppendFormat(recipeDose, dose.Count, dose.Chemical.DisplayName);
+            }
+
             return text.Append(" + ").Append(recipe.Fuse.DisplayName).ToString();
         }
+
+        /// <summary>
+        /// Title for approved recipes that can share a line, such as "Fosforito doble (2 cámaras) · dosis de pólvora negra".
+        /// There can be dozens of them, so each one is only its doses.
+        /// </summary>
+        public string FormatApprovedGroup(FireworkRecipe recipe)
+        {
+            var product = Capitalize(FormatProduct(recipe));
+            var chambers = recipe.Chambers.Count == 1 ? oneChamber : string.Format(manyChambers, recipe.Chambers.Count);
+            return IsSinglePowder(recipe)
+                ? string.Format(approvedGroup, product, chambers, recipe.Chambers[0].Doses[0].Chemical.DisplayName)
+                : string.Format(approvedMixedGroup, product, chambers);
+        }
+
+        /// <summary>For example "1+3". The powders are named only when there are several.</summary>
+        public static string FormatApprovedMix(FireworkRecipe recipe) => IsSinglePowder(recipe)
+            ? string.Join("+", recipe.Chambers.Select(chamber => chamber.TotalDoses))
+            : string.Join(" + ", recipe.Chambers.Select(chamber =>
+                string.Join(", ", chamber.Doses.Select(dose => $"{dose.Count} {dose.Chemical.DisplayName}"))));
+
+        private static bool IsSinglePowder(FireworkRecipe recipe) =>
+            recipe.Chambers.SelectMany(chamber => chamber.Doses).Select(dose => dose.Chemical).Distinct().Count() == 1;
 
         public static string Capitalize(string text) =>
             string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);

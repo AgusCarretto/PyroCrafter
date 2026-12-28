@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: ClassicPennyCracker
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.RecipeGuideSO
   shell: {fileID: 11400000, guid: 02b154498ecf52c4e83a018a18d0b19a, type: 2}
-  doses:
-  - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
-    count: 1
+  chambers:
+  - doses:
+    - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+      count: 1
   fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
   steps:
   - "Pon\xE9 el cart\xF3n en la base"

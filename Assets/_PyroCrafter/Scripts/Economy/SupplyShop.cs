@@ -18,6 +18,7 @@ namespace PyroCrafter.Economy
         /// <summary>
         /// True when some material ran out, no box of it is waiting, and its own pack is too expensive. Comparing
         /// against the cheapest pack instead would strand a player who can only afford what they do not need.
+        /// Only what the free pack brings counts: without separators, plain fireworks can still be made.
         /// Whoever still has an approved firework can sell it first.
         /// </summary>
         public bool IsEmergencyPackAvailable
@@ -27,6 +28,7 @@ namespace PyroCrafter.Economy
                 foreach (var pack in config.Packs)
                 {
                     var component = pack.Contents.Component;
+                    if (!IsEssential(component)) continue;
                     if (session.Wallet.Money < pack.Price && session.Stock.UnitsOf(component) == 0
                                                           && delivery.UnitsWaiting(component) == 0)
                         return !HasSomethingToSell();
@@ -34,6 +36,13 @@ namespace PyroCrafter.Economy
 
                 return false;
             }
+        }
+
+        private bool IsEssential(CraftComponentSO component)
+        {
+            foreach (var item in config.EmergencyPack)
+                if (item.Component == component) return true;
+            return false;
         }
 
         // Only asked while the shop is open, so searching the scene is fine.
@@ -60,6 +69,13 @@ namespace PyroCrafter.Economy
 
         public bool TryBuy(SupplyPackSO pack)
         {
+            var component = pack.Contents.Component;
+            if (!session.Skills.IsAvailable(component))
+            {
+                Notify(texts.FormatLockedSupply(component.RequiredSkill));
+                return false;
+            }
+
             if (!session.Wallet.TrySpend(pack.Price))
             {
                 Notify(texts.NotEnoughMoneyNotice);

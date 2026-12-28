@@ -5,7 +5,7 @@ using Random = UnityEngine.Random;
 
 namespace PyroCrafter.Core
 {
-    public enum SoundId { FuseHiss, Pop, DryClick, HarshBurst, StandBell, CashIn, Purchase, Refill }
+    public enum SoundId { FuseHiss, Pop, DryClick, HarshBurst, StandBell, CashIn, Purchase, Refill, Lighter, Approval, LevelUp }
 
     /// <summary>Plays positional sounds through pooled sources, each with a slightly different pitch.</summary>
     public sealed class AudioService : MonoBehaviour

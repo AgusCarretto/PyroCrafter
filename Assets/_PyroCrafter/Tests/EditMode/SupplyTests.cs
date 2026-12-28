@@ -22,6 +22,7 @@ namespace PyroCrafter.Tests
         private GameSession _session;
         private SupplyShop _shop;
         private GameTextSO _texts;
+        private ShopConfigSO _config;
 
         private SupplyStock Stock => _session.Stock;
 
@@ -38,7 +39,7 @@ namespace PyroCrafter.Tests
             _fusePack = Pack(_fuse, 10, 5);
             _texts = Asset<GameTextSO>();
 
-            var config = Asset<ShopConfigSO>();
+            var config = _config = Asset<ShopConfigSO>();
             var so = new SerializedObject(config);
             var packs = new[] { _cardboardPack, _powderPack, _fusePack };
             so.FindProperty("packs").arraySize = packs.Length;
@@ -52,6 +53,10 @@ namespace PyroCrafter.Tests
             so.ApplyModifiedPropertiesWithoutUndo();
 
             _session = Scene<GameSession>();
+            so = new SerializedObject(_session);
+            so.FindProperty("progressionConfig").objectReferenceValue = Asset<ProgressionConfigSO>();
+            so.FindProperty("skillTree").objectReferenceValue = Asset<SkillTreeSO>();
+            so.ApplyModifiedPropertiesWithoutUndo();
             _shop = Scene<SupplyShop>();
             so = new SerializedObject(_shop);
             so.FindProperty("texts").objectReferenceValue = _texts;
@@ -166,6 +171,34 @@ namespace PyroCrafter.Tests
             Assert.AreEqual(0, _session.Wallet.Money);
             Assert.AreEqual(3, _orders[0].Items.Count);
             foreach (var item in _orders[0].Items) Assert.AreEqual(2, item.Units);
+        }
+
+        [Test]
+        public void Separators_AreSoldOnlyAfterTheirSkill_AndNeverCauseAnEmergency()
+        {
+            var skill = Asset<SkillNodeSO>();
+            TestAssets.Write(skill, ("id", "double"), ("displayName", "Fosforito doble"), ("cost", 1));
+            var separator = Component<SeparatorSO>("separator", 10);
+            TestAssets.Write(separator, ("requiredSkill", skill));
+            var pack = Pack(separator, 10, 5);
+            var so = new SerializedObject(_config);
+            so.FindProperty("packs").arraySize++;
+            so.FindProperty("packs").GetArrayElementAtIndex(3).objectReferenceValue = pack;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Take(separator, 10);
+            Assert.IsFalse(_shop.IsEmergencyPackAvailable, "single fireworks can still be made");
+
+            _session.Wallet.AddMoney(5);
+            Assert.IsFalse(_shop.TryBuy(pack));
+            Assert.AreEqual(5, _session.Wallet.Money);
+            StringAssert.Contains("Fosforito doble", _notices[^1]);
+
+            _session.Progression.AddXp(100);
+            Assert.IsTrue(_session.Skills.TryUnlock(skill));
+            Assert.IsTrue(_shop.TryBuy(pack));
+            Assert.AreEqual(0, _session.Wallet.Money);
+            Assert.AreEqual(separator, _orders[0].Items[0].Component);
         }
 
         [Test]

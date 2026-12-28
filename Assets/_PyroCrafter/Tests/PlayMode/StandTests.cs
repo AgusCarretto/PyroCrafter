@@ -82,8 +82,8 @@ namespace PyroCrafter.Tests
 
             EventBus.Publish(new FireworkTested(_firework.Recipe, Vector3.zero));
             Assert.IsTrue(_stand.Interact(_firework));
-            Assert.AreEqual(5, _session.Wallet.Money);
-            StringAssert.Contains("$5", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual(7.5m, _session.Wallet.Money, "2.50 for the test and 5 for the sale");
+            StringAssert.Contains("$7,50", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
             var till = Object.FindAnyObjectByType<AudioService>().ClipOf(SoundId.CashIn);
             Assert.IsTrue(Object.FindObjectsByType<AudioSource>().Any(source => source.clip == till), "till");
 
@@ -115,11 +115,11 @@ namespace PyroCrafter.Tests
 
             EventBus.Publish(new FireworkTested(_firework.Recipe, Vector3.zero));
             Assert.IsTrue(customer.Interact(_firework));
-            Assert.AreEqual(5, _session.Wallet.Money);
+            Assert.AreEqual(7.5m, _session.Wallet.Money);
 
             Assert.AreEqual(InteractionKind.None, customer.GetInteraction(_firework).Kind, "already leaving");
             Assert.IsFalse(customer.Interact(_firework));
-            Assert.AreEqual(5, _session.Wallet.Money);
+            Assert.AreEqual(7.5m, _session.Wallet.Money);
         }
 
         [UnityTest]

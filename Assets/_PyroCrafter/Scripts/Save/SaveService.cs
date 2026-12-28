@@ -49,7 +49,7 @@ namespace PyroCrafter.Save
         {
             _file = new SaveFile(Folder);
             if (!_file.TryRead(out _loaded)) return;
-            session.Restore(_loaded.wallet, _loaded.products, _loaded.stock);
+            session.Restore(_loaded.wallet, _loaded.products, _loaded.stock, _loaded.progression, _loaded.unlockedSkills);
             cycle.Restore(_loaded.clock);
         }
 
@@ -96,11 +96,17 @@ namespace PyroCrafter.Save
             if (saved.step is < AssemblyStep.Flat or > AssemblyStep.Sealed || catalog.Find(saved.shellId) is not ShellSO shell)
                 return;
 
-            var doses = new List<ChemicalDose>();
-            foreach (var dose in saved.doses)
-                if (dose.count > 0 && catalog.Find(dose.chemicalId) is ChemicalSO chemical)
-                    doses.Add(new ChemicalDose(chemical, dose.count));
-            station.RestoreWork(saved.step, shell, doses);
+            var chambers = new List<List<ChemicalDose>>();
+            foreach (var chamber in saved.chambers)
+            {
+                var doses = new List<ChemicalDose>();
+                foreach (var dose in chamber.doses)
+                    if (dose.count > 0 && catalog.Find(dose.chemicalId) is ChemicalSO chemical)
+                        doses.Add(new ChemicalDose(chemical, dose.count));
+                chambers.Add(doses);
+            }
+
+            station.RestoreWork(saved.step, shell, chambers);
         }
 
         // Sleeping past midnight is two reasons to save at once. Waiting for the end of the frame makes it a single one.
@@ -127,7 +133,8 @@ namespace PyroCrafter.Save
         {
             var data = new SaveData
             {
-                wallet = session.Wallet, products = session.Products, stock = session.Stock, clock = cycle.Clock
+                wallet = session.Wallet, products = session.Products, stock = session.Stock, clock = cycle.Clock,
+                progression = session.Progression.State, unlockedSkills = new List<string>(session.UnlockedSkills)
             };
             foreach (var box in delivery.Boxes)
                 data.boxes.Add(new SavedBox
@@ -149,8 +156,13 @@ namespace PyroCrafter.Save
             if (station.Step == AssemblyStep.Empty) return data;
             data.station.step = station.Step;
             data.station.shellId = station.Shell.Id;
-            foreach (var dose in station.Doses)
-                data.station.doses.Add(new SavedDose { chemicalId = dose.Chemical.Id, count = dose.Count });
+            foreach (var chamber in station.Chambers)
+            {
+                var doses = new List<SavedDose>();
+                foreach (var dose in chamber) doses.Add(new SavedDose { chemicalId = dose.Chemical.Id, count = dose.Count });
+                data.station.chambers.Add(new SavedChamber { doses = doses });
+            }
+
             return data;
         }
 

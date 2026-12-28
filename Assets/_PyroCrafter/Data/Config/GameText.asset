@@ -18,9 +18,11 @@ MonoBehaviour:
   interactPrompt: '[E] {0}'
   holdPrompt: "[Manten\xE9 E] {0}"
   ignitePrompt: '[F] Encender'
+  throwPrompt: '[Clic der.] Lanzar'
   placeCardboardLabel: "Poner el cart\xF3n"
   rollLabel: Enrollar
   addDoseLabel: Agregar 1 dosis
+  placeSeparatorLabel: Colocar el separador
   sealLabel: Cerrar el tubito
   attachFuseLabel: Colocar la mecha
   discardLabel: Descartar y empezar de cero
@@ -30,17 +32,50 @@ MonoBehaviour:
   needsSealingHint: "Cerr\xE1 el tubito con la mano vac\xEDa"
   needsFuseHint: Falta la mecha
   tubeFullHint: "No entra m\xE1s p\xF3lvora"
+  noMoreChambersHint: "No entran m\xE1s c\xE1maras"
   jarName: frasco de {0}
+  productByChambers:
+  - '{0}'
+  - '{0} doble'
+  - '{0} triple'
   untestedProduct: '{0} (sin probar)'
   approvedProduct: '{0} (aprobado)'
   discardTrayLabel: Descarte
   notebookLabel: Recetas
+  chamberReadout: "C\xE1mara {0}/{1} \xB7 "
   loadReadout: 'Carga: {0}/{1}'
   loadReadoutDose: " \xB7 {0} x{1}"
-  igniteInYardNotice: "Probalo en el patio: apoyalo en el piso y encendelo ah\xED"
-  approvalNotice: "\xA1{0} aprobado para la venta! +{1} IP"
+  onlyInYardNotice: Solo se enciende en el patio
+  burstInHandNotice: "\xA1Te revent\xF3 en la mano! As\xED no cuenta: lanzalo antes"
+  burstOutsideNotice: "Revent\xF3 fuera del patio: as\xED no cuenta"
+  failedChamber: "C\xE1mara {0}: "
   emptyNotice: "No ten\xEDa p\xF3lvora: apenas larg\xF3 humo"
   overloadNotice: "Sobrecargado: {0} dosis y aguanta {1}. Revent\xF3 antes de tiempo"
+  approvalReward: "\xA1Receta aprobada! +{0} XP \xB7 +{1}"
+  repeatReward: "+{0} XP \xB7 +{1}"
+  levelUp: "\xA1Nivel {0}! +1 punto de habilidad"
+  levelUpMany: "\xA1Nivel {0}! +{1} puntos de habilidad"
+  levelReadout: Nivel {0}
+  xpReadout: '{0}/{1} XP'
+  skillPointsReadout: 'Puntos de habilidad: {0}  [Tab]'
+  skillTreeTitle: "\xC1rbol de habilidades"
+  skillPointsBalance: 'Puntos disponibles: {0}'
+  skillTreeRoot: Tu emprendimiento
+  branchNames:
+  - Productos / Taller
+  - Eficiencia / Tienda
+  - Empleados
+  closeSkillTreeLabel: 'Cerrar  [Tab]'
+  skillUnlocked: Desbloqueado
+  skillComingSoon: "Pr\xF3ximamente"
+  skillNeedsParent: 'Necesita: {0}'
+  skillPrice: Desbloquear por {0}
+  skillTooExpensive: Cuesta {0}
+  onePoint: 1 punto
+  manyPoints: '{0} puntos'
+  skillUnlockedNotice: "\xA1Desbloqueaste {0}!"
+  lockedSupplyHint: 'Se desbloquea con {0}  [Tab]'
+  lockedPackName: "{0}  \xB7  bloqueado"
   skipToNightLabel: Adelantar a la noche
   sleepLabel: "Dormir hasta la ma\xF1ana"
   dayClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De d\xEDa"
@@ -60,9 +95,9 @@ MonoBehaviour:
     x{1}'
   openShopLabel: Usar la PC
   shopTitle: Insumos online
-  shopBalance: "Ten\xE9s ${0}"
+  shopMoney: "Ten\xE9s {0}"
   packName: "{0}  \xB7  x{1}"
-  buyLabel: Comprar  ${0}
+  buyFor: Comprar  {0}
   emergencyLabel: 'Te quedaste sin nada: pedir pack de emergencia (gratis)'
   closeLabel: 'Cerrar  [Esc]'
   notEnoughMoneyNotice: No te alcanza la plata
@@ -74,12 +109,16 @@ MonoBehaviour:
   confirmNewGameLabel: "\xBFSeguro? Se borra lo guardado"
   gameSavedNotice: Partida guardada
   saveFailedNotice: No se pudo guardar la partida
-  walletReadout: "${0}  \xB7  {1} IP"
   bookTitle: Libro de recetas
   guidesHeader: "Gu\xEDas"
   approvedHeader: Aprobadas
   noApprovedRecipes: "Todav\xEDa no aprobaste ninguna."
   guideName: "{0} cl\xE1sico"
+  approvedGroup: "{0} ({1})  \xB7  dosis de {2}"
+  approvedMixedGroup: '{0} ({1})'
+  oneChamber: "1 c\xE1mara"
+  manyChambers: "{0} c\xE1maras"
+  bookTips: "<size=130%><b>Probar y progresar</b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."
   recipeDose: '{0} dosis de {1}'
   overloadNote: "Carga segura: hasta {0} dosis. Entran m\xE1s, pero queda sobrecargado."
   resignationLetter: 'Renuncio.

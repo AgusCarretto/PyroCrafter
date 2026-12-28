@@ -6,11 +6,14 @@ using UnityEngine;
 
 namespace PyroCrafter.Pyrotechnics
 {
-    /// <summary>A finished firework the player can carry, and light in the test yard.</summary>
-    public sealed class FireworkItem : CarryableProp, IIgnitable
+    /// <summary>A finished firework the player can carry, throw, and light in the test yard.</summary>
+    public sealed class FireworkItem : CarryableProp, IIgnitable, IThrowable
     {
+        private const float ThrowSpin = 6f;
+
         [SerializeField] private GameTextSO texts;
         [SerializeField, Tooltip("Where the lighter touches and the sparks come out.")] private Transform fuseTip;
+        [SerializeField, Tooltip("What tells apart one, two and three chambers, in that order.")] private GameObject[] chamberLooks = { };
 
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
@@ -21,7 +24,11 @@ namespace PyroCrafter.Pyrotechnics
         public bool IsLit { get; private set; }
         public Transform FuseTip => fuseTip;
         public override string DisplayName => _displayName;
-        public bool CanIgnite => !IsLit && !IsHeld && _testZone.Contains(transform.position);
+        public bool CanThrow => Recipe.Shell.IsThrowable;
+        public bool CanIgnite => !IsLit && (!IsHeld || CanThrow) && _testZone.Contains(transform.position);
+
+        // Out of reach once lit: a burning fuse means stepping back, not picking it up.
+        protected override int RestingLayer => IsLit ? GameLayers.Default : base.RestingLayer;
 
         private void OnEnable() => EventBus.Subscribe<RecipeApproved>(OnRecipeApproved);
 
@@ -33,6 +40,7 @@ namespace PyroCrafter.Pyrotechnics
         {
             Recipe = recipe;
             _testZone = testZone;
+            for (var i = 0; i < chamberLooks.Length; i++) chamberLooks[i].SetActive(i == recipe.Chambers.Count - 1);
             SetStatus(status);
         }
 
@@ -41,14 +49,26 @@ namespace PyroCrafter.Pyrotechnics
             if (IsLit) return;
             if (!CanIgnite)
             {
-                EventBus.Publish(new NoticeRaised(texts.IgniteInYardNotice));
+                EventBus.Publish(new NoticeRaised(texts.OnlyInYardNotice));
                 return;
             }
 
             IsLit = true;
-            // Out of reach from here on: a burning fuse means stepping back, not picking it up.
-            gameObject.layer = GameLayers.Default;
+            if (!IsHeld) gameObject.layer = RestingLayer;
             _testZone.StartTest(this);
+        }
+
+        public void Throw(Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            Drop(position, rotation);
+            Push(velocity, Random.insideUnitSphere * ThrowSpin);
+        }
+
+        /// <summary>Makes it jump and spin, whatever it was doing.</summary>
+        public void Push(Vector3 velocity, Vector3 spin)
+        {
+            Body.AddForce(velocity, ForceMode.VelocityChange);
+            Body.AddTorque(spin, ForceMode.VelocityChange);
         }
 
         // Units built before the approval are the same recipe, so they are approved too.
@@ -60,7 +80,7 @@ namespace PyroCrafter.Pyrotechnics
         private void SetStatus(ProductStatus status)
         {
             Status = status;
-            var productName = Recipe.Shell.ProductName;
+            var productName = texts.FormatProduct(Recipe);
             _displayName = status == ProductStatus.ApprovedForSale
                 ? texts.FormatApproved(productName)
                 : texts.FormatUntested(productName);

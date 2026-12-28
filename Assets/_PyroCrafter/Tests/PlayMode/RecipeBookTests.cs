@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using PyroCrafter.Core;
 using PyroCrafter.Workshop;
@@ -38,18 +39,29 @@ namespace PyroCrafter.Tests
         public IEnumerator ApprovedRecipes_AreListedOnce()
         {
             EventBus.Publish(new RecipeBookToggled());
-            for (var i = 0; i < 2; i++) EventBus.Publish(new RecipeApproved(Recipe(doses: 3)));
+            foreach (var mix in new[] { new[] { 3 }, new[] { 3 }, new[] { 1, 2 }, new[] { 2, 1 }, new[] { 1, 1, 3 } })
+                EventBus.Publish(new RecipeApproved(Recipe(mix)));
 
             var text = GameObject.Find("Approved").GetComponent<TMP_Text>().text;
-            StringAssert.Contains("3 dosis de pólvora negra", text);
-            Assert.AreEqual(text.IndexOf("3 dosis"), text.LastIndexOf("3 dosis"), "listed once");
+            StringAssert.Contains("Fosforito (1 cámara)  ·  dosis de pólvora negra</b>\n3\n", text);
+            StringAssert.Contains("Fosforito doble (2 cámaras)  ·  dosis de pólvora negra</b>\n1+2  ·  2+1\n", text);
+            StringAssert.Contains("Fosforito triple (3 cámaras)  ·  dosis de pólvora negra</b>\n1+1+3", text);
             yield return null;
         }
 
         [UnityTest]
-        public IEnumerator EveryPhase1Recipe_FitsOnThePage()
+        public IEnumerator EveryRecipe_FitsOnThePage()
         {
-            for (var doses = 1; doses <= 3; doses++) EventBus.Publish(new RecipeApproved(Recipe(doses)));
+            for (var a = 1; a <= 3; a++)
+            {
+                EventBus.Publish(new RecipeApproved(Recipe(a)));
+                for (var b = 1; b <= 3; b++)
+                {
+                    EventBus.Publish(new RecipeApproved(Recipe(a, b)));
+                    for (var c = 1; c <= 3; c++) EventBus.Publish(new RecipeApproved(Recipe(a, b, c)));
+                }
+            }
+
             EventBus.Publish(new RecipeBookToggled());
             yield return null;
 
@@ -60,13 +72,13 @@ namespace PyroCrafter.Tests
             }
         }
 
-        private static FireworkRecipe Recipe(int doses)
+        private static FireworkRecipe Recipe(params int[] doses)
         {
             var parts = Object.FindObjectsByType<CraftPart>();
             var shell = (ShellSO)System.Array.Find(parts, p => p.Component is ShellSO).Component;
             var powder = (ChemicalSO)System.Array.Find(parts, p => p.Component is ChemicalSO).Component;
             var fuse = (FuseSO)System.Array.Find(parts, p => p.Component is FuseSO).Component;
-            return new FireworkRecipe(shell, new[] { new ChemicalDose(powder, doses) }, fuse);
+            return new FireworkRecipe(shell, doses.Select(count => new[] { new ChemicalDose(powder, count) }), fuse);
         }
     }
 }

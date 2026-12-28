@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b8e8e2b0120ad4eafce2e72484e5d6, type: 3}
+  m_Name: DoublePennyCracker
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.RecipeGuideSO
+  shell: {fileID: 11400000, guid: 02b154498ecf52c4e83a018a18d0b19a, type: 2}
+  chambers:
+  - doses:
+    - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+      count: 1
+  - doses:
+    - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+      count: 2
+  fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
+  steps:
+  - "Desbloquealo en el \xE1rbol con [Tab] y compr\xE1 separadores"
+  - "Cart\xF3n, enrollar y 1 dosis, como siempre"
+  - "Llev\xE1 un separador al tubito: abre la c\xE1mara 2"
+  - "Carg\xE1 2 dosis m\xE1s y cerralo"
+  - 'Mecha, y al patio: salta entre las dos explosiones'

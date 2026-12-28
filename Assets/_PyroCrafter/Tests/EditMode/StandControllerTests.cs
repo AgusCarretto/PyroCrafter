@@ -39,7 +39,7 @@ namespace PyroCrafter.Tests
             _shell = Asset<ShellSO>(("id", "shell"), ("value", 3), ("maxDoses", 3));
             _powder = Asset<ChemicalSO>(("id", "powder"), ("value", 2));
             _fuse = Asset<FuseSO>(("id", "fuse"));
-            _session = Scene<GameSession>();
+            _session = Scene<GameSession>(("progressionConfig", Asset<ProgressionConfigSO>()));
             _stand = Scene<StandController>(("texts", _texts), ("session", _session),
                 ("config", Asset<StandConfigSO>(("patienceSeconds", Patience))));
             _stand.VisitEnded += () => _visitsEnded++;
@@ -68,6 +68,7 @@ namespace PyroCrafter.Tests
             Assert.IsTrue(_stand.TrySell(Recipe(2)));
             Assert.AreEqual(7, _session.Wallet.Money, "cardboard 3 + two measures of 2");
             Assert.AreEqual(7, _sales.Single().Price);
+            Assert.AreEqual(4, _session.Progression.Xp, "a quarter of 14, rounded");
             Assert.IsFalse(_stand.HasCustomer);
             Assert.AreEqual(1, _visitsEnded);
             Assert.AreEqual(new[] { true, false }, _waiting);

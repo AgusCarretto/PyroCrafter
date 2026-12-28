@@ -69,8 +69,53 @@ namespace PyroCrafter.Tests
         public void Doses_KeepLoadingOrder_WithOneEntryPerChemical()
         {
             var recipe = Recipe(new ChemicalDose(_red, 1), new ChemicalDose(_black, 1), new ChemicalDose(_red, 1));
-            CollectionAssert.AreEqual(new[] { _red, _black }, recipe.Doses.Select(dose => dose.Chemical));
-            CollectionAssert.AreEqual(new[] { 2, 1 }, recipe.Doses.Select(dose => dose.Count));
+            CollectionAssert.AreEqual(new[] { _red, _black }, recipe.Chambers.Single().Doses.Select(dose => dose.Chemical));
+            CollectionAssert.AreEqual(new[] { 2, 1 }, recipe.Chambers.Single().Doses.Select(dose => dose.Count));
+        }
+
+        [Test]
+        public void Chambers_KeepTheirOrderInTheSignature_ButNotTheirPowders()
+        {
+            var blackFirst = Mix(new[] { Dose(_black, 1), Dose(_red, 1) }, new[] { Dose(_red, 2) });
+            var redFirst = Mix(new[] { Dose(_red, 1), Dose(_black, 1) }, new[] { Dose(_red, 1), Dose(_red, 1) });
+            var swapped = Mix(new[] { Dose(_red, 2) }, new[] { Dose(_black, 1), Dose(_red, 1) });
+            Assert.AreEqual("shell|black:1+red:1/red:2|fuse", blackFirst.RecipeSignature);
+            Assert.AreEqual(blackFirst.RecipeSignature, redFirst.RecipeSignature);
+            Assert.AreNotEqual(blackFirst.RecipeSignature, swapped.RecipeSignature);
+        }
+
+        [Test]
+        public void Signature_TellsAnEmptyChamberFromNoChamber()
+        {
+            var one = Mix(new[] { Dose(_black, 1) });
+            var emptySecond = Mix(new[] { Dose(_black, 1) }, new ChemicalDose[0]);
+            Assert.AreEqual("shell|black:1|fuse", one.RecipeSignature, "same as before chambers existed");
+            Assert.AreEqual("shell|black:1/|fuse", emptySecond.RecipeSignature);
+        }
+
+        [TestCase(new[] { 1, 3 }, MixValidity.Valid, -1)]
+        [TestCase(new[] { 1, 0 }, MixValidity.Empty, 1)]
+        [TestCase(new[] { 4, 1 }, MixValidity.Overloaded, 0)]
+        [TestCase(new[] { 1, 5, 0 }, MixValidity.Overloaded, 1)]
+        [TestCase(new[] { 3, 3, 3 }, MixValidity.Valid, -1)]
+        public void Validity_IsPerChamber_AndTheFirstBadOneDecides(int[] doses, MixValidity expected, int failed)
+        {
+            var recipe = Mix(doses.Select(count => count == 0 ? new ChemicalDose[0] : new[] { Dose(_black, count) }).ToArray());
+            Assert.AreEqual(expected, recipe.Validity);
+            Assert.AreEqual(failed, recipe.FailedChamber);
+            Assert.AreEqual(doses.Sum(), recipe.TotalDoses);
+        }
+
+        [Test]
+        public void SalePrice_AddsSeparatorsAndEveryDose()
+        {
+            var separator = Create<SeparatorSO>("separator");
+            TestAssets.Write(separator, ("value", 2));
+            TestAssets.Write(_shell, ("value", 3), ("separator", separator));
+            TestAssets.Write(_black, ("value", 2));
+            Assert.AreEqual(5, Mix(new[] { Dose(_black, 1) }).SalePrice);
+            Assert.AreEqual(3 + 2 * 2 + 4 * 2, Mix(new[] { Dose(_black, 1) }, new[] { Dose(_black, 1) }, new[] { Dose(_black, 2) }).SalePrice);
+            Object.DestroyImmediate(separator);
         }
 
         [Test]
@@ -91,6 +136,10 @@ namespace PyroCrafter.Tests
         }
 
         private FireworkRecipe Recipe(params ChemicalDose[] doses) => new(_shell, doses, _fuse);
+
+        private FireworkRecipe Mix(params ChemicalDose[][] chambers) => new(_shell, chambers, _fuse);
+
+        private static ChemicalDose Dose(ChemicalSO chemical, int count) => new(chemical, count);
 
         private static T Create<T>(string id) where T : CraftComponentSO
         {

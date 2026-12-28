@@ -58,7 +58,7 @@ namespace PyroCrafter.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             foreach (var folder in new[] { "Scenes/Neighborhood", "Data/Config", "Data/Chemicals", "Data/Fuses",
-                         "Data/Shells", "Data/Packs", "Data/Guides", "Art/Materials", "Prefabs", "Settings" })
+                         "Data/Shells", "Data/Separators", "Data/Skills", "Data/Packs", "Data/Guides", "Art/Materials", "Prefabs", "Settings" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
 
@@ -82,14 +82,14 @@ namespace PyroCrafter.Editor
             BuildTerrain(Group("Neighborhood", root));
             BuildRoom(Group("Bedroom", root), texts, cycle);
             var sounds = systems.GetComponentInChildren<AudioService>();
-            var guide = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
+            var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
             BuildSaving(systems, texts, session, cycle, delivery, root.GetComponentInChildren<AssemblyStation>());
             BuildStand(Group("Stand", root), root, texts, session, sounds);
             BakeNavMesh(Group("Sidewalk NavMesh", root));
-            BuildPlayer(root, texts);
-            BuildHud(root, texts, guide, shopConfig);
+            BuildPlayer(root, texts, sounds);
+            BuildHud(root, texts, guides, shopConfig);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -102,8 +102,57 @@ namespace PyroCrafter.Editor
             var session = Group("Game Session", parent).gameObject.AddComponent<GameSession>();
             var so = new SerializedObject(session);
             Assign(so, "texts", texts);
+            Assign(so, "progressionConfig", LoadOrCreate<ProgressionConfigSO>($"{Root}/Data/Config/ProgressionConfig.asset"));
+            Assign(so, "skillTree", CreateSkillTree());
             so.ApplyModifiedPropertiesWithoutUndo();
             return session;
+        }
+
+        private static SkillTreeSO CreateSkillTree()
+        {
+            var single = Skill("PennyCracker1", "penny_cracker_1", "Fosforito", "Una cámara, una explosión", SkillBranch.Products, null, 0);
+            Set(single, "startsUnlocked", so => so.boolValue = true);
+            var twice = Skill("PennyCracker2", "penny_cracker_2", "Fosforito doble", "2 cámaras con un separador", SkillBranch.Products, single, 1,
+                SkillEffect.Chambers, 2f);
+            var thrice = Skill("PennyCracker3", "penny_cracker_3", "Fosforito triple", "3 cámaras con dos separadores", SkillBranch.Products, twice, 2,
+                SkillEffect.Chambers, 3f);
+            var bombs = Soon("Bombs", "bombs", "Bombas", "Con una luz antes de explotar", SkillBranch.Products, thrice);
+            var rockets = Soon("Rockets", "rockets", "Cañitas", "Al cielo", SkillBranch.Products, bombs);
+            var hands = Skill("QuickHands", "quick_hands", "Manos rápidas", "Enrollar y cerrar, más rápido", SkillBranch.Shop, null, 1,
+                SkillEffect.HoldTime, 0.5f);
+            var shelves = Soon("Shelves", "shelves", "Estantes", "Para exhibir en el puesto", SkillBranch.Shop, hands);
+            var carry = Soon("CarryMore", "carry_more", "Carga múltiple", "Llevar 2 o 3 a la vez", SkillBranch.Shop, hands);
+            var seller = Soon("Seller", "seller", "Vendedor", "Atiende el puesto", SkillBranch.Staff, null);
+            var maker = Soon("Maker", "maker", "Armador de fosforitos", "Fabrica recetas aprobadas", SkillBranch.Staff, seller);
+            var logistics = Soon("Logistics", "logistics", "Logístico", "Trae y repone insumos", SkillBranch.Staff, maker);
+
+            var nodes = new[] { single, twice, thrice, bombs, rockets, hands, shelves, carry, seller, maker, logistics };
+            return LoadOrCreate<SkillTreeSO>($"{Root}/Data/Config/SkillTree.asset", so =>
+            {
+                so.FindProperty("nodes").arraySize = nodes.Length;
+                for (var i = 0; i < nodes.Length; i++) Assign(so, $"nodes.Array.data[{i}]", nodes[i]);
+            });
+
+            static SkillNodeSO Soon(string file, string id, string name, string description, SkillBranch branch, SkillNodeSO parent)
+            {
+                var node = Skill(file, id, name, description, branch, parent, 1);
+                Set(node, "isComingSoon", so => so.boolValue = true);
+                return node;
+            }
+
+            static SkillNodeSO Skill(string file, string id, string name, string description, SkillBranch branch, SkillNodeSO parent, int cost,
+                SkillEffect effect = SkillEffect.None, float amount = 0f) =>
+                LoadOrCreate<SkillNodeSO>($"{Root}/Data/Skills/{file}.asset", so =>
+                {
+                    so.FindProperty("id").stringValue = id;
+                    so.FindProperty("displayName").stringValue = name;
+                    so.FindProperty("description").stringValue = description;
+                    so.FindProperty("branch").intValue = (int)branch;
+                    Assign(so, "parent", parent);
+                    so.FindProperty("cost").intValue = cost;
+                    so.FindProperty("effect").intValue = (int)effect;
+                    so.FindProperty("amount").floatValue = amount;
+                });
         }
 
         private static TestZone BuildTestZone(Transform parent)
@@ -118,10 +167,11 @@ namespace PyroCrafter.Editor
             var zone = Group("Test Zone", parent);
             zone.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             // The fenced yard, from the back wall of the house to the far fence.
-            zone.localPosition = new Vector3(0f, 1.5f, -11.35f);
+            // Tall enough for anything thrown up or jumping between bursts.
+            zone.localPosition = new Vector3(0f, 7.5f, -11.35f);
             var area = zone.gameObject.AddComponent<BoxCollider>();
             area.isTrigger = true;
-            area.size = new Vector3(19.8f, 4f, 17.2f);
+            area.size = new Vector3(19.8f, 16f, 17.2f);
 
             var testZone = zone.gameObject.AddComponent<TestZone>();
             var so = new SerializedObject(testZone);
@@ -410,7 +460,7 @@ namespace PyroCrafter.Editor
                 texts.ResignationLetter, 0.18f, new Color(0.17f, 0.19f, 0.28f));
         }
 
-        private static RecipeGuideSO BuildWorkshop(Transform parent, GameTextSO texts, GameSession session, TestZone testZone,
+        private static RecipeGuideSO[] BuildWorkshop(Transform parent, GameTextSO texts, GameSession session, TestZone testZone,
             AudioService sounds)
         {
             var powder = LoadOrCreate<ChemicalSO>($"{Root}/Data/Chemicals/BlackPowder.asset", so =>
@@ -419,7 +469,6 @@ namespace PyroCrafter.Editor
                 so.FindProperty("displayName").stringValue = "pólvora negra";
                 so.FindProperty("sparkColor").colorValue = new Color(4f, 2.2f, 0.6f);
                 so.FindProperty("value").intValue = 2;
-                so.FindProperty("discoveryPoints").intValue = 5;
                 so.FindProperty("stockCapacity").intValue = 20;
             });
             var fuse = LoadOrCreate<FuseSO>($"{Root}/Data/Fuses/GreenFuse.asset", so =>
@@ -437,14 +486,20 @@ namespace PyroCrafter.Editor
                 so.FindProperty("maxDoses").intValue = 3;
                 Assign(so, "fireworkPrefab", LoadOrCreatePrefab("PennyCracker", () => CreatePennyCracker(texts)));
             });
-            var guide = LoadOrCreate<RecipeGuideSO>($"{Root}/Data/Guides/ClassicPennyCracker.asset", so =>
+            var separator = LoadOrCreate<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset", so =>
             {
-                Assign(so, "shell", shell);
-                Assign(so, "fuse", fuse);
-                so.FindProperty("doses").arraySize = 1;
-                Assign(so, "doses.Array.data[0].chemical", powder);
-                so.FindProperty("doses.Array.data[0].count").intValue = 1;
+                so.FindProperty("id").stringValue = "separator";
+                so.FindProperty("displayName").stringValue = "separador";
+                so.FindProperty("value").intValue = 2;
+                Assign(so, "requiredSkill", AssetDatabase.LoadAssetAtPath<SkillNodeSO>($"{Root}/Data/Skills/PennyCracker2.asset"));
             });
+            if (shell.Separator == null) Set(shell, "separator", so => so.objectReferenceValue = separator);
+            AddChamberLooksIfMissing(shell.FireworkPrefab);
+
+            var guide = Guide("ClassicPennyCracker", 1);
+            var doubleGuide = Guide("DoublePennyCracker", 1, 2);
+            WriteStepsIfMissing(doubleGuide, "Desbloquealo en el árbol con [Tab] y comprá separadores", "Cartón, enrollar y 1 dosis, como siempre",
+                "Llevá un separador al tubito: abre la cámara 2", "Cargá 2 dosis más y cerralo", "Mecha, y al patio: salta entre las dos explosiones");
             WriteStepsIfMissing(guide, "Poné el cartón en la base", "Mantené para enrollarlo",
                 "Cargá la pólvora con el frasco", "Mantené para cerrar el tubito", "Colocá la mecha",
                 "Apoyalo en el patio y encendelo");
@@ -466,10 +521,62 @@ namespace PyroCrafter.Editor
                 Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
             Part(cord, fuse, texts, session, sounds, new Vector3(-1.18f, DeskTop, supplyZ), fuseSize.y);
 
+            var stackSize = new Vector3(0.05f, 0.03f, 0.05f);
+            var stack = CarryableBody("Separator", parent, stackSize);
+            Cylinder("Visual", stack.transform, Vector3.zero, stackSize, Quaternion.identity, Mat("Paper", "#FBF7EC"));
+            Part(stack, separator, texts, session, sounds, new Vector3(-0.97f, DeskTop, supplyZ), stackSize.y);
+
             var station = BuildStation(parent, texts, session, testZone);
             BuildDiscardTray(parent, station, texts);
             BuildNotebook(parent, texts);
-            return guide;
+            return new[] { guide, doubleGuide };
+
+            RecipeGuideSO Guide(string file, params int[] doses)
+            {
+                var asset = LoadOrCreate<RecipeGuideSO>($"{Root}/Data/Guides/{file}.asset", so =>
+                {
+                    Assign(so, "shell", shell);
+                    Assign(so, "fuse", fuse);
+                });
+                // Also fills in guides from before there were chambers.
+                var chambers = new SerializedObject(asset);
+                if (chambers.FindProperty("chambers").arraySize > 0) return asset;
+                chambers.FindProperty("chambers").arraySize = doses.Length;
+                for (var i = 0; i < doses.Length; i++)
+                {
+                    var load = $"chambers.Array.data[{i}].doses";
+                    chambers.FindProperty(load).arraySize = 1;
+                    Assign(chambers, $"{load}.Array.data[0].chemical", powder);
+                    chambers.FindProperty($"{load}.Array.data[0].count").intValue = doses[i];
+                }
+
+                chambers.ApplyModifiedPropertiesWithoutUndo();
+                return asset;
+            }
+        }
+
+        // One white band per chamber, so they can be told apart on the desk. Opened in place to keep the prefab's own changes.
+        private static void AddChamberLooksIfMissing(GameObject prefab)
+        {
+            var path = AssetDatabase.GetAssetPath(prefab);
+            if (prefab.transform.Find("Double Band") != null) return;
+
+            using var scope = new PrefabUtility.EditPrefabContentsScope(path);
+            var item = scope.prefabContentsRoot.transform;
+            var looks = new[] { item.Find("Band").gameObject, Bands("Double Band", 0.018f, -0.018f), Bands("Triple Band", 0.027f, 0f, -0.027f) };
+            var so = new SerializedObject(item.GetComponent<FireworkItem>());
+            so.FindProperty("chamberLooks").arraySize = looks.Length;
+            for (var i = 0; i < looks.Length; i++) Assign(so, $"chamberLooks.Array.data[{i}]", looks[i]);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            GameObject Bands(string name, params float[] heights)
+            {
+                var group = Group(name, item);
+                foreach (var height in heights)
+                    Cylinder("Band", group, new Vector3(0f, height, 0f), new Vector3(0.037f, 0.014f, 0.037f), Quaternion.identity, Mat("Paper", "#FBF7EC"));
+                group.gameObject.SetActive(false);
+                return group.gameObject;
+            }
         }
 
         private static void WriteStepsIfMissing(RecipeGuideSO guide, params string[] steps)
@@ -512,6 +619,16 @@ namespace PyroCrafter.Editor
             powder.localScale = new Vector3(0.031f, 0.01f, 0.031f);
             powder.GetComponent<MeshRenderer>().sharedMaterial = dark;
 
+            var disc = Group("Separator", open);
+            Cylinder("Disc", disc, mouth, new Vector3(0.033f, 0.004f, 0.033f), Quaternion.identity, Mat("Paper", "#FBF7EC"));
+            var rings = new GameObject[2];
+            for (var i = 0; i < rings.Length; i++)
+            {
+                rings[i] = Group($"Chamber Ring {i + 1}", open).gameObject;
+                Cylinder("Ring", rings[i].transform, new Vector3(0f, tubeSize.y * (i + 1) / 3f, 0f), new Vector3(0.037f, 0.008f, 0.037f),
+                    Quaternion.identity, Mat("Paper", "#FBF7EC"));
+            }
+
             var closed = Tube("Sealed Tube");
             Cylinder("Cap", closed, mouth, new Vector3(0.037f, 0.012f, 0.037f), Quaternion.identity, Mat("Paper", "#FBF7EC"));
 
@@ -535,6 +652,9 @@ namespace PyroCrafter.Editor
             Assign(view, "openTube", open);
             Assign(view, "sealedTube", closed);
             Assign(view, "powder", powder);
+            Assign(view, "separator", disc);
+            view.FindProperty("chamberRings").arraySize = rings.Length;
+            for (var i = 0; i < rings.Length; i++) Assign(view, $"chamberRings.Array.data[{i}]", rings[i]);
             view.ApplyModifiedPropertiesWithoutUndo();
             return station;
 
@@ -644,6 +764,8 @@ namespace PyroCrafter.Editor
                 Pack("BlackPowderPack", "Frasco de pólvora negra", powder, 20, 10),
                 Pack("FusePack", "Rollo de mecha", fuse, 10, 5)
             };
+            var separatorPack = Pack("SeparatorPack", "Bolsa de separadores",
+                AssetDatabase.LoadAssetAtPath<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset"), 10, 5);
             var config = LoadOrCreate<ShopConfigSO>($"{Root}/Data/Config/ShopConfig.asset", so =>
             {
                 so.FindProperty("packs").arraySize = packs.Length;
@@ -655,6 +777,13 @@ namespace PyroCrafter.Editor
                     so.FindProperty($"emergencyPack.Array.data[{i}].units").intValue = 2;
                 }
             });
+            // Not in the emergency pack: nobody gets stuck for the lack of separators.
+            if (!config.Packs.Contains(separatorPack))
+                Set(config, "packs", list =>
+                {
+                    list.arraySize++;
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = separatorPack;
+                });
 
             const float deskTop = 0.74f;
             var wood = Mat("Wood", "#A9714B");
@@ -868,7 +997,7 @@ namespace PyroCrafter.Editor
             return item;
         }
 
-        private static void BuildPlayer(Transform root, GameTextSO texts)
+        private static void BuildPlayer(Transform root, GameTextSO texts, AudioService sounds)
         {
             var player = new GameObject("Player") { layer = GameLayers.Player, tag = "Player" };
             player.transform.SetParent(root);
@@ -907,13 +1036,56 @@ namespace PyroCrafter.Editor
             var interactor = new SerializedObject(player.AddComponent<PlayerInteractor>());
             Assign(interactor, "interactAction", Action("Interact"));
             Assign(interactor, "igniteAction", Action("Ignite"));
+            Assign(interactor, "throwAction", Action("Throw"));
+            Assign(interactor, "lighter", BuildLighter(cameraObject.transform, sounds));
             Assign(interactor, "viewOrigin", cameraObject.transform);
             Assign(interactor, "holdAnchor", hand);
             Assign(interactor, "texts", texts);
             interactor.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void BuildHud(Transform root, GameTextSO texts, RecipeGuideSO guide, ShopConfigSO shopConfig)
+        // Beside the item in hand, with the flame reaching its fuse.
+        private static Lighter BuildLighter(Transform view, AudioService sounds)
+        {
+            var root = Group("Lighter", view);
+            root.localPosition = new Vector3(0.178f, -0.112f, 0.435f);
+            root.localRotation = Quaternion.Euler(0f, 0f, -30f);
+            var visual = Group("Visual", root);
+            var metal = Mat("Tray", "#8A93A3");
+            Decoration(Box("Body", visual, new Vector3(0f, -0.02f, 0f), new Vector3(0.026f, 0.04f, 0.013f), Mat("Roof", "#D1604D")));
+            Decoration(Box("Chimney", visual, new Vector3(-0.003f, 0.005f, 0f), new Vector3(0.014f, 0.01f, 0.01f), metal));
+            var wheel = Group("Wheel", visual);
+            wheel.localPosition = new Vector3(0.008f, 0.004f, 0f);
+            Cylinder("Rim", wheel, Vector3.zero, new Vector3(0.009f, 0.007f, 0.009f), Quaternion.Euler(0f, 0f, 90f), Mat("Powder", "#3A3D4A"));
+            var lid = Group("Lid", visual);
+            lid.localPosition = new Vector3(-0.013f, 0f, 0f);
+            Decoration(Box("Cap", lid, new Vector3(0.013f, 0.009f, 0f), new Vector3(0.027f, 0.018f, 0.014f), metal));
+            var flame = Decoration(GameObject.CreatePrimitive(PrimitiveType.Sphere)).transform;
+            flame.name = "Glow";
+            var flamePivot = Group("Flame", visual);
+            flamePivot.localPosition = new Vector3(-0.003f, 0.01f, 0f);
+            flame.SetParent(flamePivot, false);
+            flame.localPosition = new Vector3(0f, 0.012f, 0f);
+            flame.localScale = new Vector3(0.009f, 0.026f, 0.009f);
+            flame.GetComponent<MeshRenderer>().sharedMaterial = Mat("Flame", "#FFB347", "Universal Render Pipeline/Unlit", 3f);
+            foreach (var piece in visual.GetComponentsInChildren<MeshRenderer>()) piece.shadowCastingMode = ShadowCastingMode.Off;
+
+            var lighter = root.gameObject.AddComponent<Lighter>();
+            var so = new SerializedObject(lighter);
+            Assign(so, "sounds", sounds);
+            Assign(so, "visual", visual);
+            Assign(so, "lid", lid);
+            Assign(so, "wheel", wheel);
+            Assign(so, "flame", flamePivot);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var jingles = new SerializedObject(view.gameObject.AddComponent<RewardSounds>());
+            Assign(jingles, "sounds", sounds);
+            jingles.ApplyModifiedPropertiesWithoutUndo();
+            return lighter;
+        }
+
+        private static void BuildHud(Transform root, GameTextSO texts, RecipeGuideSO[] guides, ShopConfigSO shopConfig)
         {
             var hud = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)) { layer = LayerMask.NameToLayer("UI") };
             hud.transform.SetParent(root);
@@ -927,7 +1099,7 @@ namespace PyroCrafter.Editor
             Panel("Crosshair", hud.transform, center, Vector2.zero, new Vector2(10f, 10f), new Color(1f, 1f, 1f, 0.85f), "Knob");
             var readout = Label("Craft Readout", hud.transform, center, new Vector2(0f, -240f), new Vector2(1100f, 50f), 30f,
                 new Color(1f, 0.86f, 0.5f), TextAlignmentOptions.Center);
-            var prompt = Label("Interaction Prompt", hud.transform, center, new Vector2(0f, -300f), new Vector2(900f, 60f), 34f,
+            var prompt = Label("Interaction Prompt", hud.transform, center, new Vector2(0f, -300f), new Vector2(1500f, 60f), 34f,
                 Color.white, TextAlignmentOptions.Center);
 
             var bar = Panel("Hold Bar", hud.transform, center, new Vector2(0f, -345f), new Vector2(260f, 12f), new Color(0f, 0f, 0f, 0.55f));
@@ -957,10 +1129,14 @@ namespace PyroCrafter.Editor
             Assign(view, "holdFill", fill.rectTransform);
             view.ApplyModifiedPropertiesWithoutUndo();
 
+            BuildProgress(hud, texts);
             BuildStandAlert(hud, texts);
-            BuildRecipeBook(hud, texts, guide);
+            // Before the book, which can still be read on top of it.
+            BuildSkillTreeView(hud, texts);
+            BuildRecipeBook(hud, texts, guides);
             BuildShopView(hud, texts, shopConfig);
             BuildPauseMenu(hud, texts);
+            BuildRewardToast(hud, texts);
             // Last, so it is drawn over the screens: buying and saving answer through it.
             notice.transform.SetAsLastSibling();
             BuildEventSystem(root);
@@ -986,13 +1162,13 @@ namespace PyroCrafter.Editor
         {
             var center = new Vector2(0.5f, 0.5f);
             var topLeft = new Vector2(0f, 1f);
-            var panel = Panel("Restock Shop", hud.transform, center, Vector2.zero, new Vector2(900f, 620f), Page);
+            var panel = Panel("Restock Shop", hud.transform, center, Vector2.zero, new Vector2(900f, 700f), Page);
             var title = Label("Title", panel.transform, topLeft, new Vector2(45f, -35f), new Vector2(500f, 60f), 42f, Ink, TextAlignmentOptions.Left);
             var balance = Label("Balance", panel.transform, Vector2.one, new Vector2(-45f, -35f), new Vector2(300f, 60f), 34f, Ink, TextAlignmentOptions.Right);
 
             var row = Panel("Pack Template", panel.transform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(810f, 78f), new Color(0f, 0f, 0f, 0.06f));
-            var packName = Label("Name", row.transform, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(530f, 60f), 30f, Ink, TextAlignmentOptions.Left);
-            var (buy, buyText) = TextButton("Buy", row.transform, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(230f, 58f), 28f);
+            var packName = Label("Name", row.transform, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(500f, 60f), 28f, Ink, TextAlignmentOptions.Left);
+            var (buy, buyText) = TextButton("Buy", row.transform, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(265f, 58f), 28f);
             var rowView = row.gameObject.AddComponent<SupplyPackRow>();
             var rowSo = new SerializedObject(rowView);
             Assign(rowSo, "texts", texts);
@@ -1075,24 +1251,159 @@ namespace PyroCrafter.Editor
             view.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void BuildRecipeBook(GameObject hud, GameTextSO texts, RecipeGuideSO guide)
+        // Under the money.
+        private static void BuildProgress(GameObject hud, GameTextSO texts)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            var topLeft = new Vector2(0f, 1f);
+            var panel = Panel("Progress", hud.transform, Vector2.one, new Vector2(-40f, -105f), new Vector2(330f, 74f), new Color(0f, 0f, 0f, 0.55f));
+            var level = Label("Level", panel.transform, topLeft, new Vector2(18f, -8f), new Vector2(140f, 38f), 27f, Color.white, TextAlignmentOptions.Left);
+            var xp = Label("XP", panel.transform, Vector2.one, new Vector2(-18f, -8f), new Vector2(170f, 38f), 23f, Color.white, TextAlignmentOptions.Right);
+            var bar = Panel("Bar", panel.transform, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(294f, 12f), new Color(1f, 1f, 1f, 0.2f));
+            var fill = Panel("Fill", bar.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(294f, 12f), new Color(0.42f, 0.8f, 0.55f));
+            var points = Label("Skill Points", panel.transform, Vector2.one, new Vector2(0f, -80f), new Vector2(400f, 36f), 24f, Amber, TextAlignmentOptions.Right);
+            points.fontStyle = FontStyles.Bold;
+
+            var view = new SerializedObject(hud.AddComponent<ProgressView>());
+            Assign(view, "texts", texts);
+            Assign(view, "levelLabel", level);
+            Assign(view, "xpLabel", xp);
+            Assign(view, "fill", fill.rectTransform);
+            Assign(view, "pointsLabel", points);
+            view.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Below the stand alert, so both can be read at once.
+        private static void BuildRewardToast(GameObject hud, GameTextSO texts)
+        {
+            var panel = Panel("Reward Toast", hud.transform, new Vector2(0.5f, 1f), new Vector2(0f, -205f), new Vector2(760f, 84f), Amber);
+            var label = Label("Text", panel.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(730f, 70f), 38f, Ink, TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+
+            var view = new SerializedObject(hud.AddComponent<RewardToastView>());
+            Assign(view, "texts", texts);
+            Assign(view, "panel", panel.gameObject.AddComponent<CanvasGroup>());
+            Assign(view, "background", panel);
+            Assign(view, "label", label);
+            view.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildSkillTreeView(GameObject hud, GameTextSO texts)
+        {
+            const float branchWidth = 580f;
+            var center = new Vector2(0.5f, 0.5f);
+            var top = new Vector2(0.5f, 1f);
+            var size = new Vector2(1800f, 980f);
+            var panel = Panel("Skill Tree", hud.transform, center, Vector2.zero, size, Page);
+            // It covers the walking view, so clicks stop here.
+            panel.raycastTarget = true;
+            var title = Label("Title", panel.transform, new Vector2(0f, 1f), new Vector2(45f, -25f), new Vector2(620f, 55f), 40f, Ink, TextAlignmentOptions.Left);
+            var points = Label("Points", panel.transform, Vector2.one, new Vector2(-45f, -25f), new Vector2(520f, 55f), 32f, Ink, TextAlignmentOptions.Right);
+            points.fontStyle = FontStyles.Bold;
+
+            var lines = Area("Lines");
+            var content = Area("Nodes");
+            var root = Badge("Root", content, Vector2.zero, new Vector2(330f, 50f), Ink, Color.white, 27f);
+            var branches = new TMP_Text[3];
+            for (var i = 0; i < branches.Length; i++)
+                branches[i] = Badge($"Branch {i + 1}", content, new Vector2((i - 1) * branchWidth, -88f), new Vector2(330f, 46f),
+                    new Color(0.36f, 0.55f, 0.84f), Color.white, 25f);
+
+            var line = Panel("Line Template", lines, top, Vector2.zero, new Vector2(5f, 10f), new Color(0.17f, 0.19f, 0.28f, 0.45f));
+            line.rectTransform.pivot = center;
+            line.gameObject.SetActive(false);
+
+            var node = Panel("Node Template", content, top, Vector2.zero, new Vector2(280f, 104f), Color.white);
+            node.rectTransform.pivot = center;
+            node.raycastTarget = true;
+            var button = node.gameObject.AddComponent<Button>();
+            button.targetGraphic = node;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            // The colour of the node already says whether it can be pressed.
+            var tints = button.colors;
+            tints.disabledColor = Color.white;
+            button.colors = tints;
+            var name = Label("Name", node.transform, top, new Vector2(0f, -7f), new Vector2(268f, 32f), 23f, Ink, TextAlignmentOptions.Center);
+            name.fontStyle = FontStyles.Bold;
+            var description = Label("Description", node.transform, top, new Vector2(0f, -38f), new Vector2(268f, 28f), 16f, Ink, TextAlignmentOptions.Center);
+            var status = Label("Status", node.transform, top, new Vector2(0f, -67f), new Vector2(268f, 30f), 19f, Ink, TextAlignmentOptions.Center);
+            var nodeView = node.gameObject.AddComponent<SkillNodeView>();
+            var nodeSo = new SerializedObject(nodeView);
+            Assign(nodeSo, "texts", texts);
+            Assign(nodeSo, "button", button);
+            Assign(nodeSo, "background", node);
+            Assign(nodeSo, "nameLabel", name);
+            Assign(nodeSo, "descriptionLabel", description);
+            Assign(nodeSo, "statusLabel", status);
+            nodeSo.ApplyModifiedPropertiesWithoutUndo();
+            node.gameObject.SetActive(false);
+
+            var (close, closeText) = TextButton("Close", panel.transform, new Vector2(1f, 0f), new Vector2(-45f, 30f), new Vector2(280f, 64f), 28f);
+
+            var view = new SerializedObject(hud.AddComponent<SkillTreeView>());
+            Assign(view, "toggleAction", Action("ToggleSkillTree"));
+            Assign(view, "texts", texts);
+            Assign(view, "tree", AssetDatabase.LoadAssetAtPath<SkillTreeSO>($"{Root}/Data/Config/SkillTree.asset"));
+            Assign(view, "panel", panel.gameObject);
+            Assign(view, "titleLabel", title);
+            Assign(view, "pointsLabel", points);
+            Assign(view, "rootLabel", root);
+            view.FindProperty("branchLabels").arraySize = branches.Length;
+            for (var i = 0; i < branches.Length; i++) Assign(view, $"branchLabels.Array.data[{i}]", branches[i]);
+            Assign(view, "closeButton", close);
+            Assign(view, "closeLabel", closeText);
+            Assign(view, "lines", lines);
+            Assign(view, "content", content);
+            Assign(view, "nodeTemplate", nodeView);
+            Assign(view, "lineTemplate", line);
+            view.ApplyModifiedPropertiesWithoutUndo();
+
+            // Both start at the same point, so a position means the same in one and the other.
+            RectTransform Area(string name)
+            {
+                var area = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+                area.SetParent(panel.transform, false);
+                area.anchorMin = area.anchorMax = area.pivot = top;
+                area.anchoredPosition = new Vector2(0f, -90f);
+                area.sizeDelta = Vector2.zero;
+                return area;
+            }
+
+            // Placed by its label, which is what the view connects the lines to.
+            static TMP_Text Badge(string name, Transform parent, Vector2 position, Vector2 size, Color color, Color textColor, float fontSize)
+            {
+                var middle = new Vector2(0.5f, 0.5f);
+                Panel($"{name} Back", parent, middle, position, size, color);
+                var label = Label(name, parent, middle, position, size, fontSize, textColor, TextAlignmentOptions.Center);
+                label.fontStyle = FontStyles.Bold;
+                return label;
+            }
+        }
+
+        private static void BuildRecipeBook(GameObject hud, GameTextSO texts, RecipeGuideSO[] guides)
         {
             var ink = new Color(0.17f, 0.19f, 0.28f);
             var topLeft = new Vector2(0f, 1f);
-            // On the left so it never covers the crosshair, the prompt or the item in hand.
-            var book = Panel("Recipe Book", hud.transform, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(520f, 820f),
-                new Color(0.98f, 0.96f, 0.91f, 0.96f));
-            var title = Label("Title", book.transform, topLeft, new Vector2(35f, -25f), new Vector2(450f, 55f), 38f, ink, TextAlignmentOptions.TopLeft);
-            var guides = Label("Guides", book.transform, topLeft, new Vector2(35f, -95f), new Vector2(450f, 385f), 24f, ink, TextAlignmentOptions.TopLeft);
-            var approved = Label("Approved", book.transform, topLeft, new Vector2(35f, -495f), new Vector2(450f, 305f), 24f, ink, TextAlignmentOptions.TopLeft);
+            var paper = new Color(0.98f, 0.96f, 0.91f, 0.96f);
+            // One page at each side, so it never covers the crosshair, the prompt or the item in hand.
+            var book = new GameObject("Recipe Book", typeof(RectTransform)).GetComponent<RectTransform>();
+            book.SetParent(hud.transform, false);
+            book.anchorMin = Vector2.zero;
+            book.anchorMax = Vector2.one;
+            book.sizeDelta = Vector2.zero;
+            var left = Panel("Guides Page", book, new Vector2(0f, 0.5f), new Vector2(40f, -45f), new Vector2(520f, 930f), paper);
+            var title = Label("Title", left.transform, topLeft, new Vector2(35f, -20f), new Vector2(450f, 50f), 36f, ink, TextAlignmentOptions.TopLeft);
+            var guidesText = Label("Guides", left.transform, topLeft, new Vector2(35f, -78f), new Vector2(450f, 835f), 20f, ink, TextAlignmentOptions.TopLeft);
+            var right = Panel("Approved Page", book, new Vector2(1f, 0.5f), new Vector2(-40f, -70f), new Vector2(520f, 580f), paper);
+            var approved = Label("Approved", right.transform, topLeft, new Vector2(35f, -25f), new Vector2(450f, 530f), 22f, ink, TextAlignmentOptions.TopLeft);
 
             var view = new SerializedObject(hud.AddComponent<RecipeBookView>());
             Assign(view, "texts", texts);
-            view.FindProperty("guides").arraySize = 1;
-            Assign(view, "guides.Array.data[0]", guide);
+            view.FindProperty("guides").arraySize = guides.Length;
+            for (var i = 0; i < guides.Length; i++) Assign(view, $"guides.Array.data[{i}]", guides[i]);
             Assign(view, "panel", book.gameObject);
             Assign(view, "titleLabel", title);
-            Assign(view, "guidesLabel", guides);
+            Assign(view, "guidesLabel", guidesText);
             Assign(view, "approvedLabel", approved);
             view.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -1275,6 +1586,13 @@ namespace PyroCrafter.Editor
 
             AssetDatabase.CreateAsset(asset, path);
             return asset;
+        }
+
+        private static void Set(Object asset, string field, System.Action<SerializedProperty> change)
+        {
+            var so = new SerializedObject(asset);
+            change(so.FindProperty(field));
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Existing prefabs are left alone too: tune the effects in the prefab, not here.

@@ -2,19 +2,24 @@ using PyroCrafter.Core;
 using PyroCrafter.Data;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Object = UnityEngine.Object;
 
 namespace PyroCrafter.World
 {
-    /// <summary>Finds what the player is aiming at and grabs, places, drops, uses or lights it.</summary>
+    /// <summary>Finds what the player is aiming at and grabs, places, drops, throws, uses or lights it.</summary>
     public sealed class PlayerInteractor : MonoBehaviour
     {
         private enum PlayerAction { None, Grab, Place, Drop, Tap, Hold, Blocked }
 
         // Gap left from a wall when dropping against it, so the item does not spawn inside.
         private const float WallClearance = 0.1f;
+        // Closer than this, a throw goes straight ahead instead of bending from the hand towards the aim.
+        private const float MinThrowAim = 1.5f;
 
         [SerializeField] private InputActionReference interactAction;
         [SerializeField] private InputActionReference igniteAction;
+        [SerializeField] private InputActionReference throwAction;
+        [SerializeField] private Lighter lighter;
         [SerializeField] private Transform viewOrigin;
         [SerializeField] private Transform holdAnchor;
         [SerializeField] private GameTextSO texts;
@@ -24,6 +29,8 @@ namespace PyroCrafter.World
         private float aimAssistRadius = 0.05f;
         [SerializeField, Range(0f, 1f), Tooltip("How horizontal a surface must be to place items on it.")]
         private float minSurfaceUp = 0.7f;
+        [SerializeField, Min(0f), Tooltip("In m/s. Low enough not to clear the limits of the neighbourhood.")]
+        private float throwSpeed = 8f;
 
         private Collider _aimedCollider;
         private IInteractable _aimedInteractable;
@@ -37,6 +44,7 @@ namespace PyroCrafter.World
         private PlayerAction _shownAction;
         private string _shownSubject;
         private bool _shownIgnite;
+        private bool _shownThrow;
         private bool _isModalOpen;
         private int _modalClosedFrame = -1;
 
@@ -44,6 +52,7 @@ namespace PyroCrafter.World
         {
             interactAction.action.Enable();
             igniteAction.action.Enable();
+            throwAction.action.Enable();
             EventBus.Subscribe<ModalToggled>(OnModalToggled);
         }
 
@@ -64,28 +73,56 @@ namespace PyroCrafter.World
         {
             EndHold();
             ForgetAim();
-            ShowPrompt(PlayerAction.None, null, false);
+            ShowPrompt(PlayerAction.None, null, false, false);
         }
 
         private void Update()
         {
             // The press that closes a screen must not also act on whatever is behind it.
             if (_isModalOpen || _modalClosedFrame == Time.frameCount) return;
+            // It may have blown up in the hand.
+            if (_heldItem is Object held && held == null) _heldItem = null;
             UpdateAim();
 
             var interaction = _aimedInteractable?.GetInteraction(_heldItem) ?? Interaction.None;
             var action = ResolveAction(interaction);
-            ShowPrompt(action, SubjectOf(action, interaction), _aimedIgnitable is { CanIgnite: true });
+            ShowPrompt(action, SubjectOf(action, interaction), IgnitableInReach is { CanIgnite: true }, _heldItem is IThrowable { CanThrow: true });
 
             if (_holdTarget != null) UpdateHold(interaction);
             else if (interactAction.action.WasPressedThisFrame()) Execute(action);
             else if (igniteAction.action.WasPressedThisFrame()) UseLighter();
+            else if (throwAction.action.WasPressedThisFrame()) ThrowHeld();
         }
 
-        // Falls back to the item in hand so trying to light it there explains what to do instead.
+        // What the player aims at goes before what they hold.
+        private IIgnitable IgnitableInReach => _aimedIgnitable ?? _heldItem as IIgnitable;
+
         private void UseLighter()
         {
-            (_aimedIgnitable ?? _heldItem as IIgnitable)?.Ignite();
+            var target = IgnitableInReach;
+            if (target == null) return;
+            // When it cannot be lit there is no flame, only its own explanation.
+            if (target.CanIgnite) lighter.Light(target);
+            else target.Ignite();
+            ForgetAim();
+        }
+
+        private void ThrowHeld()
+        {
+            if (_heldItem is not IThrowable { CanThrow: true } item) return;
+            var start = FindDropPosition();
+            var aim = _hasSurface && _surface.distance > MinThrowAim
+                ? (_surface.point - start).normalized
+                : viewOrigin.forward;
+            item.Throw(start, viewOrigin.rotation, aim * throwSpeed);
+            LetGo();
+        }
+
+        private void LetGo()
+        {
+            // Otherwise it would catch fire from across the yard.
+            lighter.Cancel(_heldItem as IIgnitable);
+            _heldItem = null;
             ForgetAim();
         }
 
@@ -127,8 +164,8 @@ namespace PyroCrafter.World
 
         private void UseAimed()
         {
-            if (_aimedInteractable.Interact(_heldItem)) _heldItem = null;
-            ForgetAim();
+            if (_aimedInteractable.Interact(_heldItem)) LetGo();
+            else ForgetAim();
         }
 
         private void UpdateAim()
@@ -199,11 +236,11 @@ namespace PyroCrafter.World
                     break;
                 case PlayerAction.Place:
                     _heldItem.PlaceOn(_surface.point, FacingRotation());
-                    _heldItem = null;
+                    LetGo();
                     break;
                 case PlayerAction.Drop:
                     _heldItem.Drop(FindDropPosition(), FacingRotation());
-                    _heldItem = null;
+                    LetGo();
                     break;
                 case PlayerAction.Tap:
                     UseAimed();
@@ -225,13 +262,14 @@ namespace PyroCrafter.World
                 : holdAnchor.position;
         }
 
-        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite)
+        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite, bool canThrow)
         {
             // Formats and publishes only on change to avoid per-frame string allocations.
-            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite) return;
+            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite && canThrow == _shownThrow) return;
             _shownAction = action;
             _shownSubject = subject;
             _shownIgnite = canIgnite;
+            _shownThrow = canThrow;
 
             var prompt = action switch
             {
@@ -244,6 +282,7 @@ namespace PyroCrafter.World
                 _ => string.Empty
             };
             if (canIgnite) prompt = $"{prompt}    {texts.IgnitePrompt}";
+            if (canThrow) prompt = $"{prompt}    {texts.ThrowPrompt}";
             EventBus.Publish(new InteractionPromptChanged(prompt));
         }
     }

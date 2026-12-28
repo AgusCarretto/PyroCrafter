@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace PyroCrafter.UI
 {
     /// <summary>
-    /// Small pause menu to save or start over. It owns the pause key, so one press closes the shop
-    /// or opens this menu, but never both.
+    /// Small pause menu to save or start over. It owns the pause key, so one press closes the screen
+    /// in front or opens this menu, but never both.
     /// </summary>
     public sealed class PauseMenuView : MonoBehaviour
     {
@@ -26,6 +26,7 @@ namespace PyroCrafter.UI
         [SerializeField] private TMP_Text newGameLabel;
 
         private bool _isShopOpen;
+        private bool _isSkillTreeOpen;
         private bool _isNewGameConfirmed;
 
         private void Awake()
@@ -44,21 +45,26 @@ namespace PyroCrafter.UI
             pauseAction.action.Enable();
             pauseAction.action.performed += OnPausePressed;
             EventBus.Subscribe<ShopToggled>(OnShopToggled);
+            EventBus.Subscribe<SkillTreeToggled>(OnSkillTreeToggled);
         }
 
         private void OnDisable()
         {
             pauseAction.action.performed -= OnPausePressed;
             EventBus.Unsubscribe<ShopToggled>(OnShopToggled);
+            EventBus.Unsubscribe<SkillTreeToggled>(OnSkillTreeToggled);
             // Starting over from the menu unloads the scene with time stopped.
             if (panel.activeSelf) Time.timeScale = 1f;
         }
 
         private void OnShopToggled(ShopToggled shop) => _isShopOpen = shop.IsOpen;
 
+        private void OnSkillTreeToggled(SkillTreeToggled tree) => _isSkillTreeOpen = tree.IsOpen;
+
         private void OnPausePressed(InputAction.CallbackContext _)
         {
             if (_isShopOpen) EventBus.Publish(new ShopToggled(false));
+            else if (_isSkillTreeOpen) EventBus.Publish(new SkillTreeToggled(false));
             else SetOpen(!panel.activeSelf);
         }
 
