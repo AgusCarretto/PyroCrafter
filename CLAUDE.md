@@ -9,10 +9,30 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - **Encendedor para todo:** cada producto se enciende con el encendedor (acción `Ignite`) sobre su mecha.
   No existe el raspado contra la cajita. El árbol de taller podrá mejorar el encendedor
   (largo, soplete, consola remota), pero nunca reemplazar la regla.
-- El fosforito (pedito de vieja) es tubito + pólvora + mecha: chiquito y clásico.
+- El fosforito (pedito de vieja) es cartón enrollado + pólvora + mecha: chiquito y clásico.
 - Toda receta nace `Untested`. Solo probarla en el patio la pasa a `ApprovedForSale`.
   La aprobación es por receta, no por unidad.
 - Cliente esperando = campanita + "¡Hay gente en el puesto!".
+
+## Armado paso a paso
+
+- Se arma por pasos y medidas, nunca tirando piezas para que se junten solas:
+  poner cartón → mantener para enrollar → N dosis → mantener para cerrar → poner la mecha.
+- Sin manos ni rigs: los objetos se mueven solos, con animaciones cortas de DOTween sobre el visual,
+  nunca sobre el Rigidbody.
+- `AssemblyStation` tiene las reglas y un evento C# por paso; `AssemblyStationView` tiene lo visual.
+- Los errores son reales y no se bloquean: se puede cerrar vacío o sobrecargar hasta `MaxPhysicalDoses`
+  (`maxDoses + 2`). `MixValidity` (`Valid`, `Empty`, `Overloaded`) se deriva, y la falla ocurre al prenderlo.
+- `FireworkRecipe` = carcasa + dosis `(químico, cantidad)` + mecha. `RecipeSignature` no depende del orden
+  de carga y usa el `id` de cada asset: no cambiar un `id` ya publicado.
+- El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
+- Por ahora, solo cartón chico, pólvora negra y mecha corta. Sin sales de color ni polvo brillante.
+
+## Controles
+
+- `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
+- `Tab` queda reservado para el árbol de habilidades: no asignarlo.
+- `IInteractable.GetInteraction` se consulta por frame: no puede generar allocations.
 
 ## Arquitectura
 
@@ -68,4 +88,5 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   "dormir" a las 08:00 del día siguiente.
 - Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
 - 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop y campanita.
-- DOTween ya está importado, con `DOTween.Modules.asmdef`. En 1E, agregar esa referencia a `PyroCrafter.UI`.
+- DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` ya usa el núcleo; para tweens de UI,
+  agregar esa referencia a `PyroCrafter.UI`.

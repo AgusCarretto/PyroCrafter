@@ -16,11 +16,32 @@ MonoBehaviour:
   placePrompt: '[E] Apoyar {0}'
   dropPrompt: '[E] Soltar {0}'
   interactPrompt: '[E] {0}'
-  placePieceLabel: Colocar pieza
-  shellSlotLabel: Tubito
-  chemicalSlotLabel: "P\xF3lvora"
-  fuseSlotLabel: Mecha
+  holdPrompt: "[Manten\xE9 E] {0}"
+  placeCardboardLabel: "Poner el cart\xF3n"
+  rollLabel: Enrollar
+  addDoseLabel: Agregar 1 dosis
+  sealLabel: Cerrar el tubito
+  attachFuseLabel: Colocar la mecha
+  discardLabel: Descartar y empezar de cero
+  recipeBookLabel: Abrir o cerrar las recetas
+  needsCardboardHint: "Primero pon\xE9 un cart\xF3n"
+  needsRollingHint: "Enroll\xE1 el cart\xF3n con la mano vac\xEDa"
+  needsSealingHint: "Cerr\xE1 el tubito con la mano vac\xEDa"
+  needsFuseHint: Falta la mecha
+  tubeFullHint: "No entra m\xE1s p\xF3lvora"
+  jarName: frasco de {0}
   untestedProduct: '{0} (sin probar)'
+  discardTrayLabel: Descarte
+  notebookLabel: Recetas
+  loadReadout: 'Carga: {0}/{1}'
+  loadReadoutDose: " \xB7 {0} x{1}"
+  bookTitle: Libro de recetas
+  guidesHeader: "Gu\xEDas"
+  approvedHeader: Aprobadas
+  noApprovedRecipes: "Todav\xEDa no aprobaste ninguna."
+  guideName: "{0} cl\xE1sico"
+  recipeDose: '{0} dosis de {1}'
+  overloadNote: "Carga segura: hasta {0} dosis. Entran m\xE1s, pero queda sobrecargado."
   resignationLetter: 'Renuncio.
 
 

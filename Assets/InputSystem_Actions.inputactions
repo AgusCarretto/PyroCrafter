@@ -94,6 +94,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleRecipeBook",
+                    "type": "Button",
+                    "id": "3c5e9a10-7f24-4b6d-8d31-52f0a9c7e644",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -451,12 +460,34 @@
                 },
                 {
                     "name": "",
+                    "id": "5f0d8e62-c3a1-4792-b6e8-1a94d7b25f66",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "e94d6b13-5a72-4f8c-b1d0-37a8c2e6f433",
                     "path": "<Keyboard>/f",
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Ignite",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a87b2d4f-16c9-4e05-9b73-e4d1f6083c55",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleRecipeBook",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

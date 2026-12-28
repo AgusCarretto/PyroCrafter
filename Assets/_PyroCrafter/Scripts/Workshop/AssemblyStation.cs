@@ -1,111 +1,159 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Pyrotechnics;
-using PyroCrafter.World;
 using UnityEngine;
 
 namespace PyroCrafter.Workshop
 {
+    public enum AssemblyStep { Empty, Flat, Open, Sealed }
+
     /// <summary>
-    /// Workbench with one slot per kind of piece. Pieces go in any order and can be taken back;
-    /// filling the last slot assembles the firework.
+    /// Builds a firework step by step: cardboard, roll, measures of powder, seal, fuse.
+    /// It never judges the mix: an empty or overloaded tube can be finished and fails later, when lit.
     /// </summary>
     public sealed class AssemblyStation : MonoBehaviour, IInteractable
     {
-        [Serializable]
-        private sealed class Slot
-        {
-            public Transform anchor;
-            [NonSerialized] public CraftPart Part;
-        }
-
         private const int MaxOutputs = 6;
         private const float OutputSpacing = 0.07f;
         private const float OutputCheckRadius = 0.025f;
 
         [SerializeField] private GameTextSO texts;
-        [SerializeField] private Slot shellSlot;
-        [SerializeField] private Slot chemicalSlot;
-        [SerializeField] private Slot fuseSlot;
+        [SerializeField, Tooltip("Point the jar tips over.")] private Transform pourPoint;
         [SerializeField, Tooltip("First spot for finished fireworks; the next ones line up along its X axis.")]
         private Transform output;
-        [SerializeField, Min(0f)] private float assembleSeconds = 0.35f;
+        [SerializeField, Min(0.1f)] private float holdSeconds = 0.5f;
 
-        private Slot[] _slots;
-        private bool _isAssembling;
+        private readonly List<ChemicalDose> _doses = new();
+        private ShellSO _shell;
 
-        public string InteractionLabel => texts.PlacePieceLabel;
+        // One event per step so visuals and sound can be polished separately.
+        public event Action CardboardPlaced;
+        public event Action Rolled;
+        public event Action<int> DoseAdded;
+        public event Action TubeSealed;
+        public event Action<FireworkItem> FuseAttached;
+        public event Action Discarded;
 
-        private void Awake() => _slots = new[] { shellSlot, chemicalSlot, fuseSlot };
+        public AssemblyStep Step { get; private set; }
+        public int DoseCount { get; private set; }
 
-        public bool CanInteract(ICarryable heldItem) =>
-            !_isAssembling && heldItem is CraftPart part && SlotFor(part.Component) is { } slot && slot.Part == null;
+        public Interaction GetInteraction(ICarryable heldItem)
+        {
+            var component = heldItem is CraftPart part ? part.Component : null;
+            switch (Step)
+            {
+                case AssemblyStep.Empty:
+                    return component is ShellSO
+                        ? Interaction.Tap(texts.PlaceCardboardLabel)
+                        : Interaction.Blocked(texts.NeedsCardboardHint);
+                case AssemblyStep.Flat:
+                    return heldItem == null
+                        ? Interaction.Hold(texts.RollLabel, holdSeconds)
+                        : Interaction.Blocked(texts.NeedsRollingHint);
+                case AssemblyStep.Open when component is ChemicalSO:
+                    return DoseCount < _shell.MaxPhysicalDoses
+                        ? Interaction.Tap(texts.AddDoseLabel)
+                        : Interaction.Blocked(texts.TubeFullHint);
+                case AssemblyStep.Open:
+                    return heldItem == null
+                        ? Interaction.Hold(texts.SealLabel, holdSeconds)
+                        : Interaction.Blocked(texts.NeedsSealingHint);
+                default:
+                    return component is FuseSO
+                        ? Interaction.Tap(texts.AttachFuseLabel)
+                        : Interaction.Blocked(texts.NeedsFuseHint);
+            }
+        }
 
         public bool Interact(ICarryable heldItem)
         {
-            if (!CanInteract(heldItem)) return false;
+            if (GetInteraction(heldItem).Kind is not (InteractionKind.Tap or InteractionKind.Hold)) return false;
 
-            var part = (CraftPart)heldItem;
-            var slot = SlotFor(part.Component);
-            slot.Part = part;
-            part.MountOn(slot.anchor);
-            part.Grabbed += OnPartGrabbed;
-
-            if (Array.TrueForAll(_slots, s => s.Part != null)) StartCoroutine(Assemble());
-            return true;
+            var part = heldItem as CraftPart;
+            switch (Step)
+            {
+                case AssemblyStep.Empty:
+                    PlaceCardboard(part);
+                    return true;
+                case AssemblyStep.Flat:
+                    Roll();
+                    return false;
+                case AssemblyStep.Open when part != null:
+                    AddDose(part);
+                    return false;
+                case AssemblyStep.Open:
+                    Seal();
+                    return false;
+                default:
+                    AttachFuse(part);
+                    return true;
+            }
         }
 
-        private Slot SlotFor(CraftComponentSO component) => component switch
+        /// <summary>Throws away whatever is on the station.</summary>
+        public void Discard()
         {
-            ShellSO => shellSlot,
-            ChemicalSO => chemicalSlot,
-            FuseSO => fuseSlot,
-            _ => null
-        };
-
-        private void OnPartGrabbed(CarryableProp part) => Release(Array.Find(_slots, s => s.Part == part));
-
-        private void Release(Slot slot)
-        {
-            slot.Part.Grabbed -= OnPartGrabbed;
-            slot.Part = null;
+            if (Step == AssemblyStep.Empty) return;
+            Clear();
+            Discarded?.Invoke();
         }
 
-        private IEnumerator Assemble()
+        private void PlaceCardboard(CraftPart cardboard)
         {
-            _isAssembling = true;
-            var recipe = new FireworkRecipe((ShellSO)shellSlot.Part.Component,
-                (ChemicalSO)chemicalSlot.Part.Component, (FuseSO)fuseSlot.Part.Component);
+            _shell = (ShellSO)cardboard.Component;
+            cardboard.ReturnToSupply();
+            Step = AssemblyStep.Flat;
+            CardboardPlaced?.Invoke();
+        }
 
-            // Grabbing a piece halfway through would leave a firework missing one.
-            foreach (var slot in _slots) slot.Part.SetGrabbable(false);
+        private void Roll()
+        {
+            Step = AssemblyStep.Open;
+            PublishLoad();
+            Rolled?.Invoke();
+        }
 
-            var center = shellSlot.Part.transform.position;
-            for (var elapsed = 0f; elapsed < assembleSeconds; elapsed += Time.deltaTime)
-            {
-                var progress = Mathf.SmoothStep(0f, 1f, elapsed / assembleSeconds);
-                SlideTo(center, chemicalSlot, progress);
-                SlideTo(center, fuseSlot, progress);
-                yield return null;
-            }
+        private void AddDose(CraftPart jar)
+        {
+            ChemicalDose.AddTo(_doses, (ChemicalSO)jar.Component);
+            DoseCount++;
+            jar.Pour(pourPoint.position);
+            PublishLoad();
+            DoseAdded?.Invoke(DoseCount);
+        }
 
-            foreach (var slot in _slots)
-            {
-                var part = slot.Part;
-                Release(slot);
-                part.ReturnToSupply();
-            }
+        private void Seal()
+        {
+            Step = AssemblyStep.Sealed;
+            TubeSealed?.Invoke();
+        }
 
-            var firework = Instantiate(recipe.Shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
+        private void AttachFuse(CraftPart fuse)
+        {
+            var recipe = new FireworkRecipe(_shell, _doses, (FuseSO)fuse.Component);
+            fuse.ReturnToSupply();
+
+            var firework = Instantiate(_shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
             firework.Initialize(recipe);
             firework.PlaceOn(FindFreeOutput(), output.rotation);
-            _isAssembling = false;
+
+            Clear();
+            FuseAttached?.Invoke(firework);
         }
 
-        private static void SlideTo(Vector3 center, Slot slot, float progress) =>
-            slot.Part.transform.position = Vector3.Lerp(slot.anchor.position, center, progress);
+        private void Clear()
+        {
+            _shell = null;
+            _doses.Clear();
+            DoseCount = 0;
+            Step = AssemblyStep.Empty;
+            EventBus.Publish(new CraftReadoutChanged(string.Empty));
+        }
+
+        private void PublishLoad() =>
+            EventBus.Publish(new CraftReadoutChanged(texts.FormatLoad(_doses, DoseCount, _shell.MaxDoses)));
 
         private Vector3 FindFreeOutput()
         {

@@ -11,17 +11,6 @@ namespace PyroCrafter.Pyrotechnics
         ApprovedForSale = 1
     }
 
-    /// <summary>The combination of pieces that identifies a product. Approval applies to the recipe.</summary>
-    public readonly struct FireworkRecipe
-    {
-        public readonly ShellSO Shell;
-        public readonly ChemicalSO Chemical;
-        public readonly FuseSO Fuse;
-
-        public FireworkRecipe(ShellSO shell, ChemicalSO chemical, FuseSO fuse) =>
-            (Shell, Chemical, Fuse) = (shell, chemical, fuse);
-    }
-
     /// <summary>A finished firework the player can carry, and light once block 1C adds the lighter.</summary>
     public sealed class FireworkItem : CarryableProp
     {

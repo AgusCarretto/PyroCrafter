@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.Workshop;
@@ -14,7 +15,8 @@ namespace PyroCrafter.Tests
     public sealed class AssemblyStationTests
     {
         private AssemblyStation _station;
-        private CraftPart _shell, _chemical, _fuse;
+        private DiscardTray _tray;
+        private CraftPart _cardboard, _jar, _fuse;
         private Transform _hand;
 
         [UnitySetUp]
@@ -22,56 +24,102 @@ namespace PyroCrafter.Tests
         {
             yield return SceneManager.LoadSceneAsync("Neighborhood");
             var parts = Object.FindObjectsByType<CraftPart>();
-            _shell = parts.Single(p => p.Component is ShellSO);
-            _chemical = parts.Single(p => p.Component is ChemicalSO);
+            _cardboard = parts.Single(p => p.Component is ShellSO);
+            _jar = parts.Single(p => p.Component is ChemicalSO);
             _fuse = parts.Single(p => p.Component is FuseSO);
             _station = Object.FindAnyObjectByType<AssemblyStation>();
+            _tray = Object.FindAnyObjectByType<DiscardTray>();
             _hand = new GameObject("Hand").transform;
         }
 
         [UnityTest]
-        public IEnumerator IncompleteSet_DoesNotAssemble()
+        public IEnumerator EachStep_OnlyAcceptsWhatItNeeds()
         {
-            Assert.IsFalse(_station.CanInteract(null), "empty hands");
-            Put(_shell);
-            Put(_fuse);
-            yield return WaitForAssembly();
-            Assert.IsEmpty(Fireworks());
+            AssertKinds(cardboard: InteractionKind.Tap);
+            Use(_cardboard, taken: true);
+            AssertKinds(emptyHand: InteractionKind.Hold);
+            Use(null);
+            AssertKinds(emptyHand: InteractionKind.Hold, jar: InteractionKind.Tap);
+            Use(null);
+            AssertKinds(fuse: InteractionKind.Tap);
+            yield return null;
         }
 
         [UnityTest]
-        public IEnumerator AnyOrder_ProducesUntestedFirework_AndRestocks([Values(0, 1, 2)] int first)
+        public IEnumerator FullRecipe_ProducesUntestedFirework_AndRestocks()
         {
-            var parts = new[] { _shell, _chemical, _fuse };
-            var supplies = parts.Select(p => p.transform.position).ToArray();
-            for (var i = 0; i < parts.Length; i++) Put(parts[(first + i) % parts.Length]);
-            yield return WaitForAssembly();
+            var cardboardSupply = _cardboard.transform.position;
+            var fuseSupply = _fuse.transform.position;
+            Craft(doses: 2);
+            yield return new WaitForSeconds(0.3f);
 
             var firework = Fireworks().Single();
             Assert.AreEqual(ProductStatus.Untested, firework.Status);
-            Assert.AreSame(_shell.Component, firework.Recipe.Shell);
-            Assert.AreSame(_chemical.Component, firework.Recipe.Chemical);
-            Assert.AreSame(_fuse.Component, firework.Recipe.Fuse);
-            Assert.IsNotNull(firework.FuseTip);
-            for (var i = 0; i < parts.Length; i++)
-                Assert.Less(Vector3.Distance(supplies[i], parts[i].transform.position), 0.02f, parts[i].name);
+            Assert.AreEqual(MixValidity.Valid, firework.Recipe.Validity);
+            Assert.AreEqual("penny_cracker|black_powder:2|green_fuse", firework.Recipe.RecipeSignature);
+            Assert.AreEqual(AssemblyStep.Empty, _station.Step);
+            Assert.Less(Vector3.Distance(cardboardSupply, _cardboard.transform.position), 0.02f);
+            Assert.Less(Vector3.Distance(fuseSupply, _fuse.transform.position), 0.02f);
         }
 
         [UnityTest]
-        public IEnumerator GrabbingAPieceBack_FreesItsSlot()
+        public IEnumerator Restocking_WorksAfterCarryingTheItemAround([Values(1, 2, 3, 5, 8)] int framesInHand)
         {
-            Put(_shell);
-            Put(_chemical);
-            _shell.Grab(_hand);
-            Assert.IsTrue(_station.CanInteract(_shell));
+            var supply = _cardboard.transform.position;
+            _hand.position = new Vector3(-1.2f, 1.45f, 1.6f);
+            _cardboard.Grab(_hand);
+            for (var i = 0; i < framesInHand; i++)
+            {
+                _hand.position += Vector3.right * 0.01f;
+                yield return null;
+            }
 
-            Put(_fuse);
-            yield return WaitForAssembly();
-            Assert.IsEmpty(Fireworks(), "the casing is still in hand");
+            Assert.IsTrue(_station.Interact(_cardboard));
+            yield return new WaitForSeconds(0.4f);
+            Assert.Less(Vector3.Distance(supply, _cardboard.transform.position), 0.02f, "fell from the hand instead");
+        }
 
-            Put(_shell);
-            yield return WaitForAssembly();
-            Assert.AreEqual(1, Fireworks().Length);
+        [UnityTest]
+        public IEnumerator Overloading_IsAllowedUpToThePhysicalLimit()
+        {
+            var shell = (ShellSO)_cardboard.Component;
+            Use(_cardboard, taken: true);
+            Use(null);
+            for (var i = 0; i < shell.MaxPhysicalDoses; i++) Use(_jar);
+            Assert.AreEqual(InteractionKind.Blocked, _station.GetInteraction(_jar).Kind);
+            Assert.IsFalse(_station.Interact(_jar));
+            Use(null);
+            Use(_fuse, taken: true);
+            yield return null;
+
+            var recipe = Fireworks().Single().Recipe;
+            Assert.AreEqual(shell.MaxPhysicalDoses, recipe.TotalDoses);
+            Assert.AreEqual(MixValidity.Overloaded, recipe.Validity);
+        }
+
+        [UnityTest]
+        public IEnumerator SealingWithoutPowder_IsAllowed()
+        {
+            Craft(doses: 0);
+            yield return null;
+            Assert.AreEqual(MixValidity.Empty, Fireworks().Single().Recipe.Validity);
+        }
+
+        [UnityTest]
+        public IEnumerator Discard_EmptiesTheStation_WithoutCarryingDosesOver()
+        {
+            Assert.AreEqual(InteractionKind.None, _tray.GetInteraction(null).Kind);
+            Use(_cardboard, taken: true);
+            Use(null);
+            Use(_jar);
+            Use(_jar);
+            Assert.AreEqual(InteractionKind.Tap, _tray.GetInteraction(_jar).Kind);
+            Assert.IsFalse(_tray.Interact(_jar), "the jar stays in hand");
+            Assert.AreEqual(AssemblyStep.Empty, _station.Step);
+
+            Craft(doses: 1);
+            yield return null;
+            Assert.AreEqual(1, Fireworks().Single().Recipe.TotalDoses);
         }
 
         [UnityTest]
@@ -79,10 +127,8 @@ namespace PyroCrafter.Tests
         {
             for (var i = 0; i < 3; i++)
             {
-                Put(_shell);
-                Put(_chemical);
-                Put(_fuse);
-                yield return WaitForAssembly();
+                Craft(doses: 1);
+                yield return new WaitForSeconds(0.1f);
             }
 
             var positions = Fireworks().Select(f => f.transform.position).OrderBy(p => p.x).ToArray();
@@ -90,14 +136,30 @@ namespace PyroCrafter.Tests
             for (var i = 1; i < positions.Length; i++) Assert.Greater(positions[i].x - positions[i - 1].x, 0.04f);
         }
 
-        private void Put(CraftPart part)
+        private void Craft(int doses)
         {
-            part.Grab(_hand);
-            Assert.IsTrue(_station.CanInteract(part), part.name);
-            Assert.IsTrue(_station.Interact(part), part.name);
+            Use(_cardboard, taken: true);
+            Use(null);
+            for (var i = 0; i < doses; i++) Use(_jar);
+            Use(null);
+            Use(_fuse, taken: true);
         }
 
-        private static IEnumerator WaitForAssembly() { yield return new WaitForSeconds(0.7f); }
+        private void Use(CraftPart held, bool taken = false)
+        {
+            if (held != null) held.Grab(_hand);
+            Assert.AreNotEqual(InteractionKind.Blocked, _station.GetInteraction(held).Kind, $"{_station.Step} with {held}");
+            Assert.AreEqual(taken, _station.Interact(held), $"{_station.Step} with {held}");
+        }
+
+        private void AssertKinds(InteractionKind emptyHand = InteractionKind.Blocked, InteractionKind cardboard = InteractionKind.Blocked,
+            InteractionKind jar = InteractionKind.Blocked, InteractionKind fuse = InteractionKind.Blocked)
+        {
+            Assert.AreEqual(emptyHand, _station.GetInteraction(null).Kind, $"{_station.Step}, empty hand");
+            Assert.AreEqual(cardboard, _station.GetInteraction(_cardboard).Kind, $"{_station.Step}, cardboard");
+            Assert.AreEqual(jar, _station.GetInteraction(_jar).Kind, $"{_station.Step}, jar");
+            Assert.AreEqual(fuse, _station.GetInteraction(_fuse).Kind, $"{_station.Step}, fuse");
+        }
 
         private static FireworkItem[] Fireworks() => Object.FindObjectsByType<FireworkItem>();
     }

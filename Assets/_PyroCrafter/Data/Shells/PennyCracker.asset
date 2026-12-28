@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a7540c954b7bf07418e0f77da9f10267, type: 3}
   m_Name: PennyCracker
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ShellSO
-  displayName: tubito
+  id: penny_cracker
+  displayName: "cart\xF3n chico"
   productName: fosforito
   value: 3
+  maxDoses: 3
   fireworkPrefab: {fileID: 2921958274693635126, guid: 57205ba984b28794a974a986340a33e5, type: 3}

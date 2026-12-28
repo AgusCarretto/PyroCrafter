@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace PyroCrafter.Data
@@ -11,28 +13,95 @@ namespace PyroCrafter.Data
         [SerializeField] private string placePrompt = "[E] Apoyar {0}";
         [SerializeField] private string dropPrompt = "[E] Soltar {0}";
         [SerializeField] private string interactPrompt = "[E] {0}";
+        [SerializeField] private string holdPrompt = "[Mantené E] {0}";
 
-        [Header("Workshop")]
-        [SerializeField] private string placePieceLabel = "Colocar pieza";
-        [SerializeField] private string shellSlotLabel = "Tubito";
-        [SerializeField] private string chemicalSlotLabel = "Pólvora";
-        [SerializeField] private string fuseSlotLabel = "Mecha";
+        [Header("Workshop: actions")]
+        [SerializeField] private string placeCardboardLabel = "Poner el cartón";
+        [SerializeField] private string rollLabel = "Enrollar";
+        [SerializeField] private string addDoseLabel = "Agregar 1 dosis";
+        [SerializeField] private string sealLabel = "Cerrar el tubito";
+        [SerializeField] private string attachFuseLabel = "Colocar la mecha";
+        [SerializeField] private string discardLabel = "Descartar y empezar de cero";
+        [SerializeField] private string recipeBookLabel = "Abrir o cerrar las recetas";
+
+        [Header("Workshop: hints when the held item does not fit the step")]
+        [SerializeField] private string needsCardboardHint = "Primero poné un cartón";
+        [SerializeField] private string needsRollingHint = "Enrollá el cartón con la mano vacía";
+        [SerializeField] private string needsSealingHint = "Cerrá el tubito con la mano vacía";
+        [SerializeField] private string needsFuseHint = "Falta la mecha";
+        [SerializeField] private string tubeFullHint = "No entra más pólvora";
+
+        [Header("Workshop: names and labels")]
+        [SerializeField, Tooltip("{0} = powder")] private string jarName = "frasco de {0}";
         [SerializeField, Tooltip("{0} = product")] private string untestedProduct = "{0} (sin probar)";
+        [SerializeField] private string discardTrayLabel = "Descarte";
+        [SerializeField] private string notebookLabel = "Recetas";
+        [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string loadReadout = "Carga: {0}/{1}";
+        [SerializeField, Tooltip("{0} = powder, {1} = measures")] private string loadReadoutDose = " · {0} x{1}";
+
+        [Header("Recipe book")]
+        [SerializeField] private string bookTitle = "Libro de recetas";
+        [SerializeField] private string guidesHeader = "Guías";
+        [SerializeField] private string approvedHeader = "Aprobadas";
+        [SerializeField] private string noApprovedRecipes = "Todavía no aprobaste ninguna.";
+        [SerializeField, Tooltip("{0} = product")] private string guideName = "{0} clásico";
+        [SerializeField, Tooltip("{0} = measures, {1} = powder")] private string recipeDose = "{0} dosis de {1}";
+        [SerializeField, TextArea, Tooltip("{0} = safe maximum")] private string overloadNote =
+            "Carga segura: hasta {0} dosis. Entran más, pero queda sobrecargado.";
 
         [Header("Story")]
         [SerializeField, TextArea] private string resignationLetter =
             "Renuncio.\n\nMe voy a hacer\nfuegos artificiales.";
 
-        public string PlacePieceLabel => placePieceLabel;
-        public string ShellSlotLabel => shellSlotLabel;
-        public string ChemicalSlotLabel => chemicalSlotLabel;
-        public string FuseSlotLabel => fuseSlotLabel;
+        public string PlaceCardboardLabel => placeCardboardLabel;
+        public string RollLabel => rollLabel;
+        public string AddDoseLabel => addDoseLabel;
+        public string SealLabel => sealLabel;
+        public string AttachFuseLabel => attachFuseLabel;
+        public string DiscardLabel => discardLabel;
+        public string RecipeBookLabel => recipeBookLabel;
+        public string NeedsCardboardHint => needsCardboardHint;
+        public string NeedsRollingHint => needsRollingHint;
+        public string NeedsSealingHint => needsSealingHint;
+        public string NeedsFuseHint => needsFuseHint;
+        public string TubeFullHint => tubeFullHint;
+        public string DiscardTrayLabel => discardTrayLabel;
+        public string NotebookLabel => notebookLabel;
+        public string BookTitle => bookTitle;
+        public string GuidesHeader => guidesHeader;
+        public string ApprovedHeader => approvedHeader;
+        public string NoApprovedRecipes => noApprovedRecipes;
         public string ResignationLetter => resignationLetter;
 
         public string FormatGrab(string itemName) => string.Format(grabPrompt, itemName);
         public string FormatPlace(string itemName) => string.Format(placePrompt, itemName);
         public string FormatDrop(string itemName) => string.Format(dropPrompt, itemName);
         public string FormatInteract(string label) => string.Format(interactPrompt, label);
+        public string FormatHold(string label) => string.Format(holdPrompt, label);
+        public string FormatJar(string chemicalName) => string.Format(jarName, chemicalName);
         public string FormatUntested(string productName) => string.Format(untestedProduct, productName);
+        public string FormatGuideName(string productName) => Capitalize(string.Format(guideName, productName));
+        public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);
+
+        /// <summary>For example "Carga: 2/3 · Pólvora negra x2".</summary>
+        public string FormatLoad(IReadOnlyList<ChemicalDose> doses, int total, int maxDoses)
+        {
+            var text = new StringBuilder().AppendFormat(loadReadout, total, maxDoses);
+            foreach (var dose in doses)
+                text.AppendFormat(loadReadoutDose, Capitalize(dose.Chemical.DisplayName), dose.Count);
+            return text.ToString();
+        }
+
+        /// <summary>For example "Cartón chico + 1 dosis de pólvora negra + mecha corta".</summary>
+        public string FormatRecipe(FireworkRecipe recipe)
+        {
+            var text = new StringBuilder(Capitalize(recipe.Shell.DisplayName));
+            foreach (var dose in recipe.Doses)
+                text.Append(" + ").AppendFormat(recipeDose, dose.Count, dose.Chemical.DisplayName);
+            return text.Append(" + ").Append(recipe.Fuse.DisplayName).ToString();
+        }
+
+        public static string Capitalize(string text) =>
+            string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
     }
 }

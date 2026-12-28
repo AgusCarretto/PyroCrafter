@@ -8,7 +8,7 @@ namespace PyroCrafter.World
     /// <summary>Finds what the player is aiming at and grabs, places, drops or uses it.</summary>
     public sealed class PlayerInteractor : MonoBehaviour
     {
-        private enum PlayerAction { None, Grab, Place, Drop, Interact }
+        private enum PlayerAction { None, Grab, Place, Drop, Tap, Hold, Blocked }
 
         // Gap left from a wall when dropping against it, so the item does not spawn inside.
         private const float WallClearance = 0.1f;
@@ -27,6 +27,8 @@ namespace PyroCrafter.World
         private IInteractable _aimedInteractable;
         private ICarryable _aimedCarryable;
         private ICarryable _heldItem;
+        private IInteractable _holdTarget;
+        private float _holdElapsed;
         private RaycastHit _surface;
         private bool _hasSurface;
         private PlayerAction _shownAction;
@@ -34,18 +36,63 @@ namespace PyroCrafter.World
 
         private void OnEnable() => interactAction.action.Enable();
 
-        private void OnDisable() => ShowPrompt(PlayerAction.None, null);
+        private void OnDisable()
+        {
+            EndHold();
+            ShowPrompt(PlayerAction.None, null);
+        }
 
         private void Update()
         {
             UpdateAim();
 
-            var action = ResolveAction();
-            ShowPrompt(action, SubjectOf(action));
+            var interaction = _aimedInteractable?.GetInteraction(_heldItem) ?? Interaction.None;
+            var action = ResolveAction(interaction);
+            ShowPrompt(action, SubjectOf(action, interaction));
 
-            if (!interactAction.action.WasPressedThisFrame()) return;
-            Execute(action);
-            // Acting can move or reparent what we aim at without changing its collider, so look it up again.
+            if (_holdTarget != null) UpdateHold(interaction);
+            else if (interactAction.action.WasPressedThisFrame()) Execute(action);
+        }
+
+        private void BeginHold()
+        {
+            _holdTarget = _aimedInteractable;
+            _holdElapsed = 0f;
+        }
+
+        // Only a new press starts a hold, so finishing one step never rolls straight into the next.
+        private void UpdateHold(in Interaction interaction)
+        {
+            var isHolding = interactAction.action.IsPressed()
+                            && ReferenceEquals(_aimedInteractable, _holdTarget)
+                            && interaction.Kind == InteractionKind.Hold;
+            if (!isHolding)
+            {
+                EndHold();
+                return;
+            }
+
+            _holdElapsed += Time.deltaTime;
+            if (_holdElapsed < interaction.HoldSeconds)
+            {
+                EventBus.Publish(new HoldProgressChanged(_holdElapsed / interaction.HoldSeconds));
+                return;
+            }
+
+            EndHold();
+            UseAimed();
+        }
+
+        private void EndHold()
+        {
+            if (_holdTarget == null) return;
+            _holdTarget = null;
+            EventBus.Publish(new HoldProgressChanged(0f));
+        }
+
+        private void UseAimed()
+        {
+            if (_aimedInteractable.Interact(_heldItem)) _heldItem = null;
             ForgetAim();
         }
 
@@ -72,6 +119,7 @@ namespace PyroCrafter.World
             _aimedCarryable = target != null ? target.GetComponentInParent<ICarryable>() : null;
         }
 
+        // Acting can move or reparent what we aim at without changing its collider, so look it up again.
         private void ForgetAim()
         {
             _aimedCollider = null;
@@ -79,19 +127,25 @@ namespace PyroCrafter.World
             _aimedCarryable = null;
         }
 
-        private PlayerAction ResolveAction()
+        private PlayerAction ResolveAction(in Interaction interaction)
         {
-            if (_aimedInteractable != null && _aimedInteractable.CanInteract(_heldItem)) return PlayerAction.Interact;
+            switch (interaction.Kind)
+            {
+                case InteractionKind.Tap: return PlayerAction.Tap;
+                case InteractionKind.Hold: return PlayerAction.Hold;
+                case InteractionKind.Blocked: return PlayerAction.Blocked;
+            }
+
             if (_heldItem == null) return _aimedCarryable != null ? PlayerAction.Grab : PlayerAction.None;
             return _hasSurface && _surface.normal.y >= minSurfaceUp ? PlayerAction.Place : PlayerAction.Drop;
         }
 
-        private string SubjectOf(PlayerAction action) => action switch
+        private string SubjectOf(PlayerAction action, in Interaction interaction) => action switch
         {
             PlayerAction.Grab => _aimedCarryable.DisplayName,
             PlayerAction.Place or PlayerAction.Drop => _heldItem.DisplayName,
-            PlayerAction.Interact => _aimedInteractable.InteractionLabel,
-            _ => null
+            PlayerAction.None => null,
+            _ => interaction.Label
         };
 
         private void Execute(PlayerAction action)
@@ -101,6 +155,7 @@ namespace PyroCrafter.World
                 case PlayerAction.Grab:
                     _heldItem = _aimedCarryable;
                     _heldItem.Grab(holdAnchor);
+                    ForgetAim();
                     break;
                 case PlayerAction.Place:
                     _heldItem.PlaceOn(_surface.point, FacingRotation());
@@ -110,8 +165,11 @@ namespace PyroCrafter.World
                     _heldItem.Drop(FindDropPosition(), FacingRotation());
                     _heldItem = null;
                     break;
-                case PlayerAction.Interact:
-                    if (_aimedInteractable.Interact(_heldItem)) _heldItem = null;
+                case PlayerAction.Tap:
+                    UseAimed();
+                    break;
+                case PlayerAction.Hold:
+                    BeginHold();
                     break;
             }
         }
@@ -139,7 +197,9 @@ namespace PyroCrafter.World
                 PlayerAction.Grab => texts.FormatGrab(subject),
                 PlayerAction.Place => texts.FormatPlace(subject),
                 PlayerAction.Drop => texts.FormatDrop(subject),
-                PlayerAction.Interact => texts.FormatInteract(subject),
+                PlayerAction.Tap => texts.FormatInteract(subject),
+                PlayerAction.Hold => texts.FormatHold(subject),
+                PlayerAction.Blocked => subject,
                 _ => string.Empty
             }));
         }

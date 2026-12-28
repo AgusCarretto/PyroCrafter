@@ -49,7 +49,7 @@ namespace PyroCrafter.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             foreach (var folder in new[] { "Scenes", "Data/Config", "Data/Chemicals", "Data/Fuses",
-                         "Data/Shells", "Art/Materials", "Prefabs" })
+                         "Data/Shells", "Data/Guides", "Art/Materials", "Prefabs" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
 
@@ -68,9 +68,9 @@ namespace PyroCrafter.Editor
             BuildLighting(root);
             BuildTerrain(Group("Neighborhood", root));
             BuildRoom(Group("Bedroom", root), texts);
-            BuildWorkshop(Group("Workshop", root), texts);
+            var guide = BuildWorkshop(Group("Workshop", root), texts);
             BuildPlayer(root, texts);
-            BuildHud(root);
+            BuildHud(root, texts, guide);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -162,72 +162,167 @@ namespace PyroCrafter.Editor
                 texts.ResignationLetter, 0.18f, new Color(0.17f, 0.19f, 0.28f));
         }
 
-        private static void BuildWorkshop(Transform parent, GameTextSO texts)
+        private static RecipeGuideSO BuildWorkshop(Transform parent, GameTextSO texts)
         {
             var powder = LoadOrCreate<ChemicalSO>($"{Root}/Data/Chemicals/BlackPowder.asset", so =>
             {
-                so.FindProperty("displayName").stringValue = "frasco de pólvora";
+                so.FindProperty("id").stringValue = "black_powder";
+                so.FindProperty("displayName").stringValue = "pólvora negra";
                 so.FindProperty("sparkColor").colorValue = new Color(4f, 2.2f, 0.6f);
                 so.FindProperty("value").intValue = 2;
                 so.FindProperty("discoveryPoints").intValue = 5;
             });
             var fuse = LoadOrCreate<FuseSO>($"{Root}/Data/Fuses/GreenFuse.asset", so =>
             {
-                so.FindProperty("displayName").stringValue = "mecha";
+                so.FindProperty("id").stringValue = "green_fuse";
+                so.FindProperty("displayName").stringValue = "mecha corta";
                 so.FindProperty("burnSeconds").floatValue = 2f;
             });
             var shell = LoadOrCreate<ShellSO>($"{Root}/Data/Shells/PennyCracker.asset", so =>
             {
-                so.FindProperty("displayName").stringValue = "tubito";
+                so.FindProperty("id").stringValue = "penny_cracker";
+                so.FindProperty("displayName").stringValue = "cartón chico";
                 so.FindProperty("productName").stringValue = "fosforito";
                 so.FindProperty("value").intValue = 3;
+                so.FindProperty("maxDoses").intValue = 3;
                 Assign(so, "fireworkPrefab", LoadOrCreatePennyCracker(texts));
             });
+            var guide = LoadOrCreate<RecipeGuideSO>($"{Root}/Data/Guides/ClassicPennyCracker.asset", so =>
+            {
+                Assign(so, "shell", shell);
+                Assign(so, "fuse", fuse);
+                so.FindProperty("doses").arraySize = 1;
+                Assign(so, "doses.Array.data[0].chemical", powder);
+                so.FindProperty("doses.Array.data[0].count").intValue = 1;
+            });
 
-            // Each supply sits right behind the slot it belongs to.
             const float supplyZ = 2.24f;
-            Part("Powder Jar", parent, powder, new Vector3(-1.55f, DeskTop, supplyZ), new Vector3(0.08f, 0.1f, 0.08f),
-                Quaternion.identity, Mat("Powder", "#3A3D4A"));
-            Part("Tube", parent, shell, new Vector3(-1.4f, DeskTop, supplyZ), new Vector3(0.035f, 0.09f, 0.035f),
-                Quaternion.identity, Mat("Tube", "#E4483F"));
-            Part("Fuse", parent, fuse, new Vector3(-1.25f, DeskTop, supplyZ), new Vector3(0.12f, 0.014f, 0.014f),
-                Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
+            var sheetSize = new Vector3(0.11f, 0.006f, 0.09f);
+            var sheet = CarryableBody("Cardboard", parent, sheetSize);
+            Decoration(Box("Visual", sheet.transform, Vector3.zero, sheetSize, Mat("Tube", "#E4483F")));
+            Part(sheet, shell, texts, new Vector3(-1.62f, DeskTop, supplyZ), sheetSize.y);
 
-            BuildStation(parent, texts);
+            var jarSize = new Vector3(0.08f, 0.1f, 0.08f);
+            var jar = CarryableBody("Powder Jar", parent, jarSize);
+            Cylinder("Visual", jar.transform, Vector3.zero, jarSize, Quaternion.identity, Mat("Powder", "#3A3D4A"));
+            Part(jar, powder, texts, new Vector3(-1.4f, DeskTop, supplyZ), jarSize.y);
+
+            var fuseSize = new Vector3(0.12f, 0.014f, 0.014f);
+            var cord = CarryableBody("Fuse", parent, fuseSize);
+            Cylinder("Visual", cord.transform, Vector3.zero, new Vector3(fuseSize.y, fuseSize.x, fuseSize.z),
+                Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
+            Part(cord, fuse, texts, new Vector3(-1.18f, DeskTop, supplyZ), fuseSize.y);
+
+            var station = BuildStation(parent, texts);
+            BuildDiscardTray(parent, station, texts);
+            BuildNotebook(parent, texts);
+            return guide;
         }
 
-        private static void BuildStation(Transform parent, GameTextSO texts)
+        private static AssemblyStation BuildStation(Transform parent, GameTextSO texts)
         {
             const float matTop = 0.012f;
 
-            var station = Group("Assembly Station", parent);
-            station.localPosition = new Vector3(-1.4f, DeskTop, 1.84f);
+            var root = Group("Assembly Station", parent);
+            root.localPosition = new Vector3(-1.4f, DeskTop, 1.84f);
+            Box("Mat", root, new Vector3(0f, matTop / 2f, 0f), new Vector3(0.3f, matTop, 0.26f), Mat("Mat", "#2F6F73"))
+                .layer = GameLayers.Interactable;
 
-            var mat = Box("Mat", station, new Vector3(0f, matTop / 2f, 0f), new Vector3(0.5f, matTop, 0.26f), Mat("Mat", "#2F6F73"));
-            mat.layer = GameLayers.Interactable;
+            // Pivots sit on the mat, so punching the scale never lifts the work off it.
+            var work = Group("Work", root);
+            work.localPosition = new Vector3(0f, matTop, 0f);
+            var red = Mat("Tube", "#E4483F");
+            var dark = Mat("Powder", "#3A3D4A");
+            var tubeSize = new Vector3(0.035f, 0.09f, 0.035f);
+            var mouth = new Vector3(0f, tubeSize.y, 0f);
 
-            var so = new SerializedObject(station.gameObject.AddComponent<AssemblyStation>());
+            var flat = Group("Flat Cardboard", work);
+            Decoration(Box("Sheet", flat, new Vector3(0f, 0.003f, 0f), new Vector3(0.11f, 0.006f, 0.09f), red));
+
+            var open = Tube("Open Tube");
+            Cylinder("Mouth", open, mouth, new Vector3(0.029f, 0.001f, 0.029f), Quaternion.identity, dark);
+            var powder = Decoration(GameObject.CreatePrimitive(PrimitiveType.Sphere)).transform;
+            powder.name = "Powder";
+            powder.SetParent(open, false);
+            powder.localPosition = mouth;
+            powder.localScale = new Vector3(0.031f, 0.01f, 0.031f);
+            powder.GetComponent<MeshRenderer>().sharedMaterial = dark;
+
+            var closed = Tube("Sealed Tube");
+            Cylinder("Cap", closed, mouth, new Vector3(0.037f, 0.012f, 0.037f), Quaternion.identity, Mat("Paper", "#FBF7EC"));
+
+            var pour = Group("Pour Point", root);
+            pour.localPosition = new Vector3(0.07f, 0.19f, 0f);
+            var output = Group("Output", root);
+            output.localPosition = new Vector3(0.24f, 0f, 0f);
+
+            var station = root.gameObject.AddComponent<AssemblyStation>();
+            var so = new SerializedObject(station);
             Assign(so, "texts", texts);
-            Assign(so, "chemicalSlot.anchor", Slot("Chemical Slot", -0.15f, texts.ChemicalSlotLabel));
-            Assign(so, "shellSlot.anchor", Slot("Shell Slot", 0f, texts.ShellSlotLabel));
-            Assign(so, "fuseSlot.anchor", Slot("Fuse Slot", 0.15f, texts.FuseSlotLabel));
-
-            var output = Group("Output", station);
-            output.localPosition = new Vector3(0.32f, 0f, 0f);
+            Assign(so, "pourPoint", pour);
             Assign(so, "output", output);
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            Transform Slot(string name, float x, string label)
+            var view = new SerializedObject(root.gameObject.AddComponent<AssemblyStationView>());
+            Assign(view, "station", station);
+            Assign(view, "flatCardboard", flat);
+            Assign(view, "openTube", open);
+            Assign(view, "sealedTube", closed);
+            Assign(view, "powder", powder);
+            view.ApplyModifiedPropertiesWithoutUndo();
+            return station;
+
+            Transform Tube(string name)
             {
-                var slot = Group(name, station);
-                slot.localPosition = new Vector3(x, matTop, 0.025f);
-                var mark = Box("Mark", slot, Vector3.zero, new Vector3(0.13f, 0.002f, 0.13f), Mat("Mat Slot", "#4FA3A5"));
-                // Decoration only: its collider would hide the mat from the player's aim.
-                Object.DestroyImmediate(mark.GetComponent<Collider>());
-                WorldText("Label", slot, slot.position + new Vector3(0f, 0.002f, -0.095f), 0f, new Vector2(0.15f, 0.04f),
-                    label, 0.22f, Color.white);
-                return slot;
+                var tube = Group(name, work);
+                Cylinder("Body", tube, mouth / 2f, tubeSize, Quaternion.identity, red);
+                // Lets the player aim at the tube itself, not only at the mat under it.
+                tube.gameObject.layer = GameLayers.Interactable;
+                var box = tube.gameObject.AddComponent<BoxCollider>();
+                box.center = mouth / 2f;
+                box.size = tubeSize;
+                return tube;
             }
+        }
+
+        private static void BuildDiscardTray(Transform parent, AssemblyStation station, GameTextSO texts)
+        {
+            var tray = Group("Discard Tray", parent);
+            tray.localPosition = new Vector3(-1.71f, DeskTop, 1.84f);
+            var metal = Mat("Tray", "#8A93A3");
+            Box("Base", tray, new Vector3(0f, 0.005f, 0f), new Vector3(0.16f, 0.01f, 0.2f), metal).layer = GameLayers.Interactable;
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Decoration(Box("Rim", tray, new Vector3(side * 0.077f, 0.014f, 0f), new Vector3(0.006f, 0.028f, 0.2f), metal));
+                Decoration(Box("Rim", tray, new Vector3(0f, 0.014f, side * 0.097f), new Vector3(0.16f, 0.028f, 0.006f), metal));
+            }
+
+            WorldText("Label", tray, tray.position + Vector3.up * 0.012f, 0f, new Vector2(0.15f, 0.05f),
+                texts.DiscardTrayLabel, 0.24f, Color.white);
+
+            var so = new SerializedObject(tray.gameObject.AddComponent<DiscardTray>());
+            Assign(so, "station", station);
+            Assign(so, "texts", texts);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildNotebook(Transform parent, GameTextSO texts)
+        {
+            const float yaw = 12f;
+
+            var notebook = Group("Recipe Notebook", parent);
+            notebook.localPosition = new Vector3(-0.68f, DeskTop, 2.17f);
+            notebook.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            Decoration(Box("Pages", notebook, new Vector3(0.003f, 0.01f, 0f), new Vector3(0.164f, 0.014f, 0.214f), Mat("Paper", "#FBF7EC")));
+            Box("Cover", notebook, new Vector3(0f, 0.01f, 0f), new Vector3(0.16f, 0.02f, 0.22f), Mat("Fabric", "#5B8DD6"))
+                .layer = GameLayers.Interactable;
+            WorldText("Label", notebook, notebook.position + Vector3.up * 0.022f, yaw, new Vector2(0.15f, 0.06f),
+                texts.NotebookLabel, 0.28f, Color.white);
+
+            var so = new SerializedObject(notebook.gameObject.AddComponent<RecipeNotebook>());
+            Assign(so, "toggleAction", Action("ToggleRecipeBook"));
+            Assign(so, "texts", texts);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static GameObject LoadOrCreatePennyCracker(GameTextSO texts)
@@ -298,7 +393,7 @@ namespace PyroCrafter.Editor
             interactor.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void BuildHud(Transform root)
+        private static void BuildHud(Transform root, GameTextSO texts, RecipeGuideSO guide)
         {
             var hud = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler)) { layer = LayerMask.NameToLayer("UI") };
             hud.transform.SetParent(root);
@@ -308,36 +403,95 @@ namespace PyroCrafter.Editor
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            var crosshair = new GameObject("Crosshair").AddComponent<Image>();
-            crosshair.transform.SetParent(hud.transform, false);
-            crosshair.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            crosshair.color = new Color(1f, 1f, 1f, 0.85f);
-            crosshair.raycastTarget = false;
-            crosshair.rectTransform.sizeDelta = new Vector2(10f, 10f);
+            var center = new Vector2(0.5f, 0.5f);
+            Panel("Crosshair", hud.transform, center, Vector2.zero, new Vector2(10f, 10f), new Color(1f, 1f, 1f, 0.85f), "Knob");
+            var readout = Label("Craft Readout", hud.transform, center, new Vector2(0f, -240f), new Vector2(1100f, 50f), 30f,
+                new Color(1f, 0.86f, 0.5f), TextAlignmentOptions.Center);
+            var prompt = Label("Interaction Prompt", hud.transform, center, new Vector2(0f, -300f), new Vector2(900f, 60f), 34f,
+                Color.white, TextAlignmentOptions.Center);
 
-            var prompt = new GameObject("Interaction Prompt").AddComponent<TextMeshProUGUI>();
-            prompt.transform.SetParent(hud.transform, false);
-            prompt.rectTransform.anchoredPosition = new Vector2(0f, -300f);
-            prompt.rectTransform.sizeDelta = new Vector2(900f, 60f);
-            prompt.fontSize = 34f;
-            prompt.alignment = TextAlignmentOptions.Center;
-            prompt.raycastTarget = false;
+            var bar = Panel("Hold Bar", hud.transform, center, new Vector2(0f, -345f), new Vector2(260f, 12f), new Color(0f, 0f, 0f, 0.55f));
+            var fill = Panel("Fill", bar.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(260f, 12f), new Color(1f, 0.72f, 0.25f));
 
             var view = new SerializedObject(hud.AddComponent<HudView>());
             Assign(view, "promptLabel", prompt);
+            Assign(view, "readoutLabel", readout);
+            Assign(view, "holdBar", bar.gameObject);
+            Assign(view, "holdFill", fill.rectTransform);
+            view.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildRecipeBook(hud, texts, guide);
+        }
+
+        private static void BuildRecipeBook(GameObject hud, GameTextSO texts, RecipeGuideSO guide)
+        {
+            var ink = new Color(0.17f, 0.19f, 0.28f);
+            var topLeft = new Vector2(0f, 1f);
+            // On the left so it never covers the crosshair, the prompt or the item in hand.
+            var book = Panel("Recipe Book", hud.transform, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(520f, 600f),
+                new Color(0.98f, 0.96f, 0.91f, 0.96f));
+            var title = Label("Title", book.transform, topLeft, new Vector2(35f, -25f), new Vector2(450f, 55f), 38f, ink, TextAlignmentOptions.TopLeft);
+            var guides = Label("Guides", book.transform, topLeft, new Vector2(35f, -100f), new Vector2(450f, 280f), 24f, ink, TextAlignmentOptions.TopLeft);
+            var approved = Label("Approved", book.transform, topLeft, new Vector2(35f, -390f), new Vector2(450f, 185f), 24f, ink, TextAlignmentOptions.TopLeft);
+
+            var view = new SerializedObject(hud.AddComponent<RecipeBookView>());
+            Assign(view, "texts", texts);
+            view.FindProperty("guides").arraySize = 1;
+            Assign(view, "guides.Array.data[0]", guide);
+            Assign(view, "panel", book.gameObject);
+            Assign(view, "titleLabel", title);
+            Assign(view, "guidesLabel", guides);
+            Assign(view, "approvedLabel", approved);
             view.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void Part(string name, Transform parent, CraftComponentSO component, Vector3 basePosition,
-            Vector3 size, Quaternion visualRotation, Material material)
+        // Anchor and pivot share the same point, so position is the offset from that corner or edge.
+        private static Image Panel(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Color color,
+            string builtinSprite = null)
         {
-            var part = CarryableBody(name, parent, size);
-            part.transform.position = basePosition + Vector3.up * (size.y / 2f);
-            Cylinder("Visual", part.transform, Vector3.zero, Abs(Quaternion.Inverse(visualRotation) * size), visualRotation, material);
+            var image = new GameObject(name).AddComponent<Image>();
+            if (builtinSprite != null) image.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>($"UI/Skin/{builtinSprite}.psd");
+            image.color = color;
+            Place(image, parent, anchor, position, size);
+            return image;
+        }
 
-            var so = new SerializedObject(part.AddComponent<CraftPart>());
+        private static TextMeshProUGUI Label(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size,
+            float fontSize, Color color, TextAlignmentOptions alignment)
+        {
+            var label = new GameObject(name).AddComponent<TextMeshProUGUI>();
+            label.fontSize = fontSize;
+            label.color = color;
+            label.alignment = alignment;
+            Place(label, parent, anchor, position, size);
+            return label;
+        }
+
+        private static void Place(Graphic graphic, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            graphic.raycastTarget = false;
+            var rect = graphic.rectTransform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
+        private static void Part(GameObject item, CraftComponentSO component, GameTextSO texts, Vector3 basePosition, float height)
+        {
+            item.transform.position = basePosition + Vector3.up * (height / 2f);
+            var so = new SerializedObject(item.AddComponent<CraftPart>());
             Assign(so, "component", component);
+            Assign(so, "texts", texts);
+            Assign(so, "visual", item.transform.Find("Visual"));
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Without this, a purely visual child would block the player's aim or fight the item's own collider.
+        private static GameObject Decoration(GameObject visual)
+        {
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            return visual;
         }
 
         // Unscaled root with scaled visual children, so the item keeps its size when parented to the hand.
@@ -357,17 +511,14 @@ namespace PyroCrafter.Editor
 
         private static void Cylinder(string name, Transform parent, Vector3 position, Vector3 size, Quaternion rotation, Material material)
         {
-            var visual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var visual = Decoration(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
             visual.name = name;
-            Object.DestroyImmediate(visual.GetComponent<Collider>());
             visual.transform.SetParent(parent, false);
             visual.transform.SetLocalPositionAndRotation(position, rotation);
             // Unity's cylinder is 2 units tall, so its Y scale is half the height.
             visual.transform.localScale = new Vector3(size.x, size.y / 2f, size.z);
             visual.GetComponent<MeshRenderer>().sharedMaterial = material;
         }
-
-        private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
         // Lies flat on a horizontal surface, readable from the player's side of the desk.
         private static void WorldText(string name, Transform parent, Vector3 position, float yaw, Vector2 size,

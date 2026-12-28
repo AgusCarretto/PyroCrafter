@@ -12,5 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df1e863226a2c274194536ec4c553e13, type: 3}
   m_Name: GreenFuse
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.FuseSO
-  displayName: mecha
+  id: green_fuse
+  displayName: mecha corta
   burnSeconds: 2

@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cc290383e1d6a964ba68f91eb0ec790a, type: 3}
   m_Name: BlackPowder
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ChemicalSO
-  displayName: "frasco de p\xF3lvora"
+  id: black_powder
+  displayName: "p\xF3lvora negra"
   sparkColor: {r: 4, g: 2.2, b: 0.6, a: 1}
   value: 2
   discoveryPoints: 5
