@@ -16,6 +16,11 @@ MonoBehaviour:
   placePrompt: '[E] Apoyar {0}'
   dropPrompt: '[E] Soltar {0}'
   interactPrompt: '[E] {0}'
+  placePieceLabel: Colocar pieza
+  shellSlotLabel: Tubito
+  chemicalSlotLabel: "P\xF3lvora"
+  fuseSlotLabel: Mecha
+  untestedProduct: '{0} (sin probar)'
   resignationLetter: 'Renuncio.
 
 

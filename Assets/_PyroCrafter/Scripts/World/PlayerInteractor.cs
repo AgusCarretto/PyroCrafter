@@ -43,7 +43,10 @@ namespace PyroCrafter.World
             var action = ResolveAction();
             ShowPrompt(action, SubjectOf(action));
 
-            if (interactAction.action.WasPressedThisFrame()) Execute(action);
+            if (!interactAction.action.WasPressedThisFrame()) return;
+            Execute(action);
+            // Acting can move or reparent what we aim at without changing its collider, so look it up again.
+            ForgetAim();
         }
 
         private void UpdateAim()
@@ -67,6 +70,13 @@ namespace PyroCrafter.World
             _aimedCollider = target;
             _aimedInteractable = target != null ? target.GetComponentInParent<IInteractable>() : null;
             _aimedCarryable = target != null ? target.GetComponentInParent<ICarryable>() : null;
+        }
+
+        private void ForgetAim()
+        {
+            _aimedCollider = null;
+            _aimedInteractable = null;
+            _aimedCarryable = null;
         }
 
         private PlayerAction ResolveAction()

@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Pyrotechnics;
 using PyroCrafter.UI;
+using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using TMPro;
 using UnityEditor;
@@ -46,7 +48,8 @@ namespace PyroCrafter.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            foreach (var folder in new[] { "Scenes", "Data/Config", "Art/Materials" })
+            foreach (var folder in new[] { "Scenes", "Data/Config", "Data/Chemicals", "Data/Fuses",
+                         "Data/Shells", "Art/Materials", "Prefabs" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
 
@@ -58,12 +61,14 @@ namespace PyroCrafter.Editor
                 Object.DestroyImmediate(old);
 
             var root = new GameObject(GeneratedRootName).transform;
-            var texts = LoadOrCreateTexts();
+            var texts = LoadOrCreate<GameTextSO>(TextPath);
+            // Writes the defaults of any text added since the asset was created.
+            EditorUtility.SetDirty(texts);
 
             BuildLighting(root);
             BuildTerrain(Group("Neighborhood", root));
             BuildRoom(Group("Bedroom", root), texts);
-            BuildProps(Group("Props", root));
+            BuildWorkshop(Group("Workshop", root), texts);
             BuildPlayer(root, texts);
             BuildHud(root);
 
@@ -153,25 +158,101 @@ namespace PyroCrafter.Editor
                 new Vector3(0.21f, 0.004f, 0.29f), Mat("Paper", "#FBF7EC"));
             letter.transform.localRotation = Quaternion.Euler(0f, -8f, 0f);
 
-            var label = new GameObject("Letter Text").AddComponent<TextMeshPro>();
-            label.transform.SetParent(parent);
-            label.transform.SetPositionAndRotation(new Vector3(-2f, DeskTop + 0.006f, 1.98f), Quaternion.Euler(90f, -8f, 0f));
-            label.rectTransform.sizeDelta = new Vector2(0.19f, 0.26f);
-            label.text = texts.ResignationLetter;
-            label.fontSize = 0.18f;
-            label.color = new Color(0.17f, 0.19f, 0.28f);
-            label.alignment = TextAlignmentOptions.Center;
+            WorldText("Letter Text", parent, new Vector3(-2f, DeskTop + 0.006f, 1.98f), -8f, new Vector2(0.19f, 0.26f),
+                texts.ResignationLetter, 0.18f, new Color(0.17f, 0.19f, 0.28f));
         }
 
-        // Stand-ins for the three firecracker pieces; block 1B gives them their crafting behaviour.
-        private static void BuildProps(Transform parent)
+        private static void BuildWorkshop(Transform parent, GameTextSO texts)
         {
-            Prop("Tube", parent, "tubito", new Vector3(-1.55f, DeskTop, 1.95f), new Vector3(0.035f, 0.09f, 0.035f),
-                PrimitiveType.Cylinder, Quaternion.identity, Mat("Tube", "#E4483F"));
-            Prop("Powder Jar", parent, "frasco de pólvora", new Vector3(-1.25f, DeskTop, 1.98f), new Vector3(0.08f, 0.1f, 0.08f),
-                PrimitiveType.Cylinder, Quaternion.identity, Mat("Powder", "#3A3D4A"));
-            Prop("Fuse", parent, "mecha", new Vector3(-0.95f, DeskTop, 1.95f), new Vector3(0.12f, 0.014f, 0.014f),
-                PrimitiveType.Cylinder, Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
+            var powder = LoadOrCreate<ChemicalSO>($"{Root}/Data/Chemicals/BlackPowder.asset", so =>
+            {
+                so.FindProperty("displayName").stringValue = "frasco de pólvora";
+                so.FindProperty("sparkColor").colorValue = new Color(4f, 2.2f, 0.6f);
+                so.FindProperty("value").intValue = 2;
+                so.FindProperty("discoveryPoints").intValue = 5;
+            });
+            var fuse = LoadOrCreate<FuseSO>($"{Root}/Data/Fuses/GreenFuse.asset", so =>
+            {
+                so.FindProperty("displayName").stringValue = "mecha";
+                so.FindProperty("burnSeconds").floatValue = 2f;
+            });
+            var shell = LoadOrCreate<ShellSO>($"{Root}/Data/Shells/PennyCracker.asset", so =>
+            {
+                so.FindProperty("displayName").stringValue = "tubito";
+                so.FindProperty("productName").stringValue = "fosforito";
+                so.FindProperty("value").intValue = 3;
+                Assign(so, "fireworkPrefab", LoadOrCreatePennyCracker(texts));
+            });
+
+            // Each supply sits right behind the slot it belongs to.
+            const float supplyZ = 2.24f;
+            Part("Powder Jar", parent, powder, new Vector3(-1.55f, DeskTop, supplyZ), new Vector3(0.08f, 0.1f, 0.08f),
+                Quaternion.identity, Mat("Powder", "#3A3D4A"));
+            Part("Tube", parent, shell, new Vector3(-1.4f, DeskTop, supplyZ), new Vector3(0.035f, 0.09f, 0.035f),
+                Quaternion.identity, Mat("Tube", "#E4483F"));
+            Part("Fuse", parent, fuse, new Vector3(-1.25f, DeskTop, supplyZ), new Vector3(0.12f, 0.014f, 0.014f),
+                Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
+
+            BuildStation(parent, texts);
+        }
+
+        private static void BuildStation(Transform parent, GameTextSO texts)
+        {
+            const float matTop = 0.012f;
+
+            var station = Group("Assembly Station", parent);
+            station.localPosition = new Vector3(-1.4f, DeskTop, 1.84f);
+
+            var mat = Box("Mat", station, new Vector3(0f, matTop / 2f, 0f), new Vector3(0.5f, matTop, 0.26f), Mat("Mat", "#2F6F73"));
+            mat.layer = GameLayers.Interactable;
+
+            var so = new SerializedObject(station.gameObject.AddComponent<AssemblyStation>());
+            Assign(so, "texts", texts);
+            Assign(so, "chemicalSlot.anchor", Slot("Chemical Slot", -0.15f, texts.ChemicalSlotLabel));
+            Assign(so, "shellSlot.anchor", Slot("Shell Slot", 0f, texts.ShellSlotLabel));
+            Assign(so, "fuseSlot.anchor", Slot("Fuse Slot", 0.15f, texts.FuseSlotLabel));
+
+            var output = Group("Output", station);
+            output.localPosition = new Vector3(0.32f, 0f, 0f);
+            Assign(so, "output", output);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform Slot(string name, float x, string label)
+            {
+                var slot = Group(name, station);
+                slot.localPosition = new Vector3(x, matTop, 0.025f);
+                var mark = Box("Mark", slot, Vector3.zero, new Vector3(0.13f, 0.002f, 0.13f), Mat("Mat Slot", "#4FA3A5"));
+                // Decoration only: its collider would hide the mat from the player's aim.
+                Object.DestroyImmediate(mark.GetComponent<Collider>());
+                WorldText("Label", slot, slot.position + new Vector3(0f, 0.002f, -0.095f), 0f, new Vector2(0.15f, 0.04f),
+                    label, 0.22f, Color.white);
+                return slot;
+            }
+        }
+
+        private static GameObject LoadOrCreatePennyCracker(GameTextSO texts)
+        {
+            const string path = Root + "/Prefabs/PennyCracker.prefab";
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (existing != null) return existing;
+
+            var size = new Vector3(0.035f, 0.09f, 0.035f);
+            var item = CarryableBody("PennyCracker", null, size);
+            Cylinder("Tube", item.transform, Vector3.zero, size, Quaternion.identity, Mat("Tube", "#E4483F"));
+            Cylinder("Band", item.transform, Vector3.zero, new Vector3(0.037f, 0.03f, 0.037f), Quaternion.identity, Mat("Paper", "#FBF7EC"));
+            Cylinder("Fuse", item.transform, new Vector3(0.004f, 0.06f, 0f), new Vector3(0.006f, 0.035f, 0.006f),
+                Quaternion.Euler(0f, 0f, -14f), Mat("Fuse", "#5FBF6A"));
+            var tip = Group("Fuse Tip", item.transform);
+            tip.localPosition = new Vector3(0.008f, 0.077f, 0f);
+
+            var so = new SerializedObject(item.AddComponent<FireworkItem>());
+            Assign(so, "texts", texts);
+            Assign(so, "fuseTip", tip);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(item, path);
+            Object.DestroyImmediate(item);
+            return prefab;
         }
 
         private static void BuildPlayer(Transform root, GameTextSO texts)
@@ -236,7 +317,7 @@ namespace PyroCrafter.Editor
 
             var prompt = new GameObject("Interaction Prompt").AddComponent<TextMeshProUGUI>();
             prompt.transform.SetParent(hud.transform, false);
-            prompt.rectTransform.anchoredPosition = new Vector2(0f, -90f);
+            prompt.rectTransform.anchoredPosition = new Vector2(0f, -300f);
             prompt.rectTransform.sizeDelta = new Vector2(900f, 60f);
             prompt.fontSize = 34f;
             prompt.alignment = TextAlignmentOptions.Center;
@@ -247,34 +328,59 @@ namespace PyroCrafter.Editor
             view.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void Prop(string name, Transform parent, string displayName, Vector3 basePosition, Vector3 size,
-            PrimitiveType shape, Quaternion visualRotation, Material material)
+        private static void Part(string name, Transform parent, CraftComponentSO component, Vector3 basePosition,
+            Vector3 size, Quaternion visualRotation, Material material)
         {
-            // Unscaled root with a scaled visual child, so the item keeps its size when parented to the hand.
-            var prop = new GameObject(name) { layer = GameLayers.Interactable };
-            prop.transform.SetParent(parent);
-            prop.transform.position = basePosition + Vector3.up * (size.y / 2f);
-            prop.AddComponent<BoxCollider>().size = size;
+            var part = CarryableBody(name, parent, size);
+            part.transform.position = basePosition + Vector3.up * (size.y / 2f);
+            Cylinder("Visual", part.transform, Vector3.zero, Abs(Quaternion.Inverse(visualRotation) * size), visualRotation, material);
 
-            var body = prop.AddComponent<Rigidbody>();
+            var so = new SerializedObject(part.AddComponent<CraftPart>());
+            Assign(so, "component", component);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Unscaled root with scaled visual children, so the item keeps its size when parented to the hand.
+        private static GameObject CarryableBody(string name, Transform parent, Vector3 size)
+        {
+            var item = new GameObject(name) { layer = GameLayers.Interactable };
+            item.transform.SetParent(parent);
+            item.AddComponent<BoxCollider>().size = size;
+
+            var body = item.AddComponent<Rigidbody>();
             body.mass = 0.1f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
-            // These pieces are small enough to tunnel through the desk with discrete detection.
+            // These items are small enough to tunnel through the desk with discrete detection.
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            return item;
+        }
 
-            var visual = GameObject.CreatePrimitive(shape);
-            visual.name = "Visual";
+        private static void Cylinder(string name, Transform parent, Vector3 position, Vector3 size, Quaternion rotation, Material material)
+        {
+            var visual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            visual.name = name;
             Object.DestroyImmediate(visual.GetComponent<Collider>());
-            visual.transform.SetParent(prop.transform, false);
-            visual.transform.localRotation = visualRotation;
-            var local = Quaternion.Inverse(visualRotation) * size;
+            visual.transform.SetParent(parent, false);
+            visual.transform.SetLocalPositionAndRotation(position, rotation);
             // Unity's cylinder is 2 units tall, so its Y scale is half the height.
-            visual.transform.localScale = new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y) / 2f, Mathf.Abs(local.z));
+            visual.transform.localScale = new Vector3(size.x, size.y / 2f, size.z);
             visual.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
 
-            var carryable = new SerializedObject(prop.AddComponent<CarryableProp>());
-            carryable.FindProperty("displayName").stringValue = displayName;
-            carryable.ApplyModifiedPropertiesWithoutUndo();
+        private static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        // Lies flat on a horizontal surface, readable from the player's side of the desk.
+        private static void WorldText(string name, Transform parent, Vector3 position, float yaw, Vector2 size,
+            string text, float fontSize, Color color)
+        {
+            var label = new GameObject(name).AddComponent<TextMeshPro>();
+            label.transform.SetParent(parent);
+            label.transform.SetPositionAndRotation(position, Quaternion.Euler(90f, yaw, 0f));
+            label.rectTransform.sizeDelta = size;
+            label.text = text;
+            label.fontSize = fontSize;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Center;
         }
 
         private static void WallAlongX(string name, Transform parent, float z, Material material, params Opening[] openings)
@@ -339,14 +445,22 @@ namespace PyroCrafter.Editor
             return material;
         }
 
-        private static GameTextSO LoadOrCreateTexts()
+        // Existing assets are left alone so values tuned by hand survive a rebuild.
+        private static T LoadOrCreate<T>(string path, System.Action<SerializedObject> setDefaults = null) where T : ScriptableObject
         {
-            var texts = AssetDatabase.LoadAssetAtPath<GameTextSO>(TextPath);
-            if (texts != null) return texts;
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
 
-            texts = ScriptableObject.CreateInstance<GameTextSO>();
-            AssetDatabase.CreateAsset(texts, TextPath);
-            return texts;
+            asset = ScriptableObject.CreateInstance<T>();
+            if (setDefaults != null)
+            {
+                var so = new SerializedObject(asset);
+                setDefaults(so);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
         }
 
         private static InputActionReference Action(string name)
