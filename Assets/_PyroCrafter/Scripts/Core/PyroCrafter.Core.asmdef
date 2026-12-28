@@ -1,0 +1,6 @@
+{
+    "name": "PyroCrafter.Core",
+    "rootNamespace": "PyroCrafter",
+    "references": [],
+    "autoReferenced": true
+}

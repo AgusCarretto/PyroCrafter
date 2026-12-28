@@ -1,0 +1,6 @@
+{
+    "name": "PyroCrafter.UI",
+    "rootNamespace": "PyroCrafter",
+    "references": ["PyroCrafter.Core", "Unity.TextMeshPro", "UnityEngine.UI"],
+    "autoReferenced": true
+}
