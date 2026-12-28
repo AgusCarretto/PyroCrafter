@@ -45,6 +45,10 @@ MonoBehaviour:
   sleepLabel: "Dormir hasta la ma\xF1ana"
   dayClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De d\xEDa"
   nightClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De noche"
+  customerAlert: "\xA1Hay gente en el puesto!"
+  sellLabel: Vender
+  needsFireworkHint: "Tra\xE9 un fosforito aprobado para vender"
+  notApprovedNotice: Primero probalo y aprobalo en el patio
   walletReadout: "${0}  \xB7  {1} IP"
   bookTitle: Libro de recetas
   guidesHeader: "Gu\xEDas"

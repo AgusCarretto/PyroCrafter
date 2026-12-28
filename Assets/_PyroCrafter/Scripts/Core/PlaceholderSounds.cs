@@ -20,6 +20,8 @@ namespace PyroCrafter.Core
             SoundId.Pop => Render(sound, 0.3f, Pop),
             SoundId.DryClick => Render(sound, 0.12f, DryClick),
             SoundId.HarshBurst => Render(sound, 0.75f, HarshBurst),
+            SoundId.StandBell => Render(sound, 1.2f, StandBell),
+            SoundId.CashIn => Render(sound, 0.45f, CashIn),
             _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
         };
 
@@ -67,5 +69,17 @@ namespace PyroCrafter.Core
             var blast = 5f * noise * sputter + 3f * Mathf.Sin(Tau * 55f * time);
             return Mathf.Clamp(blast, -1f, 1f) * 0.95f * Mathf.Exp(-6f * time);
         }
+
+        // Two strokes, like a shop door bell.
+        private static float StandBell(float time, float noise, float previousNoise) =>
+            0.45f * (Chime(time, 1320f, 5f) + Chime(time - 0.22f, 1056f, 5f));
+
+        // Two quick rising notes, so it never gets mistaken for the bell.
+        private static float CashIn(float time, float noise, float previousNoise) =>
+            0.5f * (Chime(time, 1568f, 18f) + Chime(time - 0.09f, 2093f, 12f));
+
+        // The second partial is out of tune on purpose: that is what makes it sound like metal.
+        private static float Chime(float time, float pitch, float decay) => time < 0f ? 0f
+            : (0.75f * Mathf.Sin(Tau * pitch * time) + 0.25f * Mathf.Sin(Tau * pitch * 2.76f * time)) * Mathf.Exp(-decay * time);
     }
 }

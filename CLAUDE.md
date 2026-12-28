@@ -51,6 +51,17 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   URP la descartaría y cambiaría de variante de shader en pleno atardecer.
 - El Bloom se ajusta en `Settings/DayVolume` y `Settings/NightVolume`; las lámparas, en sus prefabs.
 
+## Puesto y clientes
+
+- `StandController` tiene las reglas y es el único que vende: `TrySell` consulta `ProductRegistry` y paga `FireworkRecipe.SalePrice`
+  (valor de la carcasa + valor de cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
+  con `stand.Operator`, y `null` le devuelve el puesto al jugador.
+- El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío.
+- `PedestrianAgent` solo aparece de día. Al anochecer se va caminando, y nadie vuelve hasta la mañana.
+- La paciencia y los intervalos están en `Data/Config/StandConfig`.
+- El NavMesh cubre solo la vereda y lo hornea `Phase1SceneBuilder` en `Scenes/Neighborhood/NavMesh.asset`.
+  `autoSyncTransforms` está apagado: sin `Physics.SyncTransforms()` antes de hornear, sale vacío.
+
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
@@ -113,6 +124,6 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 - Materiales gratis e ilimitados. Guardado JSON recién al inicio de la Fase 2.
 - Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
-- 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop y campanita.
-- DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` ya usa el núcleo; para tweens de UI,
-  agregar esa referencia a `PyroCrafter.UI`.
+- 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop, campanita y cobro.
+- DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` usa el núcleo
+  y `PyroCrafter.UI` referencia también los módulos.

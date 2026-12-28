@@ -6,6 +6,7 @@ using NUnit.Framework;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
+using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.Workshop;
 using PyroCrafter.World;
@@ -48,6 +49,8 @@ namespace PyroCrafter.Tests
             _station = Object.FindAnyObjectByType<AssemblyStation>();
             _session = Object.FindAnyObjectByType<GameSession>();
             _hand = new GameObject("Hand").transform;
+            // Its bell would count as one more sound in the tests that check the pool.
+            Object.FindAnyObjectByType<PedestrianAgent>().enabled = false;
             EventBus.Subscribe<NoticeRaised>(OnNotice);
             EventBus.Subscribe<FireworkTested>(_tests.Add);
             EventBus.Subscribe<RecipeApproved>(OnApproval);

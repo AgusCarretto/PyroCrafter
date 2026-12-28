@@ -4,14 +4,17 @@ using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
+using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.UI;
 using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using TMPro;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -29,12 +32,14 @@ namespace PyroCrafter.Editor
         private const string ScenePath = Root + "/Scenes/Neighborhood.unity";
         private const string TextPath = Root + "/Data/Config/GameText.asset";
         private const string MaterialFolder = Root + "/Art/Materials";
+        private const string NavMeshPath = Root + "/Scenes/Neighborhood/NavMesh.asset";
         private const string InputPath = "Assets/InputSystem_Actions.inputactions";
         private const string GeneratedRootName = "[Generated] Phase 1";
 
         private const float WallHeight = 2.8f;
         private const float WallThickness = 0.15f;
         private const float DeskTop = 0.78f;
+        private const float SidewalkTop = 0.08f;
 
         private readonly struct Opening
         {
@@ -49,7 +54,7 @@ namespace PyroCrafter.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            foreach (var folder in new[] { "Scenes", "Data/Config", "Data/Chemicals", "Data/Fuses",
+            foreach (var folder in new[] { "Scenes/Neighborhood", "Data/Config", "Data/Chemicals", "Data/Fuses",
                          "Data/Shells", "Data/Guides", "Art/Materials", "Prefabs", "Settings" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
@@ -74,6 +79,8 @@ namespace PyroCrafter.Editor
             BuildTerrain(Group("Neighborhood", root));
             BuildRoom(Group("Bedroom", root), texts, cycle);
             var guide = BuildWorkshop(Group("Workshop", root), texts, session, testZone);
+            BuildStand(Group("Stand", root), root, texts, session, systems.GetComponentInChildren<AudioService>());
+            BakeNavMesh(Group("Sidewalk NavMesh", root));
             BuildPlayer(root, texts);
             BuildHud(root, texts, guide);
 
@@ -575,6 +582,129 @@ namespace PyroCrafter.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        // In front of the desk window, with the seller on the house side and the customer on the street side.
+        private static void BuildStand(Transform stand, Transform root, GameTextSO texts, GameSession session, AudioService sounds)
+        {
+            var config = LoadOrCreate<StandConfigSO>($"{Root}/Data/Config/StandConfig.asset");
+            var wood = Mat("Wood", "#A9714B");
+
+            stand.localPosition = new Vector3(-1.4f, SidewalkTop, 8.5f);
+            Box("Counter", stand, new Vector3(0f, 0.43f, 0f), new Vector3(1.8f, 0.86f, 0.55f), Mat("Roof", "#D1604D"))
+                .layer = GameLayers.Interactable;
+            Box("Counter Top", stand, new Vector3(0f, 0.885f, 0f), new Vector3(1.95f, 0.05f, 0.65f), wood)
+                .layer = GameLayers.Interactable;
+            foreach (var x in new[] { -0.9f, 0.9f })
+                Box("Post", stand, new Vector3(x, 1.55f, 0f), new Vector3(0.06f, 1.3f, 0.06f), wood);
+            // Striped like a market stall.
+            for (var i = 0; i < 5; i++)
+                Box("Awning", stand, new Vector3((i - 2) * 0.42f, 2.24f, 0f), new Vector3(0.42f, 0.07f, 1.1f),
+                    i % 2 == 0 ? Mat("Roof", "#D1604D") : Mat("Paper", "#FBF7EC"));
+
+            var controller = stand.gameObject.AddComponent<StandController>();
+            var so = new SerializedObject(controller);
+            Assign(so, "texts", texts);
+            Assign(so, "session", session);
+            Assign(so, "config", config);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var soundsSo = new SerializedObject(stand.gameObject.AddComponent<StandSounds>());
+            Assign(soundsSo, "sounds", sounds);
+            soundsSo.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildPedestrian(Group("Pedestrian", root), root, controller, config);
+        }
+
+        private static void BuildPedestrian(Transform pedestrian, Transform root, StandController stand, StandConfigSO config)
+        {
+            pedestrian.gameObject.layer = GameLayers.Npc;
+            var body = Group("Body", pedestrian);
+            body.gameObject.layer = GameLayers.Npc;
+            var shape = body.gameObject.AddComponent<CapsuleCollider>();
+            shape.center = new Vector3(0f, 0.86f, 0f);
+            shape.height = 1.72f;
+            shape.radius = 0.24f;
+
+            var skin = Mat("Skin", "#E3AE86");
+            foreach (var x in new[] { -0.09f, 0.09f })
+                Cylinder("Leg", body, new Vector3(x, 0.4f, 0f), new Vector3(0.15f, 0.8f, 0.15f), Quaternion.identity, Mat("Powder", "#3A3D4A"));
+            Cylinder("Torso", body, new Vector3(0f, 1.08f, 0f), new Vector3(0.42f, 0.6f, 0.28f), Quaternion.identity, Mat("Fabric", "#5B8DD6"));
+            foreach (var x in new[] { -0.25f, 0.25f })
+                Cylinder("Arm", body, new Vector3(x, 1.06f, 0f), new Vector3(0.1f, 0.56f, 0.1f), Quaternion.identity, skin);
+            Ball("Head", new Vector3(0f, 1.56f, 0f), new Vector3(0.28f, 0.32f, 0.28f), skin);
+            Ball("Cap", new Vector3(0f, 1.63f, -0.01f), new Vector3(0.31f, 0.22f, 0.31f), Mat("Roof", "#D1604D"));
+            // Shows which way they are facing.
+            Decoration(Box("Visor", body, new Vector3(0f, 1.63f, 0.17f), new Vector3(0.22f, 0.02f, 0.16f), Mat("Roof", "#D1604D")));
+
+            var agent = pedestrian.gameObject.AddComponent<NavMeshAgent>();
+            agent.radius = 0.25f;
+            agent.height = 1.75f;
+            agent.speed = 1.6f;
+            agent.angularSpeed = 300f;
+            // Off until they set off; PedestrianAgent turns it on.
+            agent.enabled = false;
+
+            var so = new SerializedObject(pedestrian.gameObject.AddComponent<PedestrianAgent>());
+            Assign(so, "stand", stand);
+            Assign(so, "config", config);
+            Assign(so, "body", body.gameObject);
+            Assign(so, "entrance", Spot("Street Entrance", new Vector3(-13f, SidewalkTop, 10.2f), 90f));
+            Assign(so, "counterSpot", Spot("Customer Spot", new Vector3(-1.4f, SidewalkTop, 9.6f), 180f));
+            Assign(so, "exit", Spot("Street Exit", new Vector3(13f, SidewalkTop, 10.2f), 90f));
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            pedestrian.position = new Vector3(-13f, SidewalkTop, 10.2f);
+            body.gameObject.SetActive(false);
+
+            Transform Spot(string name, Vector3 position, float yaw)
+            {
+                var spot = Group(name, root);
+                spot.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+                return spot;
+            }
+
+            void Ball(string name, Vector3 position, Vector3 size, Material material)
+            {
+                var ball = Decoration(GameObject.CreatePrimitive(PrimitiveType.Sphere)).transform;
+                ball.name = name;
+                ball.SetParent(body, false);
+                ball.localPosition = position;
+                ball.localScale = size;
+                ball.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+        }
+
+        // Only the sidewalk, so nobody takes a shortcut across the street or the garden.
+        private static void BakeNavMesh(Transform parent)
+        {
+            var surface = parent.gameObject.AddComponent<NavMeshSurface>();
+            surface.collectObjects = CollectObjects.Volume;
+            surface.center = new Vector3(0f, 0.8f, 9.5f);
+            surface.size = new Vector3(29f, 2.2f, 3f);
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.layerMask = GameLayers.AimMask;
+            // The project does not sync by itself, so physics would not know the new colliders yet.
+            Physics.SyncTransforms();
+            surface.BuildNavMesh();
+            if (surface.navMeshData.sourceBounds.size == Vector3.zero)
+                throw new System.InvalidOperationException("The sidewalk NavMesh came out empty.");
+
+            // Overwritten in place: a new asset would change its GUID on every rebuild.
+            var saved = AssetDatabase.LoadAssetAtPath<NavMeshData>(NavMeshPath);
+            if (saved == null)
+            {
+                AssetDatabase.CreateAsset(surface.navMeshData, NavMeshPath);
+                return;
+            }
+
+            surface.RemoveData();
+            var baked = surface.navMeshData;
+            EditorUtility.CopySerialized(baked, saved);
+            saved.name = "NavMesh";
+            surface.navMeshData = saved;
+            surface.AddData();
+            Object.DestroyImmediate(baked);
+        }
+
         private static GameObject CreatePennyCracker(GameTextSO texts)
         {
             var size = new Vector3(0.035f, 0.09f, 0.035f);
@@ -682,7 +812,24 @@ namespace PyroCrafter.Editor
             Assign(view, "holdFill", fill.rectTransform);
             view.ApplyModifiedPropertiesWithoutUndo();
 
+            BuildStandAlert(hud, texts);
             BuildRecipeBook(hud, texts, guide);
+        }
+
+        // Right under the notices, so both can be read at once.
+        private static void BuildStandAlert(GameObject hud, GameTextSO texts)
+        {
+            var panel = Panel("Stand Alert", hud.transform, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(560f, 70f),
+                new Color(1f, 0.72f, 0.25f, 0.95f));
+            var label = Label("Text", panel.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(530f, 60f), 36f,
+                new Color(0.17f, 0.19f, 0.28f), TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+
+            var view = new SerializedObject(hud.AddComponent<StandAlertView>());
+            Assign(view, "texts", texts);
+            Assign(view, "panel", panel.gameObject.AddComponent<CanvasGroup>());
+            Assign(view, "label", label);
+            view.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildRecipeBook(GameObject hud, GameTextSO texts, RecipeGuideSO guide)

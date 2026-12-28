@@ -58,6 +58,12 @@ namespace PyroCrafter.Data
         [SerializeField, Tooltip("Same numbers, shown at night.")] private string nightClock =
             "Día {0}  ·  {1:00}:{2:00}  ·  De noche";
 
+        [Header("Stand")]
+        [SerializeField] private string customerAlert = "¡Hay gente en el puesto!";
+        [SerializeField] private string sellLabel = "Vender";
+        [SerializeField] private string needsFireworkHint = "Traé un fosforito aprobado para vender";
+        [SerializeField] private string notApprovedNotice = "Primero probalo y aprobalo en el patio";
+
         [Header("HUD")]
         [SerializeField, Tooltip("{0} = money, {1} = research points")] private string walletReadout = "${0}  ·  {1} IP";
 
@@ -94,6 +100,10 @@ namespace PyroCrafter.Data
         public string EmptyNotice => emptyNotice;
         public string SkipToNightLabel => skipToNightLabel;
         public string SleepLabel => sleepLabel;
+        public string CustomerAlert => customerAlert;
+        public string SellLabel => sellLabel;
+        public string NeedsFireworkHint => needsFireworkHint;
+        public string NotApprovedNotice => notApprovedNotice;
         public string BookTitle => bookTitle;
         public string GuidesHeader => guidesHeader;
         public string ApprovedHeader => approvedHeader;

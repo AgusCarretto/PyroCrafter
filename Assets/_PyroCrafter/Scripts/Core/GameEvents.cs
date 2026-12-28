@@ -68,6 +68,23 @@ namespace PyroCrafter.Core
             (Day, Hour, Minute, IsDay) = (day, hour, minute, isDay);
     }
 
+    /// <summary>A customer is now waiting at the stand, or no longer is: served, tired of waiting or gone for the night.</summary>
+    public readonly struct CustomerWaitingChanged : IGameEvent
+    {
+        public readonly bool IsWaiting;
+
+        public CustomerWaitingChanged(bool isWaiting) => IsWaiting = isWaiting;
+    }
+
+    /// <summary>A customer paid for one unit.</summary>
+    public readonly struct SaleCompleted : IGameEvent
+    {
+        public readonly FireworkRecipe Recipe;
+        public readonly int Price;
+
+        public SaleCompleted(FireworkRecipe recipe, int price) => (Recipe, Price) = (recipe, price);
+    }
+
     /// <summary>The balance changed, or the game just started.</summary>
     public readonly struct WalletChanged : IGameEvent
     {

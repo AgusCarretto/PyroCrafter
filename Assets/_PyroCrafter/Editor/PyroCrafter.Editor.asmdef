@@ -5,6 +5,7 @@
         "PyroCrafter.Core",
         "PyroCrafter.Gameplay",
         "PyroCrafter.UI",
+        "Unity.AI.Navigation",
         "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
