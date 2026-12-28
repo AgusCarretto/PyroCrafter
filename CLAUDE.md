@@ -28,6 +28,16 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
 - Por ahora, solo cartón chico, pólvora negra y mecha corta. Sin sales de color ni polvo brillante.
 
+## Encendido y prueba
+
+- `Ignite` solo prende un `FireworkItem` apoyado y dentro de `TestZone` (el patio). Afuera o en la mano, avisa con `NoticeRaised`.
+- Cadena: `TestZone` → `PyroEffect` (del pool) → `FireworkTested` → `GameSession` actualiza `ProductRegistry` y `Wallet`
+  → `RecipeApproved`, `WalletChanged` y `NoticeRaised` para la UI.
+- Solo `Valid` aprueba y da IP, una vez por `RecipeSignature`: la suma de `DiscoveryPoints` de sus químicos.
+  Cada cantidad de dosis es una receta distinta.
+- El vacío quema la mecha entera antes de fallar, para no delatarse; el sobrecargado explota al 40 % de la mecha.
+- Lo encendido pasa a la layer `Default`: `PlayerInteractor` solo toma como objetivo lo que está en `Interactable`.
+
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
@@ -47,6 +57,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`,
   que no funciona en clases genéricas.
   Marcar el tipo con `[NoAutoStaticsCleanup]` si se limpia a mano; si no, Unity avisa con UAL0010.
+- `PoolService` y `AudioService` viven en la escena y se pasan por referencia serializada: no son singletons.
+- Todo `ObjectPool` se vacía en `OnDestroy`: Unity guarda su propia lista estática de pools y la recorre en el próximo Play.
 
 ## APIs de Unity 6.7
 
@@ -70,7 +82,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 - uGUI + TextMeshPro. No usar UI Toolkit en el juego.
 - Código en inglés; comentarios breves que expliquen el porqué.
-- Textos del jugador en español, siempre desde `GameTextSO`.
+- Textos del jugador en español, siempre desde `GameTextSO`. Excepción: los nombres de componentes y los pasos
+  de cada `RecipeGuideSO` viven en su propio asset.
 
 ## Flujo de trabajo
 

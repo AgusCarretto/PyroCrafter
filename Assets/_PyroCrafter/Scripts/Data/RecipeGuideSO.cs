@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PyroCrafter.Data
@@ -9,6 +10,9 @@ namespace PyroCrafter.Data
         [SerializeField] private ShellSO shell;
         [SerializeField] private ChemicalDose[] doses;
         [SerializeField] private FuseSO fuse;
+        [SerializeField, Tooltip("Short player-facing steps, in order. The book adds the numbers.")] private string[] steps;
+
+        public IReadOnlyList<string> Steps => steps;
 
         public FireworkRecipe CreateRecipe() => new(shell, doses, fuse);
     }

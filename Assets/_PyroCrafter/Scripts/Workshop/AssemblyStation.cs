@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using PyroCrafter.Pyrotechnics;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ namespace PyroCrafter.Workshop
         private const float OutputCheckRadius = 0.025f;
 
         [SerializeField] private GameTextSO texts;
+        [SerializeField] private GameSession session;
+        [SerializeField, Tooltip("Where the fireworks made here can be lit.")] private TestZone testZone;
         [SerializeField, Tooltip("Point the jar tips over.")] private Transform pourPoint;
         [SerializeField, Tooltip("First spot for finished fireworks; the next ones line up along its X axis.")]
         private Transform output;
@@ -136,7 +139,7 @@ namespace PyroCrafter.Workshop
             fuse.ReturnToSupply();
 
             var firework = Instantiate(_shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
-            firework.Initialize(recipe);
+            firework.Initialize(recipe, session.Products.StatusOf(recipe), testZone);
             firework.PlaceOn(FindFreeOutput(), output.rotation);
 
             Clear();

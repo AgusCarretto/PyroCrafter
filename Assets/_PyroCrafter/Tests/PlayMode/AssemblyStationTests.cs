@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.Workshop;
 using UnityEngine;

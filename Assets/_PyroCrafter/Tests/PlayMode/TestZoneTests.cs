@@ -1,0 +1,353 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using PyroCrafter.Core;
+using PyroCrafter.Data;
+using PyroCrafter.Economy;
+using PyroCrafter.Pyrotechnics;
+using PyroCrafter.Workshop;
+using PyroCrafter.World;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.TestTools.Constraints;
+using Is = UnityEngine.TestTools.Constraints.Is;
+using Object = UnityEngine.Object;
+
+namespace PyroCrafter.Tests
+{
+    /// <summary>Lights real fireworks in the real yard: fuse, outcome, approval, rewards and pooling.</summary>
+    public sealed class TestZoneTests
+    {
+        // Speeds up the waits. Tests that measure time or motion go back to 1.
+        private const float Speed = 4f;
+
+        private static readonly Vector3 Yard = new(0f, 0.03f, -11f);
+        private static readonly Vector3 Sidewalk = new(0f, 0.08f, 9.5f);
+
+        private readonly List<string> _notices = new();
+        private readonly List<FireworkTested> _tests = new();
+        private readonly List<string> _approvals = new();
+        private AssemblyStation _station;
+        private GameSession _session;
+        private CraftPart _cardboard, _jar, _fuse;
+        private Transform _hand;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _notices.Clear();
+            _tests.Clear();
+            _approvals.Clear();
+            yield return SceneManager.LoadSceneAsync("Neighborhood");
+            var parts = Object.FindObjectsByType<CraftPart>();
+            _cardboard = parts.Single(p => p.Component is ShellSO);
+            _jar = parts.Single(p => p.Component is ChemicalSO);
+            _fuse = parts.Single(p => p.Component is FuseSO);
+            _station = Object.FindAnyObjectByType<AssemblyStation>();
+            _session = Object.FindAnyObjectByType<GameSession>();
+            _hand = new GameObject("Hand").transform;
+            EventBus.Subscribe<NoticeRaised>(OnNotice);
+            EventBus.Subscribe<FireworkTested>(_tests.Add);
+            EventBus.Subscribe<RecipeApproved>(OnApproval);
+            Time.timeScale = Speed;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.timeScale = 1f;
+            EventBus.Unsubscribe<NoticeRaised>(OnNotice);
+            EventBus.Unsubscribe<FireworkTested>(_tests.Add);
+            EventBus.Unsubscribe<RecipeApproved>(OnApproval);
+        }
+
+        [UnityTest]
+        public IEnumerator ValidFirework_ApprovesItsRecipe_ForEveryUnit_AndPaysOnce()
+        {
+            var tested = Craft(doses: 2, at: Yard);
+            var sibling = Craft(doses: 2, at: Yard + Vector3.right);
+            var other = Craft(doses: 1, at: Yard + Vector3.left);
+            Assert.AreEqual(ProductStatus.Untested, tested.Status);
+
+            tested.Ignite();
+            yield return WaitForTests(1);
+            Assert.AreEqual(5, _session.Wallet.ResearchPoints);
+            Assert.AreEqual(ProductStatus.ApprovedForSale, sibling.Status, "built before the approval");
+            Assert.AreEqual(ProductStatus.Untested, other.Status, "different measures");
+            Assert.AreEqual(ProductStatus.ApprovedForSale, Craft(doses: 2, at: Yard + Vector3.back).Status, "born approved");
+            StringAssert.Contains("5 IP", GameObject.Find("Wallet").GetComponentInChildren<TMP_Text>().text);
+
+            sibling.Ignite();
+            yield return WaitForTests(2);
+            Assert.AreEqual(5, _session.Wallet.ResearchPoints, "paid once per recipe");
+            Assert.AreEqual(1, _approvals.Count);
+            Assert.IsTrue(tested == null && sibling == null, "used up");
+
+            EventBus.Publish(new RecipeBookToggled());
+            StringAssert.Contains("2 dosis de pólvora negra", GameObject.Find("Approved").GetComponent<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator BadMix_NeverApproves_AndExplainsWhy([Values(0, 4, 5)] int doses)
+        {
+            var firework = Craft(doses, Yard);
+            var recipe = firework.Recipe;
+            firework.Ignite();
+            yield return WaitForTests(1);
+
+            Assert.AreEqual(recipe, _tests.Single().Recipe);
+            Assert.AreEqual(0, _session.Wallet.ResearchPoints);
+            Assert.IsEmpty(_approvals);
+            Assert.AreEqual(ProductStatus.Untested, Craft(doses, Yard).Status);
+            StringAssert.Contains(doses == 0 ? "pólvora" : $"{doses} dosis", _notices.Single());
+        }
+
+        [UnityTest]
+        public IEnumerator Pop_GrowsALittleWithEachMeasure()
+        {
+            var sparks = new List<int>();
+            Action<FireworkTested> countSparks = _ => sparks.Add(Object.FindAnyObjectByType<PyroEffect>()
+                .transform.Find("Burst Sparks").GetComponent<ParticleSystem>().particleCount);
+            EventBus.Subscribe(countSparks);
+            try
+            {
+                for (var doses = 1; doses <= 3; doses++)
+                {
+                    Craft(doses, Yard).Ignite();
+                    yield return WaitForTests(doses);
+                    // One at a time, so the effect found is always the one that just went off.
+                    yield return new WaitForSeconds(2.3f);
+                }
+            }
+            finally
+            {
+                EventBus.Unsubscribe(countSparks);
+            }
+
+            Assert.Greater(sparks[0], 0);
+            Assert.Greater(sparks[1], sparks[0]);
+            Assert.Greater(sparks[2], sparks[1]);
+            Assert.Less(sparks[2], sparks[0] * 2, "only a little");
+            Assert.AreEqual(15, _session.Wallet.ResearchPoints, "each amount is a recipe of its own");
+        }
+
+        [UnityTest]
+        public IEnumerator Fuse_LastsAsLongAsItsRecipeSays_ButOverloadedGoesOffEarly()
+        {
+            Time.timeScale = 1f;
+            var good = Craft(doses: 1, at: Yard);
+            var bad = Craft(doses: 5, at: Yard + Vector3.right);
+            var litAt = Time.time;
+            good.Ignite();
+            bad.Ignite();
+
+            yield return WaitForTests(1);
+            Assert.AreEqual(MixValidity.Overloaded, _tests[0].Recipe.Validity);
+            Assert.Less(Time.time - litAt, 1.2f);
+            yield return WaitForTests(2);
+            Assert.AreEqual(2f, Time.time - litAt, 0.3f);
+        }
+
+        [UnityTest]
+        public IEnumerator OutsideTheYard_ItDoesNotLight_AndSaysWhere()
+        {
+            var firework = Craft(doses: 1, at: Sidewalk);
+            Assert.IsFalse(firework.CanIgnite);
+            firework.Ignite();
+            Assert.AreEqual(1, _notices.Count);
+            StringAssert.Contains("patio", _notices[0]);
+            Assert.IsNotNull(GameObject.Find("Notice"), "shown on the HUD");
+
+            _hand.position = Yard + Vector3.up;
+            firework.Grab(_hand);
+            firework.Ignite();
+            Assert.AreEqual(2, _notices.Count, "in the yard, but still in hand");
+
+            yield return new WaitForSeconds(3f);
+            Assert.IsEmpty(_tests);
+            firework.PlaceOn(Yard, Quaternion.identity);
+            Assert.IsTrue(firework.CanIgnite, "can still be tested after a failed attempt");
+        }
+
+        [UnityTest]
+        public IEnumerator LitFirework_CannotBeLitAgainNorPickedUp()
+        {
+            var firework = Craft(doses: 1, at: Yard);
+            firework.Ignite();
+            Assert.IsFalse(firework.CanIgnite);
+            Assert.AreNotEqual(GameLayers.Interactable, firework.gameObject.layer);
+            firework.Ignite();
+            yield return new WaitForSeconds(3f);
+            Assert.AreEqual(1, _tests.Count);
+            Assert.IsEmpty(_notices.Where(notice => notice.Contains("patio")));
+        }
+
+        [UnityTest]
+        public IEnumerator Aiming_OffersTheLighter_AndNothingOnceLit()
+        {
+            string prompt = null;
+            Action<InteractionPromptChanged> onPrompt = change => prompt = change.Text;
+            EventBus.Subscribe(onPrompt);
+            try
+            {
+                var firework = Craft(doses: 1, at: Yard);
+                yield return AimAt(firework.transform);
+                StringAssert.Contains("Agarrar", prompt);
+                StringAssert.Contains("Encender", prompt);
+
+                firework.Ignite();
+                yield return null;
+                yield return null;
+                Assert.IsEmpty(prompt, "it could still be picked up while burning");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(onPrompt);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BurningAndAiming_DoNotAllocatePerFrame()
+        {
+            Time.timeScale = 1f;
+            yield return AimAt(Craft(doses: 1, at: Yard).transform);
+            Craft(doses: 5, at: Yard + Vector3.right).Ignite();
+            yield return new WaitForSeconds(0.2f);
+
+            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PyroEffect>());
+            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<AudioService>());
+            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PlayerInteractor>());
+
+            yield return WaitForTests(1);
+            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PyroEffect>());
+            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<AudioService>());
+        }
+
+        [UnityTest]
+        public IEnumerator EffectsAndSounds_GoBackToThePool_AndAreReused()
+        {
+            for (var round = 0; round < 3; round++)
+            {
+                Craft(doses: 1, at: Yard).Ignite();
+                Assert.AreEqual(1, Active<PyroEffect>(), "one effect per firework");
+                Assert.AreEqual(1, Active<AudioSource>(), "fuse hiss");
+                yield return WaitForTests(round + 1);
+                yield return new WaitForSeconds(2.3f);
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.AreEqual(0, Active<PyroEffect>());
+                Assert.AreEqual(0, Active<AudioSource>());
+            }
+
+            Assert.AreEqual(1, All<PyroEffect>(), "the same effect every round");
+            // The hiss is handed back just before the pop, so a single source is enough for both.
+            Assert.AreEqual(1, All<AudioSource>());
+        }
+
+        [UnityTest]
+        public IEnumerator CameraShake_OnlyForOverloads_AndEndsWhereItStarted()
+        {
+            Time.timeScale = 1f;
+            var view = Camera.main.transform;
+            var rest = view.localPosition;
+            var good = Craft(doses: 1, at: Yard).Recipe;
+            var bad = Craft(doses: 5, at: Yard).Recipe;
+
+            EventBus.Publish(new FireworkTested(good, view.position));
+            yield return null;
+            Assert.AreEqual(rest, view.localPosition);
+
+            // Twice in a row, because interrupting a shake is what could leave the camera out of place.
+            EventBus.Publish(new FireworkTested(bad, view.position));
+            yield return null;
+            yield return null;
+            Assert.AreNotEqual(rest, view.localPosition);
+            EventBus.Publish(new FireworkTested(bad, view.position));
+            yield return new WaitForSeconds(0.6f);
+            Assert.Less(Vector3.Distance(rest, view.localPosition), 0.0001f);
+        }
+
+        [Test]
+        public void PlaceholderSounds_AreAudibleAndDifferent()
+        {
+            var sounds = Object.FindAnyObjectByType<AudioService>();
+            var lengths = new HashSet<int>();
+            foreach (SoundId sound in Enum.GetValues(typeof(SoundId)))
+            {
+                var clip = sounds.ClipOf(sound);
+                var samples = new float[clip.samples];
+                clip.GetData(samples, 0);
+                var peak = samples.Max(Mathf.Abs);
+                Assert.Greater(peak, 0.3f, $"{sound} is too quiet");
+                Assert.LessOrEqual(peak, 1f, $"{sound} clips");
+                Assert.IsTrue(lengths.Add(clip.samples), $"{sound} has the length of another sound");
+            }
+        }
+
+        private FireworkItem Craft(int doses, Vector3 at)
+        {
+            var before = Object.FindObjectsByType<FireworkItem>();
+            Use(_cardboard);
+            _station.Interact(null);
+            for (var i = 0; i < doses; i++) Use(_jar);
+            _station.Interact(null);
+            Use(_fuse);
+
+            var firework = Object.FindObjectsByType<FireworkItem>().Except(before).Single();
+            firework.PlaceOn(at, Quaternion.identity);
+            return firework;
+        }
+
+        private void Use(CraftPart part)
+        {
+            part.Grab(_hand);
+            _station.Interact(part);
+        }
+
+        private static IEnumerator AimAt(Transform target)
+        {
+            var view = Camera.main.transform;
+            var body = view.GetComponentInParent<CharacterController>();
+            body.enabled = false;
+            body.transform.position = target.position + new Vector3(0f, 0f, 1f);
+            body.enabled = true;
+            // Aims only once standing still, or the ray would end up beside such a small target.
+            yield return new WaitForSeconds(0.5f);
+            view.LookAt(target);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Physics.Raycast(view.position, view.forward, out var hit, 3f, GameLayers.AimMask,
+                QueryTriggerInteraction.Ignore) && hit.transform == target, "aim is off");
+        }
+
+        private static void AssertUpdateIsAllocationFree(MonoBehaviour behaviour)
+        {
+            var method = behaviour.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+            var update = (Action)Delegate.CreateDelegate(typeof(Action), behaviour, method);
+            // The first call may allocate things that are only created once.
+            update();
+            Assert.That(() => update(), Is.Not.AllocatingGCMemory(), behaviour.GetType().Name);
+        }
+
+        private IEnumerator WaitForTests(int count)
+        {
+            var giveUpAt = Time.time + 6f;
+            while (_tests.Count < count && Time.time < giveUpAt) yield return null;
+            Assert.AreEqual(count, _tests.Count, "fireworks that went off");
+            // Lets destroyed objects actually go away.
+            yield return null;
+        }
+
+        private static int Active<T>() where T : Component => Object.FindObjectsByType<T>().Length;
+
+        private static int All<T>() where T : Component => Object.FindObjectsByType<T>(FindObjectsInactive.Include).Length;
+
+        private void OnNotice(NoticeRaised notice) => _notices.Add(notice.Text);
+
+        private void OnApproval(RecipeApproved approval) => _approvals.Add(approval.Recipe.RecipeSignature);
+    }
+}

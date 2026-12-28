@@ -1,35 +1,69 @@
+using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using PyroCrafter.World;
 using UnityEngine;
 
 namespace PyroCrafter.Pyrotechnics
 {
-    public enum ProductStatus
-    {
-        // Zero on purpose: anything never explicitly approved counts as untested.
-        Untested = 0,
-        ApprovedForSale = 1
-    }
-
-    /// <summary>A finished firework the player can carry, and light once block 1C adds the lighter.</summary>
-    public sealed class FireworkItem : CarryableProp
+    /// <summary>A finished firework the player can carry, and light in the test yard.</summary>
+    public sealed class FireworkItem : CarryableProp, IIgnitable
     {
         [SerializeField] private GameTextSO texts;
         [SerializeField, Tooltip("Where the lighter touches and the sparks come out.")] private Transform fuseTip;
 
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
+        private TestZone _testZone;
+        private bool _isLit;
 
         public FireworkRecipe Recipe { get; private set; }
         public ProductStatus Status { get; private set; }
         public Transform FuseTip => fuseTip;
         public override string DisplayName => _displayName;
+        public bool CanIgnite => !_isLit && !IsHeld && _testZone.Contains(transform.position);
 
-        public void Initialize(FireworkRecipe recipe)
+        private void OnEnable() => EventBus.Subscribe<RecipeApproved>(OnRecipeApproved);
+
+        private void OnDisable() => EventBus.Unsubscribe<RecipeApproved>(OnRecipeApproved);
+
+        /// <param name="status">Status of its recipe: new units of an approved one need no test of their own.</param>
+        /// <param name="testZone">The only place where it can be lit.</param>
+        public void Initialize(FireworkRecipe recipe, ProductStatus status, TestZone testZone)
         {
             Recipe = recipe;
-            Status = ProductStatus.Untested;
-            _displayName = texts.FormatUntested(recipe.Shell.ProductName);
+            _testZone = testZone;
+            SetStatus(status);
+        }
+
+        public void Ignite()
+        {
+            if (_isLit) return;
+            if (!CanIgnite)
+            {
+                EventBus.Publish(new NoticeRaised(texts.IgniteInYardNotice));
+                return;
+            }
+
+            _isLit = true;
+            // Out of reach from here on: a burning fuse means stepping back, not picking it up.
+            gameObject.layer = GameLayers.Default;
+            _testZone.StartTest(this);
+        }
+
+        // Units built before the approval are the same recipe, so they are approved too.
+        private void OnRecipeApproved(RecipeApproved approval)
+        {
+            if (approval.Recipe.RecipeSignature == Recipe.RecipeSignature) SetStatus(ProductStatus.ApprovedForSale);
+        }
+
+        private void SetStatus(ProductStatus status)
+        {
+            Status = status;
+            var productName = Recipe.Shell.ProductName;
+            _displayName = status == ProductStatus.ApprovedForSale
+                ? texts.FormatApproved(productName)
+                : texts.FormatUntested(productName);
         }
     }
 }

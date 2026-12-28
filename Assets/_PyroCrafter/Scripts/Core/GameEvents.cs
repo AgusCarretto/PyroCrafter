@@ -1,4 +1,5 @@
 using PyroCrafter.Data;
+using UnityEngine;
 
 namespace PyroCrafter.Core
 {
@@ -26,14 +27,40 @@ namespace PyroCrafter.Core
         public CraftReadoutChanged(string text) => Text = text;
     }
 
+    /// <summary>One short sentence the player should read now. It disappears on its own.</summary>
+    public readonly struct NoticeRaised : IGameEvent
+    {
+        public readonly string Text;
+
+        public NoticeRaised(string text) => Text = text;
+    }
+
     /// <summary>The player asked to open or close the recipe book.</summary>
     public readonly struct RecipeBookToggled : IGameEvent { }
 
-    /// <summary>A recipe may now be sold. Block 1C publishes it from the test yard.</summary>
+    /// <summary>A firework went off in the test yard, well or badly. Its recipe says which.</summary>
+    public readonly struct FireworkTested : IGameEvent
+    {
+        public readonly FireworkRecipe Recipe;
+        public readonly Vector3 Position;
+
+        public FireworkTested(FireworkRecipe recipe, Vector3 position) => (Recipe, Position) = (recipe, position);
+    }
+
+    /// <summary>A recipe may now be sold. Published once per recipe, after its first good test.</summary>
     public readonly struct RecipeApproved : IGameEvent
     {
         public readonly FireworkRecipe Recipe;
 
         public RecipeApproved(FireworkRecipe recipe) => Recipe = recipe;
+    }
+
+    /// <summary>The balance changed, or the game just started.</summary>
+    public readonly struct WalletChanged : IGameEvent
+    {
+        public readonly int Money;
+        public readonly int ResearchPoints;
+
+        public WalletChanged(int money, int researchPoints) => (Money, ResearchPoints) = (money, researchPoints);
     }
 }

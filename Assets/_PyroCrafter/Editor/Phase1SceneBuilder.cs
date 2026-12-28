@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
+using PyroCrafter.Economy;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.UI;
 using PyroCrafter.Workshop;
@@ -65,10 +66,14 @@ namespace PyroCrafter.Editor
             // Writes the defaults of any text added since the asset was created.
             EditorUtility.SetDirty(texts);
 
+            var systems = Group("Systems", root);
+            var session = BuildSession(systems, texts);
+            var testZone = BuildTestZone(systems);
+
             BuildLighting(root);
             BuildTerrain(Group("Neighborhood", root));
             BuildRoom(Group("Bedroom", root), texts);
-            var guide = BuildWorkshop(Group("Workshop", root), texts);
+            var guide = BuildWorkshop(Group("Workshop", root), texts, session, testZone);
             BuildPlayer(root, texts);
             BuildHud(root, texts, guide);
 
@@ -76,6 +81,149 @@ namespace PyroCrafter.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
+        }
+
+        private static GameSession BuildSession(Transform parent, GameTextSO texts)
+        {
+            var session = Group("Game Session", parent).gameObject.AddComponent<GameSession>();
+            var so = new SerializedObject(session);
+            Assign(so, "texts", texts);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return session;
+        }
+
+        private static TestZone BuildTestZone(Transform parent)
+        {
+            var pool = Group("Pool Service", parent).gameObject.AddComponent<PoolService>();
+            var sounds = Group("Audio Service", parent).gameObject.AddComponent<AudioService>();
+            var audioSo = new SerializedObject(sounds);
+            Assign(audioSo, "pool", pool);
+            Assign(audioSo, "sourcePrefab", LoadOrCreatePrefab("SoundSource", CreateSoundSource).GetComponent<AudioSource>());
+            audioSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var zone = Group("Test Zone", parent);
+            zone.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+            // The fenced yard, from the back wall of the house to the far fence.
+            zone.localPosition = new Vector3(0f, 1.5f, -11.35f);
+            var area = zone.gameObject.AddComponent<BoxCollider>();
+            area.isTrigger = true;
+            area.size = new Vector3(19.8f, 4f, 17.2f);
+
+            var testZone = zone.gameObject.AddComponent<TestZone>();
+            var so = new SerializedObject(testZone);
+            Assign(so, "area", area);
+            Assign(so, "pool", pool);
+            Assign(so, "sounds", sounds);
+            Assign(so, "effectPrefab", LoadOrCreatePrefab("PyroEffect", CreatePyroEffect).GetComponent<PyroEffect>());
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return testZone;
+        }
+
+        private static GameObject CreateSoundSource()
+        {
+            var item = new GameObject("SoundSource");
+            var source = item.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.minDistance = 2f;
+            source.maxDistance = 45f;
+            return item;
+        }
+
+        private static GameObject CreatePyroEffect()
+        {
+            const string particleShader = "Universal Render Pipeline/Particles/Unlit";
+
+            var item = new GameObject("PyroEffect");
+            var ember = Mat("Ember", "#FFC45A", particleShader, 4f);
+            // White because the powder tints it at runtime.
+            var spark = Mat("Spark", "#FFFFFF", particleShader);
+
+            var fuseSparks = Particles("Fuse Sparks", ember, 90, new Vector2(0.15f, 0.35f), new Vector2(0.5f, 1.5f),
+                new Vector2(0.008f, 0.016f), 0.6f);
+            var main = fuseSparks.main;
+            main.loop = true;
+            var emission = fuseSparks.emission;
+            emission.rateOverTime = 90f;
+            Stretch(fuseSparks);
+
+            var burstSparks = Particles("Burst Sparks", spark, 120, new Vector2(0.25f, 0.6f), new Vector2(1.6f, 2.8f),
+                new Vector2(0.01f, 0.02f), 1f);
+            Stretch(burstSparks);
+
+            var fireball = Particles("Fireball", spark, 2, new Vector2(0.12f, 0.12f), Vector2.zero, new Vector2(0.24f, 0.24f), 0f);
+            Spheres(fireball);
+
+            // Slightly negative gravity makes the puffs rise.
+            var smoke = Particles("Smoke", Mat("Smoke", "#DAD6CF"), 24, new Vector2(0.9f, 1.6f), new Vector2(0.12f, 0.4f),
+                new Vector2(0.09f, 0.18f), -0.04f);
+            Spheres(smoke);
+            var growth = smoke.sizeOverLifetime;
+            growth.size = new ParticleSystem.MinMaxCurve(1f,
+                new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.35f, 1f), new Keyframe(1f, 0f)));
+
+            var flash = Group("Flash", item.transform).gameObject.AddComponent<Light>();
+            flash.type = LightType.Point;
+            flash.color = new Color(1f, 0.82f, 0.5f);
+            flash.range = 6f;
+            flash.enabled = false;
+
+            var so = new SerializedObject(item.AddComponent<PyroEffect>());
+            Assign(so, "fuseSparks", fuseSparks);
+            Assign(so, "burstSparks", burstSparks);
+            Assign(so, "fireball", fireball);
+            Assign(so, "smoke", smoke);
+            Assign(so, "flash", flash);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return item;
+
+            // Nothing plays by itself: PyroEffect decides when and how much to emit.
+            ParticleSystem Particles(string name, Material material, int max, Vector2 lifetime, Vector2 speed, Vector2 size, float gravity)
+            {
+                var system = Group(name, item.transform).gameObject.AddComponent<ParticleSystem>();
+                system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var settings = system.main;
+                settings.playOnAwake = false;
+                settings.loop = false;
+                settings.simulationSpace = ParticleSystemSimulationSpace.World;
+                settings.maxParticles = max;
+                settings.startLifetime = new ParticleSystem.MinMaxCurve(lifetime.x, lifetime.y);
+                settings.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+                settings.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+                settings.gravityModifier = gravity;
+
+                var rate = system.emission;
+                rate.rateOverTime = 0f;
+                var shape = system.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 0.01f;
+                var shrink = system.sizeOverLifetime;
+                shrink.enabled = true;
+                shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                return system;
+            }
+
+            static void Stretch(ParticleSystem system)
+            {
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Stretch;
+                renderer.velocityScale = 0.03f;
+                renderer.lengthScale = 1f;
+            }
+
+            // Solid balls instead of soft sprites, to match the low-poly look.
+            static void Spheres(ParticleSystem system)
+            {
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Mesh;
+                renderer.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+                renderer.enableGPUInstancing = false;
+            }
         }
 
         private static void BuildLighting(Transform root)
@@ -162,7 +310,7 @@ namespace PyroCrafter.Editor
                 texts.ResignationLetter, 0.18f, new Color(0.17f, 0.19f, 0.28f));
         }
 
-        private static RecipeGuideSO BuildWorkshop(Transform parent, GameTextSO texts)
+        private static RecipeGuideSO BuildWorkshop(Transform parent, GameTextSO texts, GameSession session, TestZone testZone)
         {
             var powder = LoadOrCreate<ChemicalSO>($"{Root}/Data/Chemicals/BlackPowder.asset", so =>
             {
@@ -185,7 +333,7 @@ namespace PyroCrafter.Editor
                 so.FindProperty("productName").stringValue = "fosforito";
                 so.FindProperty("value").intValue = 3;
                 so.FindProperty("maxDoses").intValue = 3;
-                Assign(so, "fireworkPrefab", LoadOrCreatePennyCracker(texts));
+                Assign(so, "fireworkPrefab", LoadOrCreatePrefab("PennyCracker", () => CreatePennyCracker(texts)));
             });
             var guide = LoadOrCreate<RecipeGuideSO>($"{Root}/Data/Guides/ClassicPennyCracker.asset", so =>
             {
@@ -195,6 +343,9 @@ namespace PyroCrafter.Editor
                 Assign(so, "doses.Array.data[0].chemical", powder);
                 so.FindProperty("doses.Array.data[0].count").intValue = 1;
             });
+            WriteStepsIfMissing(guide, "Poné el cartón en la base", "Mantené para enrollarlo",
+                "Cargá la pólvora con el frasco", "Mantené para cerrar el tubito", "Colocá la mecha",
+                "Apoyalo en el patio y encendelo");
 
             const float supplyZ = 2.24f;
             var sheetSize = new Vector3(0.11f, 0.006f, 0.09f);
@@ -213,13 +364,24 @@ namespace PyroCrafter.Editor
                 Quaternion.Euler(0f, 0f, 90f), Mat("Fuse", "#5FBF6A"));
             Part(cord, fuse, texts, new Vector3(-1.18f, DeskTop, supplyZ), fuseSize.y);
 
-            var station = BuildStation(parent, texts);
+            var station = BuildStation(parent, texts, session, testZone);
             BuildDiscardTray(parent, station, texts);
             BuildNotebook(parent, texts);
             return guide;
         }
 
-        private static AssemblyStation BuildStation(Transform parent, GameTextSO texts)
+        private static void WriteStepsIfMissing(RecipeGuideSO guide, params string[] steps)
+        {
+            var so = new SerializedObject(guide);
+            var list = so.FindProperty("steps");
+            if (list.arraySize > 0) return;
+
+            list.arraySize = steps.Length;
+            for (var i = 0; i < steps.Length; i++) list.GetArrayElementAtIndex(i).stringValue = steps[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static AssemblyStation BuildStation(Transform parent, GameTextSO texts, GameSession session, TestZone testZone)
         {
             const float matTop = 0.012f;
 
@@ -259,6 +421,8 @@ namespace PyroCrafter.Editor
             var station = root.gameObject.AddComponent<AssemblyStation>();
             var so = new SerializedObject(station);
             Assign(so, "texts", texts);
+            Assign(so, "session", session);
+            Assign(so, "testZone", testZone);
             Assign(so, "pourPoint", pour);
             Assign(so, "output", output);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -325,12 +489,8 @@ namespace PyroCrafter.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static GameObject LoadOrCreatePennyCracker(GameTextSO texts)
+        private static GameObject CreatePennyCracker(GameTextSO texts)
         {
-            const string path = Root + "/Prefabs/PennyCracker.prefab";
-            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (existing != null) return existing;
-
             var size = new Vector3(0.035f, 0.09f, 0.035f);
             var item = CarryableBody("PennyCracker", null, size);
             Cylinder("Tube", item.transform, Vector3.zero, size, Quaternion.identity, Mat("Tube", "#E4483F"));
@@ -344,10 +504,7 @@ namespace PyroCrafter.Editor
             Assign(so, "texts", texts);
             Assign(so, "fuseTip", tip);
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            var prefab = PrefabUtility.SaveAsPrefabAsset(item, path);
-            Object.DestroyImmediate(item);
-            return prefab;
+            return item;
         }
 
         private static void BuildPlayer(Transform root, GameTextSO texts)
@@ -371,6 +528,7 @@ namespace PyroCrafter.Editor
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 500f;
             cameraObject.AddComponent<AudioListener>();
+            cameraObject.AddComponent<CameraShake>();
             cameraObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
             var hand = new GameObject("Hold Anchor").transform;
@@ -387,6 +545,7 @@ namespace PyroCrafter.Editor
 
             var interactor = new SerializedObject(player.AddComponent<PlayerInteractor>());
             Assign(interactor, "interactAction", Action("Interact"));
+            Assign(interactor, "igniteAction", Action("Ignite"));
             Assign(interactor, "viewOrigin", cameraObject.transform);
             Assign(interactor, "holdAnchor", hand);
             Assign(interactor, "texts", texts);
@@ -413,7 +572,20 @@ namespace PyroCrafter.Editor
             var bar = Panel("Hold Bar", hud.transform, center, new Vector2(0f, -345f), new Vector2(260f, 12f), new Color(0f, 0f, 0f, 0.55f));
             var fill = Panel("Fill", bar.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(260f, 12f), new Color(1f, 0.72f, 0.25f));
 
+            var shade = new Color(0f, 0f, 0f, 0.55f);
+            var top = new Vector2(0.5f, 1f);
+            var notice = Panel("Notice", hud.transform, top, new Vector2(0f, -35f), new Vector2(980f, 70f), shade);
+            var noticeLabel = Label("Text", notice.transform, center, Vector2.zero, new Vector2(940f, 60f), 32f,
+                Color.white, TextAlignmentOptions.Center);
+            var wallet = Panel("Wallet", hud.transform, Vector2.one, new Vector2(-40f, -35f), new Vector2(250f, 60f), shade);
+            var walletLabel = Label("Text", wallet.transform, center, Vector2.zero, new Vector2(230f, 50f), 30f,
+                Color.white, TextAlignmentOptions.Center);
+
             var view = new SerializedObject(hud.AddComponent<HudView>());
+            Assign(view, "texts", texts);
+            Assign(view, "noticePanel", notice.gameObject);
+            Assign(view, "noticeLabel", noticeLabel);
+            Assign(view, "walletLabel", walletLabel);
             Assign(view, "promptLabel", prompt);
             Assign(view, "readoutLabel", readout);
             Assign(view, "holdBar", bar.gameObject);
@@ -428,11 +600,11 @@ namespace PyroCrafter.Editor
             var ink = new Color(0.17f, 0.19f, 0.28f);
             var topLeft = new Vector2(0f, 1f);
             // On the left so it never covers the crosshair, the prompt or the item in hand.
-            var book = Panel("Recipe Book", hud.transform, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(520f, 600f),
+            var book = Panel("Recipe Book", hud.transform, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(520f, 820f),
                 new Color(0.98f, 0.96f, 0.91f, 0.96f));
             var title = Label("Title", book.transform, topLeft, new Vector2(35f, -25f), new Vector2(450f, 55f), 38f, ink, TextAlignmentOptions.TopLeft);
-            var guides = Label("Guides", book.transform, topLeft, new Vector2(35f, -100f), new Vector2(450f, 280f), 24f, ink, TextAlignmentOptions.TopLeft);
-            var approved = Label("Approved", book.transform, topLeft, new Vector2(35f, -390f), new Vector2(450f, 185f), 24f, ink, TextAlignmentOptions.TopLeft);
+            var guides = Label("Guides", book.transform, topLeft, new Vector2(35f, -95f), new Vector2(450f, 385f), 24f, ink, TextAlignmentOptions.TopLeft);
+            var approved = Label("Approved", book.transform, topLeft, new Vector2(35f, -495f), new Vector2(450f, 305f), 24f, ink, TextAlignmentOptions.TopLeft);
 
             var view = new SerializedObject(hud.AddComponent<RecipeBookView>());
             Assign(view, "texts", texts);
@@ -582,7 +754,8 @@ namespace PyroCrafter.Editor
             return group;
         }
 
-        private static Material Mat(string name, string hex)
+        private static Material Mat(string name, string hex, string shader = "Universal Render Pipeline/Lit",
+            float glow = 1f)
         {
             var path = $"{MaterialFolder}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -590,7 +763,7 @@ namespace PyroCrafter.Editor
             if (material != null) return material;
 
             ColorUtility.TryParseHtmlString(hex, out var color);
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+            material = new Material(Shader.Find(shader)) { color = color * glow };
             material.SetFloat("_Smoothness", 0.1f);
             AssetDatabase.CreateAsset(material, path);
             return material;
@@ -612,6 +785,19 @@ namespace PyroCrafter.Editor
 
             AssetDatabase.CreateAsset(asset, path);
             return asset;
+        }
+
+        // Existing prefabs are left alone too: tune the effects in the prefab, not here.
+        private static GameObject LoadOrCreatePrefab(string name, System.Func<GameObject> create)
+        {
+            var path = $"{Root}/Prefabs/{name}.prefab";
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (existing != null) return existing;
+
+            var item = create();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(item, path);
+            Object.DestroyImmediate(item);
+            return prefab;
         }
 
         private static InputActionReference Action(string name)

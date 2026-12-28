@@ -14,6 +14,8 @@ namespace PyroCrafter.Data
         [SerializeField] private string dropPrompt = "[E] Soltar {0}";
         [SerializeField] private string interactPrompt = "[E] {0}";
         [SerializeField] private string holdPrompt = "[Mantené E] {0}";
+        [SerializeField, Tooltip("Added after the main prompt when the lighter can be used.")]
+        private string ignitePrompt = "[F] Encender";
 
         [Header("Workshop: actions")]
         [SerializeField] private string placeCardboardLabel = "Poner el cartón";
@@ -34,10 +36,22 @@ namespace PyroCrafter.Data
         [Header("Workshop: names and labels")]
         [SerializeField, Tooltip("{0} = powder")] private string jarName = "frasco de {0}";
         [SerializeField, Tooltip("{0} = product")] private string untestedProduct = "{0} (sin probar)";
+        [SerializeField, Tooltip("{0} = product")] private string approvedProduct = "{0} (aprobado)";
         [SerializeField] private string discardTrayLabel = "Descarte";
         [SerializeField] private string notebookLabel = "Recetas";
         [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string loadReadout = "Carga: {0}/{1}";
         [SerializeField, Tooltip("{0} = powder, {1} = measures")] private string loadReadoutDose = " · {0} x{1}";
+
+        [Header("Test yard")]
+        [SerializeField] private string igniteInYardNotice = "Probalo en el patio: apoyalo en el piso y encendelo ahí";
+        [SerializeField, Tooltip("{0} = product, {1} = research points")] private string approvalNotice =
+            "¡{0} aprobado para la venta! +{1} IP";
+        [SerializeField] private string emptyNotice = "No tenía pólvora: apenas largó humo";
+        [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string overloadNotice =
+            "Sobrecargado: {0} dosis y aguanta {1}. Reventó antes de tiempo";
+
+        [Header("HUD")]
+        [SerializeField, Tooltip("{0} = money, {1} = research points")] private string walletReadout = "${0}  ·  {1} IP";
 
         [Header("Recipe book")]
         [SerializeField] private string bookTitle = "Libro de recetas";
@@ -53,6 +67,7 @@ namespace PyroCrafter.Data
         [SerializeField, TextArea] private string resignationLetter =
             "Renuncio.\n\nMe voy a hacer\nfuegos artificiales.";
 
+        public string IgnitePrompt => ignitePrompt;
         public string PlaceCardboardLabel => placeCardboardLabel;
         public string RollLabel => rollLabel;
         public string AddDoseLabel => addDoseLabel;
@@ -67,6 +82,8 @@ namespace PyroCrafter.Data
         public string TubeFullHint => tubeFullHint;
         public string DiscardTrayLabel => discardTrayLabel;
         public string NotebookLabel => notebookLabel;
+        public string IgniteInYardNotice => igniteInYardNotice;
+        public string EmptyNotice => emptyNotice;
         public string BookTitle => bookTitle;
         public string GuidesHeader => guidesHeader;
         public string ApprovedHeader => approvedHeader;
@@ -80,6 +97,11 @@ namespace PyroCrafter.Data
         public string FormatHold(string label) => string.Format(holdPrompt, label);
         public string FormatJar(string chemicalName) => string.Format(jarName, chemicalName);
         public string FormatUntested(string productName) => string.Format(untestedProduct, productName);
+        public string FormatApproved(string productName) => string.Format(approvedProduct, productName);
+        public string FormatApproval(string productName, int points) =>
+            string.Format(approvalNotice, Capitalize(productName), points);
+        public string FormatOverload(int doses, int maxDoses) => string.Format(overloadNotice, doses, maxDoses);
+        public string FormatWallet(int money, int researchPoints) => string.Format(walletReadout, money, researchPoints);
         public string FormatGuideName(string productName) => Capitalize(string.Format(guideName, productName));
         public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);
 

@@ -9,7 +9,7 @@ namespace PyroCrafter.Data
         [SerializeField, ColorUsage(false, true), Tooltip("Above 1 so the sparks trigger Bloom.")]
         private Color sparkColor = Color.white;
         [SerializeField, Min(0)] private int value;
-        [SerializeField, Min(0), Tooltip("Research points for the first time it is tested.")] private int discoveryPoints;
+        [SerializeField, Min(0), Tooltip("Research points it adds to each new recipe that gets approved.")] private int discoveryPoints;
 
         public Color SparkColor => sparkColor;
         public int Value => value;

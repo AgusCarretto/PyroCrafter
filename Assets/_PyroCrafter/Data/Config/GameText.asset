@@ -17,6 +17,7 @@ MonoBehaviour:
   dropPrompt: '[E] Soltar {0}'
   interactPrompt: '[E] {0}'
   holdPrompt: "[Manten\xE9 E] {0}"
+  ignitePrompt: '[F] Encender'
   placeCardboardLabel: "Poner el cart\xF3n"
   rollLabel: Enrollar
   addDoseLabel: Agregar 1 dosis
@@ -31,10 +32,16 @@ MonoBehaviour:
   tubeFullHint: "No entra m\xE1s p\xF3lvora"
   jarName: frasco de {0}
   untestedProduct: '{0} (sin probar)'
+  approvedProduct: '{0} (aprobado)'
   discardTrayLabel: Descarte
   notebookLabel: Recetas
   loadReadout: 'Carga: {0}/{1}'
   loadReadoutDose: " \xB7 {0} x{1}"
+  igniteInYardNotice: "Probalo en el patio: apoyalo en el piso y encendelo ah\xED"
+  approvalNotice: "\xA1{0} aprobado para la venta! +{1} IP"
+  emptyNotice: "No ten\xEDa p\xF3lvora: apenas larg\xF3 humo"
+  overloadNotice: "Sobrecargado: {0} dosis y aguanta {1}. Revent\xF3 antes de tiempo"
+  walletReadout: "${0}  \xB7  {1} IP"
   bookTitle: Libro de recetas
   guidesHeader: "Gu\xEDas"
   approvedHeader: Aprobadas

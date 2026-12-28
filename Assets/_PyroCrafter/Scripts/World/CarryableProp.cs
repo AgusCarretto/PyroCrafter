@@ -12,6 +12,7 @@ namespace PyroCrafter.World
         private Transform _worldParent;
 
         public abstract string DisplayName { get; }
+        public bool IsHeld { get; private set; }
 
         protected virtual void Awake()
         {
@@ -22,6 +23,7 @@ namespace PyroCrafter.World
 
         public void Grab(Transform holdAnchor)
         {
+            IsHeld = true;
             _body.isKinematic = true;
             // Otherwise the held item sweeps everything off the desk as the player looks around.
             _body.detectCollisions = false;
@@ -41,6 +43,7 @@ namespace PyroCrafter.World
 
         public void Drop(Vector3 position, Quaternion rotation)
         {
+            IsHeld = false;
             transform.SetParent(_worldParent, true);
             transform.SetPositionAndRotation(position, rotation);
             // The body must know the new pose before interpolation is back on,

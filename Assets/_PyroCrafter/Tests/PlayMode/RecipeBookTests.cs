@@ -38,19 +38,36 @@ namespace PyroCrafter.Tests
         [UnityTest]
         public IEnumerator ApprovedRecipes_AreListedOnce()
         {
-            var parts = Object.FindObjectsByType<CraftPart>();
-            var shell = (ShellSO)System.Array.Find(parts, p => p.Component is ShellSO).Component;
-            var powder = (ChemicalSO)System.Array.Find(parts, p => p.Component is ChemicalSO).Component;
-            var fuse = (FuseSO)System.Array.Find(parts, p => p.Component is FuseSO).Component;
-
             EventBus.Publish(new RecipeBookToggled());
-            for (var i = 0; i < 2; i++)
-                EventBus.Publish(new RecipeApproved(new FireworkRecipe(shell, new[] { new ChemicalDose(powder, 3) }, fuse)));
+            for (var i = 0; i < 2; i++) EventBus.Publish(new RecipeApproved(Recipe(doses: 3)));
 
             var text = GameObject.Find("Approved").GetComponent<TMP_Text>().text;
             StringAssert.Contains("3 dosis de pólvora negra", text);
             Assert.AreEqual(text.IndexOf("3 dosis"), text.LastIndexOf("3 dosis"), "listed once");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPhase1Recipe_FitsOnThePage()
+        {
+            for (var doses = 1; doses <= 3; doses++) EventBus.Publish(new RecipeApproved(Recipe(doses)));
+            EventBus.Publish(new RecipeBookToggled());
+            yield return null;
+
+            foreach (var section in new[] { "Guides", "Approved" })
+            {
+                var label = GameObject.Find(section).GetComponent<TMP_Text>();
+                Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height, section);
+            }
+        }
+
+        private static FireworkRecipe Recipe(int doses)
+        {
+            var parts = Object.FindObjectsByType<CraftPart>();
+            var shell = (ShellSO)System.Array.Find(parts, p => p.Component is ShellSO).Component;
+            var powder = (ChemicalSO)System.Array.Find(parts, p => p.Component is ChemicalSO).Component;
+            var fuse = (FuseSO)System.Array.Find(parts, p => p.Component is FuseSO).Component;
+            return new FireworkRecipe(shell, new[] { new ChemicalDose(powder, doses) }, fuse);
         }
     }
 }

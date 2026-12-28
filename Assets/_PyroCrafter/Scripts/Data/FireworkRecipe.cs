@@ -41,6 +41,9 @@ namespace PyroCrafter.Data
         public FuseSO Fuse { get; }
         public int TotalDoses { get; }
 
+        /// <summary>Research points for approving it. Each powder counts once, however many measures it has.</summary>
+        public int DiscoveryPoints { get; }
+
         /// <summary>
         /// Stable key for approval, discoveries and saves. Two mixes with the same measures share it,
         /// whatever the loading order.
@@ -60,6 +63,7 @@ namespace PyroCrafter.Data
             Doses = merged.AsReadOnly();
             Fuse = fuse;
             TotalDoses = merged.Sum(dose => dose.Count);
+            DiscoveryPoints = merged.Sum(dose => dose.Chemical.DiscoveryPoints);
 
             // Ordinal: a culture-aware sort could change the key between machines.
             var mix = merged.OrderBy(dose => dose.Chemical.Id, StringComparer.Ordinal)

@@ -17,3 +17,10 @@ MonoBehaviour:
   - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
     count: 1
   fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
+  steps:
+  - "Pon\xE9 el cart\xF3n en la base"
+  - "Manten\xE9 para enrollarlo"
+  - "Carg\xE1 la p\xF3lvora con el frasco"
+  - "Manten\xE9 para cerrar el tubito"
+  - "Coloc\xE1 la mecha"
+  - Apoyalo en el patio y encendelo

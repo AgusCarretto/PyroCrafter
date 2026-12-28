@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 
 namespace PyroCrafter.World
 {
-    /// <summary>Finds what the player is aiming at and grabs, places, drops or uses it.</summary>
+    /// <summary>Finds what the player is aiming at and grabs, places, drops, uses or lights it.</summary>
     public sealed class PlayerInteractor : MonoBehaviour
     {
         private enum PlayerAction { None, Grab, Place, Drop, Tap, Hold, Blocked }
@@ -14,6 +14,7 @@ namespace PyroCrafter.World
         private const float WallClearance = 0.1f;
 
         [SerializeField] private InputActionReference interactAction;
+        [SerializeField] private InputActionReference igniteAction;
         [SerializeField] private Transform viewOrigin;
         [SerializeField] private Transform holdAnchor;
         [SerializeField] private GameTextSO texts;
@@ -26,6 +27,7 @@ namespace PyroCrafter.World
         private Collider _aimedCollider;
         private IInteractable _aimedInteractable;
         private ICarryable _aimedCarryable;
+        private IIgnitable _aimedIgnitable;
         private ICarryable _heldItem;
         private IInteractable _holdTarget;
         private float _holdElapsed;
@@ -33,13 +35,18 @@ namespace PyroCrafter.World
         private bool _hasSurface;
         private PlayerAction _shownAction;
         private string _shownSubject;
+        private bool _shownIgnite;
 
-        private void OnEnable() => interactAction.action.Enable();
+        private void OnEnable()
+        {
+            interactAction.action.Enable();
+            igniteAction.action.Enable();
+        }
 
         private void OnDisable()
         {
             EndHold();
-            ShowPrompt(PlayerAction.None, null);
+            ShowPrompt(PlayerAction.None, null, false);
         }
 
         private void Update()
@@ -48,10 +55,18 @@ namespace PyroCrafter.World
 
             var interaction = _aimedInteractable?.GetInteraction(_heldItem) ?? Interaction.None;
             var action = ResolveAction(interaction);
-            ShowPrompt(action, SubjectOf(action, interaction));
+            ShowPrompt(action, SubjectOf(action, interaction), _aimedIgnitable is { CanIgnite: true });
 
             if (_holdTarget != null) UpdateHold(interaction);
             else if (interactAction.action.WasPressedThisFrame()) Execute(action);
+            else if (igniteAction.action.WasPressedThisFrame()) UseLighter();
+        }
+
+        // Falls back to the item in hand so trying to light it there explains what to do instead.
+        private void UseLighter()
+        {
+            (_aimedIgnitable ?? _heldItem as IIgnitable)?.Ignite();
+            ForgetAim();
         }
 
         private void BeginHold()
@@ -101,8 +116,11 @@ namespace PyroCrafter.World
             var ray = new Ray(viewOrigin.position, viewOrigin.forward);
             _hasSurface = Physics.Raycast(ray, out _surface, reach, GameLayers.AimMask, QueryTriggerInteraction.Ignore);
 
-            var target = _hasSurface ? _surface.collider : null;
-            if (target == null || target.gameObject.layer != GameLayers.Interactable)
+            // Anything off the Interactable layer is only an obstacle, even a firework that is already lit.
+            var target = _hasSurface && _surface.collider.gameObject.layer == GameLayers.Interactable
+                ? _surface.collider
+                : null;
+            if (target == null)
             {
                 // Stops at the surface hit so the assist cannot reach through walls.
                 var assistReach = _hasSurface ? _surface.distance : reach;
@@ -117,6 +135,7 @@ namespace PyroCrafter.World
             _aimedCollider = target;
             _aimedInteractable = target != null ? target.GetComponentInParent<IInteractable>() : null;
             _aimedCarryable = target != null ? target.GetComponentInParent<ICarryable>() : null;
+            _aimedIgnitable = target != null ? target.GetComponentInParent<IIgnitable>() : null;
         }
 
         // Acting can move or reparent what we aim at without changing its collider, so look it up again.
@@ -125,6 +144,7 @@ namespace PyroCrafter.World
             _aimedCollider = null;
             _aimedInteractable = null;
             _aimedCarryable = null;
+            _aimedIgnitable = null;
         }
 
         private PlayerAction ResolveAction(in Interaction interaction)
@@ -185,14 +205,15 @@ namespace PyroCrafter.World
                 : holdAnchor.position;
         }
 
-        private void ShowPrompt(PlayerAction action, string subject)
+        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite)
         {
             // Formats and publishes only on change to avoid per-frame string allocations.
-            if (action == _shownAction && subject == _shownSubject) return;
+            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite) return;
             _shownAction = action;
             _shownSubject = subject;
+            _shownIgnite = canIgnite;
 
-            EventBus.Publish(new InteractionPromptChanged(action switch
+            var prompt = action switch
             {
                 PlayerAction.Grab => texts.FormatGrab(subject),
                 PlayerAction.Place => texts.FormatPlace(subject),
@@ -201,7 +222,9 @@ namespace PyroCrafter.World
                 PlayerAction.Hold => texts.FormatHold(subject),
                 PlayerAction.Blocked => subject,
                 _ => string.Empty
-            }));
+            };
+            if (canIgnite) prompt = $"{prompt}    {texts.IgnitePrompt}";
+            EventBus.Publish(new InteractionPromptChanged(prompt));
         }
     }
 }

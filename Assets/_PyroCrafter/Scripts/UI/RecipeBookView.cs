@@ -59,6 +59,8 @@ namespace PyroCrafter.UI
             {
                 var recipe = guide.CreateRecipe();
                 AppendEntry(text, texts.FormatGuideName(recipe.Shell.ProductName), recipe);
+                for (var i = 0; i < guide.Steps.Count; i++)
+                    text.Append('\n').Append(i + 1).Append(". ").Append(guide.Steps[i]);
                 text.Append("\n<i>").Append(texts.FormatOverloadNote(recipe.Shell.MaxDoses)).Append("</i>");
             }
 

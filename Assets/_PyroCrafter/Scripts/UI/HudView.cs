@@ -1,26 +1,35 @@
 using System.Collections;
 using PyroCrafter.Core;
+using PyroCrafter.Data;
 using TMPro;
 using UnityEngine;
 
 namespace PyroCrafter.UI
 {
-    /// <summary>Always-visible overlay: crosshair, interaction prompt, hold progress and crafting readout.</summary>
+    /// <summary>Always-visible overlay: crosshair, prompts, crafting readout, notices and balance.</summary>
     public sealed class HudView : MonoBehaviour
     {
+        [SerializeField] private GameTextSO texts;
         [SerializeField] private TMP_Text promptLabel;
         [SerializeField] private TMP_Text readoutLabel;
         [SerializeField] private GameObject holdBar;
         [SerializeField, Tooltip("Pivot on its left edge; scaled on X from 0 to 1.")] private RectTransform holdFill;
         [SerializeField, Min(0.5f)] private float readoutSeconds = 3f;
+        [SerializeField] private GameObject noticePanel;
+        [SerializeField] private TMP_Text noticeLabel;
+        [SerializeField, Min(0.5f)] private float noticeSeconds = 4f;
+        [SerializeField] private TMP_Text walletLabel;
 
         private Coroutine _hideReadout;
+        private Coroutine _hideNotice;
 
         private void Awake()
         {
             promptLabel.text = string.Empty;
             readoutLabel.text = string.Empty;
+            walletLabel.text = string.Empty;
             holdBar.SetActive(false);
+            noticePanel.SetActive(false);
         }
 
         private void OnEnable()
@@ -28,6 +37,8 @@ namespace PyroCrafter.UI
             EventBus.Subscribe<InteractionPromptChanged>(OnPromptChanged);
             EventBus.Subscribe<HoldProgressChanged>(OnHoldProgressChanged);
             EventBus.Subscribe<CraftReadoutChanged>(OnReadoutChanged);
+            EventBus.Subscribe<NoticeRaised>(OnNoticeRaised);
+            EventBus.Subscribe<WalletChanged>(OnWalletChanged);
         }
 
         private void OnDisable()
@@ -35,6 +46,8 @@ namespace PyroCrafter.UI
             EventBus.Unsubscribe<InteractionPromptChanged>(OnPromptChanged);
             EventBus.Unsubscribe<HoldProgressChanged>(OnHoldProgressChanged);
             EventBus.Unsubscribe<CraftReadoutChanged>(OnReadoutChanged);
+            EventBus.Unsubscribe<NoticeRaised>(OnNoticeRaised);
+            EventBus.Unsubscribe<WalletChanged>(OnWalletChanged);
         }
 
         private void OnPromptChanged(InteractionPromptChanged change) => promptLabel.text = change.Text;
@@ -57,5 +70,22 @@ namespace PyroCrafter.UI
             yield return new WaitForSeconds(readoutSeconds);
             readoutLabel.text = string.Empty;
         }
+
+        private void OnNoticeRaised(NoticeRaised notice)
+        {
+            if (_hideNotice != null) StopCoroutine(_hideNotice);
+            noticeLabel.text = notice.Text;
+            noticePanel.SetActive(true);
+            _hideNotice = StartCoroutine(HideNotice());
+        }
+
+        private IEnumerator HideNotice()
+        {
+            yield return new WaitForSeconds(noticeSeconds);
+            noticePanel.SetActive(false);
+        }
+
+        private void OnWalletChanged(WalletChanged balance) =>
+            walletLabel.text = texts.FormatWallet(balance.Money, balance.ResearchPoints);
     }
 }
