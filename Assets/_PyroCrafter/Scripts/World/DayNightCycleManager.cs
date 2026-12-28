@@ -1,0 +1,102 @@
+using PyroCrafter.Core;
+using PyroCrafter.Data;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PyroCrafter.World
+{
+    /// <summary>Keeps the game clock running and makes the world look like the hour it shows.</summary>
+    public sealed class DayNightCycleManager : MonoBehaviour
+    {
+        // Properties of Unity's procedural skybox, which the scene uses.
+        private static readonly int SkyTint = Shader.PropertyToID("_SkyTint");
+        private static readonly int SkyAtmosphere = Shader.PropertyToID("_AtmosphereThickness");
+        private static readonly int SkyExposure = Shader.PropertyToID("_Exposure");
+
+        [SerializeField] private DayNightConfigSO config;
+        [SerializeField, Tooltip("One directional light: the sun by day and the moon by night.")] private Light sunAndMoon;
+        [SerializeField] private Volume dayVolume;
+        [SerializeField] private Volume nightVolume;
+        [SerializeField, Tooltip("Switched on at dusk and off at dawn.")] private GameObject[] nightLamps;
+
+        private GameClock _clock;
+        private Material _sky;
+        private int _publishedMinute = -1;
+        private bool _publishedIsDay;
+
+        public bool IsDay => config.IsDay(_clock.Hour);
+
+        private void Awake()
+        {
+            _clock = new GameClock(config.StartHour);
+            // A copy, because darkening the original would change the asset itself.
+            _sky = new Material(RenderSettings.skybox);
+            RenderSettings.skybox = _sky;
+        }
+
+        // In Start because by then every view has subscribed.
+        private void Start() => Refresh();
+
+        private void Update()
+        {
+            _clock.Advance(Time.deltaTime * config.HoursPerSecond);
+            Refresh();
+        }
+
+        private void OnDestroy() => Destroy(_sky);
+
+        public void SkipToNight() => JumpTo(config.SkipToNightHour);
+
+        public void SleepUntilMorning() => JumpTo(config.WakeUpHour);
+
+        /// <summary>Makes the world look like that hour without moving the clock.</summary>
+        public void ShowHour(float hour)
+        {
+            sunAndMoon.transform.rotation = config.LightRotation(hour);
+            sunAndMoon.color = config.LightColor(hour);
+            sunAndMoon.intensity = config.LightIntensity(hour);
+
+            var night = config.NightAmount(hour);
+            dayVolume.weight = 1f - night;
+            nightVolume.weight = night;
+
+            var surroundings = config.SurroundingsAt(hour);
+            RenderSettings.ambientSkyColor = surroundings.ambientSky;
+            RenderSettings.ambientEquatorColor = surroundings.ambientEquator;
+            RenderSettings.ambientGroundColor = surroundings.ambientGround;
+            RenderSettings.reflectionIntensity = surroundings.reflections;
+            if (_sky != null)
+            {
+                _sky.SetColor(SkyTint, surroundings.skyTint);
+                _sky.SetFloat(SkyAtmosphere, surroundings.skyAtmosphere);
+                _sky.SetFloat(SkyExposure, surroundings.skyExposure);
+            }
+
+            var isDay = config.IsDay(hour);
+            foreach (var lamp in nightLamps) lamp.SetActive(!isDay);
+        }
+
+        private void JumpTo(float hour)
+        {
+            _clock.SkipTo(hour);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            ShowHour(_clock.Hour);
+            PublishTime();
+        }
+
+        private void PublishTime()
+        {
+            var minute = _clock.MinuteOfDay;
+            var isDay = IsDay;
+            if (minute == _publishedMinute && isDay == _publishedIsDay) return;
+
+            _publishedMinute = minute;
+            _publishedIsDay = isDay;
+            EventBus.Publish(new TimeChanged(_clock.Day, minute / 60, minute % 60, isDay));
+        }
+    }
+}

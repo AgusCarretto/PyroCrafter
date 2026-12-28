@@ -1,6 +1,6 @@
 {
     "name": "PyroCrafter.Gameplay",
     "rootNamespace": "PyroCrafter",
-    "references": ["PyroCrafter.Core", "Unity.InputSystem"],
+    "references": ["PyroCrafter.Core", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime"],
     "autoReferenced": true
 }

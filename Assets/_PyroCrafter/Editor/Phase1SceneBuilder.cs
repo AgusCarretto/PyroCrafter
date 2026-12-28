@@ -50,7 +50,7 @@ namespace PyroCrafter.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             foreach (var folder in new[] { "Scenes", "Data/Config", "Data/Chemicals", "Data/Fuses",
-                         "Data/Shells", "Data/Guides", "Art/Materials", "Prefabs" })
+                         "Data/Shells", "Data/Guides", "Art/Materials", "Prefabs", "Settings" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
 
@@ -70,9 +70,9 @@ namespace PyroCrafter.Editor
             var session = BuildSession(systems, texts);
             var testZone = BuildTestZone(systems);
 
-            BuildLighting(root);
+            var cycle = BuildDayNightCycle(Group("Day and Night", root));
             BuildTerrain(Group("Neighborhood", root));
-            BuildRoom(Group("Bedroom", root), texts);
+            BuildRoom(Group("Bedroom", root), texts, cycle);
             var guide = BuildWorkshop(Group("Workshop", root), texts, session, testZone);
             BuildPlayer(root, texts);
             BuildHud(root, texts, guide);
@@ -226,22 +226,98 @@ namespace PyroCrafter.Editor
             }
         }
 
-        private static void BuildLighting(Transform root)
+        private static DayNightCycleManager BuildDayNightCycle(Transform parent)
         {
-            var sun = new GameObject("Sun").AddComponent<Light>();
-            sun.transform.SetParent(root);
-            sun.transform.rotation = Quaternion.Euler(48f, 152f, 0f);
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.95f, 0.84f);
-            sun.intensity = 1.6f;
-            sun.shadows = LightShadows.Soft;
-            RenderSettings.sun = sun;
+            var config = LoadOrCreate<DayNightConfigSO>($"{Root}/Data/Config/DayNightConfig.asset");
 
+            var light = Group("Sun and Moon", parent).gameObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
+            RenderSettings.sun = light;
             // A gradient lights the interior evenly without baking.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.88f);
-            RenderSettings.ambientEquatorColor = new Color(0.58f, 0.56f, 0.55f);
-            RenderSettings.ambientGroundColor = new Color(0.34f, 0.32f, 0.30f);
+
+            var cycle = parent.gameObject.AddComponent<DayNightCycleManager>();
+            var so = new SerializedObject(cycle);
+            Assign(so, "config", config);
+            Assign(so, "sunAndMoon", light);
+            Assign(so, "dayVolume", GlobalVolume("Day Volume", parent, threshold: 1.1f, intensity: 0.2f, scatter: 0.5f));
+            Assign(so, "nightVolume", GlobalVolume("Night Volume", parent, threshold: 0.8f, intensity: 1.5f, scatter: 0.6f));
+            so.FindProperty("nightLamps").arraySize = 2;
+            // Behind a corner of the test pad: it lights the pad without standing in the way.
+            Assign(so, "nightLamps.Array.data[0]", NightLamp("YardLantern", CreateYardLantern, parent, new Vector3(2.9f, 0f, -13.9f)));
+            Assign(so, "nightLamps.Array.data[1]", NightLamp("RoomLamp", CreateRoomLamp, parent, new Vector3(0f, 0f, 0.4f)));
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // So the scene looks in the Editor like it does when the game starts.
+            cycle.ShowHour(config.StartHour);
+            return cycle;
+        }
+
+        // Only bloom: the rest comes from the default volume of the URP asset.
+        private static Volume GlobalVolume(string name, Transform parent, float threshold, float intensity, float scatter)
+        {
+            var path = $"{Root}/Settings/{name.Replace(" ", "")}.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+                var bloom = profile.Add<Bloom>();
+                bloom.threshold.Override(threshold);
+                bloom.intensity.Override(intensity);
+                bloom.scatter.Override(scatter);
+                // Without this the override would be lost when the profile is saved.
+                AssetDatabase.AddObjectToAsset(bloom, profile);
+            }
+
+            var volume = Group(name, parent).gameObject.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
+            return volume;
+        }
+
+        // Returns the part that is switched on at night.
+        private static GameObject NightLamp(string prefab, System.Func<GameObject> create, Transform parent, Vector3 position)
+        {
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(LoadOrCreatePrefab(prefab, create), parent);
+            instance.transform.localPosition = position;
+            return instance.transform.Find("Lamp").gameObject;
+        }
+
+        private static GameObject CreateYardLantern()
+        {
+            var lantern = new GameObject("YardLantern");
+            Box("Post", lantern.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.1f, 2.6f, 0.1f), Mat("Wood", "#A9714B"));
+            AddLamp(lantern.transform, height: 2.7f, intensity: 8f, range: 10f);
+            return lantern;
+        }
+
+        private static GameObject CreateRoomLamp()
+        {
+            var lamp = new GameObject("RoomLamp");
+            Decoration(Box("Cable", lamp.transform, new Vector3(0f, 2.7f, 0f), new Vector3(0.02f, 0.2f, 0.02f), Mat("Wood", "#A9714B")));
+            // Fades out before it can show on the other side of the walls, which is cheaper than casting shadows.
+            AddLamp(lamp.transform, height: 2.45f, intensity: 3f, range: 4.5f);
+            return lamp;
+        }
+
+        private static void AddLamp(Transform parent, float height, float intensity, float range)
+        {
+            var glass = Vector3.up * height;
+            Decoration(Box("Glass", parent, glass, new Vector3(0.18f, 0.18f, 0.18f), Mat("Paper", "#FBF7EC")));
+            Decoration(Box("Cap", parent, glass + Vector3.up * 0.13f, new Vector3(0.28f, 0.06f, 0.28f), Mat("Wood", "#A9714B")));
+            // One object, so switching it takes the glow and the light together. By day only the glass is left.
+            var lamp = Decoration(Box("Lamp", parent, glass, new Vector3(0.2f, 0.2f, 0.2f),
+                Mat("LampGlow", "#FFC27A", "Universal Render Pipeline/Unlit", 2f)));
+            foreach (var piece in parent.GetComponentsInChildren<MeshRenderer>())
+                if (piece.name != "Post") piece.shadowCastingMode = ShadowCastingMode.Off;
+
+            var light = lamp.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.72f, 0.42f);
+            light.intensity = intensity;
+            light.range = range;
         }
 
         // +Z is the street, -Z the backyard. Ground level is y = 0.
@@ -264,7 +340,7 @@ namespace PyroCrafter.Editor
             Limit("Limit Street", parent, new Vector3(0f, 3f, 17f), new Vector3(30f, 6f, 0.5f));
         }
 
-        private static void BuildRoom(Transform parent, GameTextSO texts)
+        private static void BuildRoom(Transform parent, GameTextSO texts, DayNightCycleManager cycle)
         {
             var walls = Mat("Wall", "#F2D8B8");
             var wood = Mat("Wood", "#A9714B");
@@ -282,11 +358,21 @@ namespace PyroCrafter.Editor
             foreach (var x in new[] { -2.22f, -0.58f })
                 Box("Desk Side", parent, new Vector3(x, (DeskTop - 0.01f) / 2f, 2.02f), new Vector3(0.06f, DeskTop - 0.07f, 0.7f), wood);
 
-            Box("Bed Frame", parent, new Vector3(2.15f, 0.2f, -1.35f), new Vector3(1.3f, 0.3f, 2.1f), wood);
-            Box("Mattress", parent, new Vector3(2.15f, 0.44f, -1.35f), new Vector3(1.2f, 0.2f, 2f), Mat("Fabric", "#5B8DD6"));
-            Box("Pillow", parent, new Vector3(2.15f, 0.6f, -2.05f), new Vector3(0.8f, 0.14f, 0.4f), Mat("Paper", "#FBF7EC"));
-
+            BuildBed(Group("Bed", parent), texts, cycle);
             BuildResignation(parent, texts);
+        }
+
+        private static void BuildBed(Transform bed, GameTextSO texts, DayNightCycleManager cycle)
+        {
+            Box("Frame", bed, new Vector3(2.15f, 0.2f, -1.35f), new Vector3(1.3f, 0.3f, 2.1f), Mat("Wood", "#A9714B"));
+            Box("Mattress", bed, new Vector3(2.15f, 0.44f, -1.35f), new Vector3(1.2f, 0.2f, 2f), Mat("Fabric", "#5B8DD6"));
+            Box("Pillow", bed, new Vector3(2.15f, 0.6f, -2.05f), new Vector3(0.8f, 0.14f, 0.4f), Mat("Paper", "#FBF7EC"));
+            foreach (Transform piece in bed) piece.gameObject.layer = GameLayers.Interactable;
+
+            var so = new SerializedObject(bed.gameObject.AddComponent<TimeSkipPoint>());
+            Assign(so, "cycle", cycle);
+            Assign(so, "texts", texts);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildResignation(Transform parent, GameTextSO texts)
@@ -580,9 +666,13 @@ namespace PyroCrafter.Editor
             var wallet = Panel("Wallet", hud.transform, Vector2.one, new Vector2(-40f, -35f), new Vector2(250f, 60f), shade);
             var walletLabel = Label("Text", wallet.transform, center, Vector2.zero, new Vector2(230f, 50f), 30f,
                 Color.white, TextAlignmentOptions.Center);
+            var clock = Panel("Clock", hud.transform, new Vector2(0f, 1f), new Vector2(40f, -35f), new Vector2(410f, 60f), shade);
+            var clockLabel = Label("Text", clock.transform, center, Vector2.zero, new Vector2(390f, 50f), 30f,
+                Color.white, TextAlignmentOptions.Center);
 
             var view = new SerializedObject(hud.AddComponent<HudView>());
             Assign(view, "texts", texts);
+            Assign(view, "clockLabel", clockLabel);
             Assign(view, "noticePanel", notice.gameObject);
             Assign(view, "noticeLabel", noticeLabel);
             Assign(view, "walletLabel", walletLabel);

@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using NUnit.Framework;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
@@ -14,8 +13,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using UnityEngine.TestTools.Constraints;
-using Is = UnityEngine.TestTools.Constraints.Is;
 using Object = UnityEngine.Object;
 
 namespace PyroCrafter.Tests
@@ -219,13 +216,13 @@ namespace PyroCrafter.Tests
             Craft(doses: 5, at: Yard + Vector3.right).Ignite();
             yield return new WaitForSeconds(0.2f);
 
-            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PyroEffect>());
-            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<AudioService>());
-            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PlayerInteractor>());
+            AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<PyroEffect>());
+            AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<AudioService>());
+            AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<PlayerInteractor>());
 
             yield return WaitForTests(1);
-            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<PyroEffect>());
-            AssertUpdateIsAllocationFree(Object.FindAnyObjectByType<AudioService>());
+            AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<PyroEffect>());
+            AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<AudioService>());
         }
 
         [UnityTest]
@@ -322,15 +319,6 @@ namespace PyroCrafter.Tests
             yield return null;
             Assert.IsTrue(Physics.Raycast(view.position, view.forward, out var hit, 3f, GameLayers.AimMask,
                 QueryTriggerInteraction.Ignore) && hit.transform == target, "aim is off");
-        }
-
-        private static void AssertUpdateIsAllocationFree(MonoBehaviour behaviour)
-        {
-            var method = behaviour.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
-            var update = (Action)Delegate.CreateDelegate(typeof(Action), behaviour, method);
-            // The first call may allocate things that are only created once.
-            update();
-            Assert.That(() => update(), Is.Not.AllocatingGCMemory(), behaviour.GetType().Name);
         }
 
         private IEnumerator WaitForTests(int count)

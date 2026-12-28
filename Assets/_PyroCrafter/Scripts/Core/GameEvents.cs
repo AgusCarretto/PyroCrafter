@@ -55,6 +55,19 @@ namespace PyroCrafter.Core
         public RecipeApproved(FireworkRecipe recipe) => Recipe = recipe;
     }
 
+    /// <summary>
+    /// The game clock reached another minute, or day turned into night or back.
+    /// Also published when the game starts, so listeners never have to ask for the time.
+    /// </summary>
+    public readonly struct TimeChanged : IGameEvent
+    {
+        public readonly int Day, Hour, Minute;
+        public readonly bool IsDay;
+
+        public TimeChanged(int day, int hour, int minute, bool isDay) =>
+            (Day, Hour, Minute, IsDay) = (day, hour, minute, isDay);
+    }
+
     /// <summary>The balance changed, or the game just started.</summary>
     public readonly struct WalletChanged : IGameEvent
     {

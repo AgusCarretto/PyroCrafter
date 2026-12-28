@@ -50,6 +50,14 @@ namespace PyroCrafter.Data
         [SerializeField, Tooltip("{0} = loaded, {1} = safe maximum")] private string overloadNotice =
             "Sobrecargado: {0} dosis y aguanta {1}. Reventó antes de tiempo";
 
+        [Header("Day and night")]
+        [SerializeField] private string skipToNightLabel = "Adelantar a la noche";
+        [SerializeField] private string sleepLabel = "Dormir hasta la mañana";
+        [SerializeField, Tooltip("{0} = day number, {1} = hour, {2} = minutes")] private string dayClock =
+            "Día {0}  ·  {1:00}:{2:00}  ·  De día";
+        [SerializeField, Tooltip("Same numbers, shown at night.")] private string nightClock =
+            "Día {0}  ·  {1:00}:{2:00}  ·  De noche";
+
         [Header("HUD")]
         [SerializeField, Tooltip("{0} = money, {1} = research points")] private string walletReadout = "${0}  ·  {1} IP";
 
@@ -84,6 +92,8 @@ namespace PyroCrafter.Data
         public string NotebookLabel => notebookLabel;
         public string IgniteInYardNotice => igniteInYardNotice;
         public string EmptyNotice => emptyNotice;
+        public string SkipToNightLabel => skipToNightLabel;
+        public string SleepLabel => sleepLabel;
         public string BookTitle => bookTitle;
         public string GuidesHeader => guidesHeader;
         public string ApprovedHeader => approvedHeader;
@@ -102,6 +112,8 @@ namespace PyroCrafter.Data
             string.Format(approvalNotice, Capitalize(productName), points);
         public string FormatOverload(int doses, int maxDoses) => string.Format(overloadNotice, doses, maxDoses);
         public string FormatWallet(int money, int researchPoints) => string.Format(walletReadout, money, researchPoints);
+        /// <summary>For TMP's SetText, which fills in the numbers without building a string every minute.</summary>
+        public string ClockFormat(bool isDay) => isDay ? dayClock : nightClock;
         public string FormatGuideName(string productName) => Capitalize(string.Format(guideName, productName));
         public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);
 

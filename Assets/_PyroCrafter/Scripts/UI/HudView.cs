@@ -19,6 +19,7 @@ namespace PyroCrafter.UI
         [SerializeField] private TMP_Text noticeLabel;
         [SerializeField, Min(0.5f)] private float noticeSeconds = 4f;
         [SerializeField] private TMP_Text walletLabel;
+        [SerializeField] private TMP_Text clockLabel;
 
         private Coroutine _hideReadout;
         private Coroutine _hideNotice;
@@ -28,6 +29,7 @@ namespace PyroCrafter.UI
             promptLabel.text = string.Empty;
             readoutLabel.text = string.Empty;
             walletLabel.text = string.Empty;
+            clockLabel.text = string.Empty;
             holdBar.SetActive(false);
             noticePanel.SetActive(false);
         }
@@ -39,6 +41,7 @@ namespace PyroCrafter.UI
             EventBus.Subscribe<CraftReadoutChanged>(OnReadoutChanged);
             EventBus.Subscribe<NoticeRaised>(OnNoticeRaised);
             EventBus.Subscribe<WalletChanged>(OnWalletChanged);
+            EventBus.Subscribe<TimeChanged>(OnTimeChanged);
         }
 
         private void OnDisable()
@@ -48,6 +51,7 @@ namespace PyroCrafter.UI
             EventBus.Unsubscribe<CraftReadoutChanged>(OnReadoutChanged);
             EventBus.Unsubscribe<NoticeRaised>(OnNoticeRaised);
             EventBus.Unsubscribe<WalletChanged>(OnWalletChanged);
+            EventBus.Unsubscribe<TimeChanged>(OnTimeChanged);
         }
 
         private void OnPromptChanged(InteractionPromptChanged change) => promptLabel.text = change.Text;
@@ -87,5 +91,9 @@ namespace PyroCrafter.UI
 
         private void OnWalletChanged(WalletChanged balance) =>
             walletLabel.text = texts.FormatWallet(balance.Money, balance.ResearchPoints);
+
+        // Twice per second at the default speed, so it avoids building a new string each time.
+        private void OnTimeChanged(TimeChanged now) =>
+            clockLabel.SetText(texts.ClockFormat(now.IsDay), now.Day, now.Hour, now.Minute);
     }
 }

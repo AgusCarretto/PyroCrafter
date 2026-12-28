@@ -38,6 +38,19 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El vacío quema la mecha entera antes de fallar, para no delatarse; el sobrecargado explota al 40 % de la mecha.
 - Lo encendido pasa a la layer `Default`: `PlayerInteractor` solo toma como objetivo lo que está en `Interactable`.
 
+## Día y noche
+
+- `DayNightConfigSO` tiene los horarios, los umbrales y el aspecto de cada fase. Todo se deriva de la hora:
+  mover un umbral mueve con él la luz, el cielo y los Volumes.
+- Valores aprobados: día de 12 minutos reales, arranque a las 10:00, "adelantar a la noche" a las 21:30
+  y "dormir" a las 08:00.
+- `GameClock` es la matemática; `DayNightCycleManager` avanza el reloj y aplica luz, cielo, Volumes y lámparas.
+- La cama (`TimeSkipPoint`) salta a la próxima vez que sea esa hora: dormir pasada la medianoche no saltea un día.
+- Para saber la hora o si es de día, escuchar `TimeChanged`: sale al empezar y cuando cambia el minuto o la fase.
+- Una sola `Directional Light` hace de sol y de luna, y se turnan cuando casi no alumbra. Nunca llega a 0:
+  URP la descartaría y cambiaría de variante de shader en pleno atardecer.
+- El Bloom se ajusta en `Settings/DayVolume` y `Settings/NightVolume`; las lámparas, en sus prefabs.
+
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
@@ -77,6 +90,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - `UnityEngine.Pool.ObjectPool<T>` para partículas, proyectiles, chispas y `AudioSource` (pitch 0.9–1.1).
 - Sin allocations por frame ni búsquedas en `Update`/`FixedUpdate`. Sin `Resources.Load` en loops.
 - Layers y tags solo desde `GameLayers`.
+- Luces puntuales de alcance corto y sin sombras. Medir la GPU antes de sumar luces o efectos:
+  en una placa integrada, una sola lámpara con sombras cuesta varios milisegundos.
 
 ## UI y textos
 
@@ -97,8 +112,6 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Fase 1: parámetros aprobados y pendientes
 
 - Materiales gratis e ilimitados. Guardado JSON recién al inicio de la Fase 2.
-- Día de 12 minutos. La escena arranca a las 10:00; "adelantar a la noche" salta a las 21:30 y
-  "dormir" a las 08:00 del día siguiente.
 - Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
 - 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop y campanita.
 - DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` ya usa el núcleo; para tweens de UI,
