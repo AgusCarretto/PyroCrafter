@@ -15,6 +15,7 @@ namespace PyroCrafter.Workshop
         [SerializeField] private GameSession session;
         [SerializeField] private SkillNodeSO skill;
         [SerializeField] private GameTextSO texts;
+        [SerializeField] private AudioService sounds;
         [SerializeField, Tooltip("Pivot on the hinges.")] private Transform hinge;
         [SerializeField] private Collider leaf;
         [SerializeField, Tooltip("How far it swings, in degrees. Enough to rest along the wall.")] private float openAngle = -165f;
@@ -34,6 +35,7 @@ namespace PyroCrafter.Workshop
         private Vector3 _leafSize;
         private bool _isHeldByCarrier;
         private bool _isSettling;
+        private bool _hasStarted;
 
         public bool IsOpen { get; private set; }
         public bool IsLocked => !session.Skills.IsUnlocked(skill);
@@ -47,11 +49,14 @@ namespace PyroCrafter.Workshop
 
         private void OnEnable()
         {
-            session.Skills.Changed += Show;
+            session.Skills.Changed += OnSkillsChanged;
             Show();
         }
 
-        private void OnDisable() => session.Skills.Changed -= Show;
+        private void OnDisable() => session.Skills.Changed -= OnSkillsChanged;
+
+        // By now the saved game is loaded: what it had unlocked makes no noise.
+        private void Start() => _hasStarted = true;
 
         private void Update()
         {
@@ -79,7 +84,7 @@ namespace PyroCrafter.Workshop
         {
             if (IsLocked)
             {
-                EventBus.Publish(new NoticeRaised(_lockedNotice));
+                EventBus.Publish(new NoticeRaised(_lockedNotice, true));
                 return false;
             }
 
@@ -97,6 +102,12 @@ namespace PyroCrafter.Workshop
             return x * x + z * z < carrierReach * carrierReach;
         }
 
+        private void OnSkillsChanged()
+        {
+            if (_hasStarted && lockedLook.activeSelf && !IsLocked) sounds.PlayOnce(SoundId.DoorUnlock, _doorway, 0.8f);
+            Show();
+        }
+
         private void Show()
         {
             lockedLook.SetActive(IsLocked);
@@ -112,7 +123,14 @@ namespace PyroCrafter.Workshop
             hinge.DOKill();
             var swing = hinge.DOLocalRotate(new Vector3(0f, isOpen ? openAngle : 0f, 0f), swingSeconds)
                 .SetEase(isOpen ? Ease.OutCubic : Ease.InOutQuad).SetLink(hinge.gameObject);
-            if (!isOpen) swing.OnComplete(() => _isSettling = true);
+            if (isOpen) sounds.PlayOnce(SoundId.DoorOpen, _doorway, 0.6f);
+            else swing.OnComplete(OnShut);
+        }
+
+        private void OnShut()
+        {
+            _isSettling = true;
+            sounds.PlayOnce(SoundId.DoorShut, _doorway, 0.6f);
         }
 
         // Waits for whoever is standing in the doorway to leave it.

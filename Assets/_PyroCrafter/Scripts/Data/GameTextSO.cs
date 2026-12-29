@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Unity.Scripting.LifecycleManagement;
+using PyroCrafter.Core;
 using UnityEngine;
 
 namespace PyroCrafter.Data
@@ -209,6 +210,10 @@ namespace PyroCrafter.Data
         [SerializeField] private string pauseTitle = "Pausa";
         [SerializeField] private string continueLabel = "Seguir  [Esc]";
         [SerializeField] private string saveLabel = "Guardar  [F5]";
+        [SerializeField] private string masterVolumeLabel = "General";
+        [SerializeField] private string effectsVolumeLabel = "Efectos";
+        [SerializeField] private string ambienceVolumeLabel = "Ambiente";
+        [SerializeField, Tooltip("{0}: from 0 to 100.")] private string percentFormat = "{0} %";
         [SerializeField] private string newGameLabel = "Empezar de cero";
         [SerializeField, Tooltip("Shown after the first press, so nobody loses their game by accident.")]
         private string confirmNewGameLabel = "¿Seguro? Se borra lo guardado";
@@ -312,6 +317,16 @@ namespace PyroCrafter.Data
         public string PauseTitle => pauseTitle;
         public string ContinueLabel => continueLabel;
         public string SaveLabel => saveLabel;
+
+        public string VolumeLabelOf(VolumeChannel channel) => channel switch
+        {
+            VolumeChannel.Master => masterVolumeLabel,
+            VolumeChannel.Effects => effectsVolumeLabel,
+            _ => ambienceVolumeLabel
+        };
+
+        /// <param name="share">From 0 to 1.</param>
+        public string FormatPercent(float share) => string.Format(percentFormat, Mathf.RoundToInt(share * 100f));
         public string NewGameLabel => newGameLabel;
         public string ConfirmNewGameLabel => confirmNewGameLabel;
         public string GameSavedNotice => gameSavedNotice;

@@ -46,7 +46,7 @@ namespace PyroCrafter.Economy
             if (spot < 0) return false;
             if (TryPut(item, spot)) return true;
             // The same words as at the counter, so an empty tube does not give itself away here either.
-            EventBus.Publish(new NoticeRaised(texts.NotApprovedNotice));
+            EventBus.Publish(new NoticeRaised(texts.NotApprovedNotice, true));
             return false;
         }
 

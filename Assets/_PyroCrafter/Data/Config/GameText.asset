@@ -168,6 +168,10 @@ MonoBehaviour:
   pauseTitle: Pausa
   continueLabel: 'Seguir  [Esc]'
   saveLabel: 'Guardar  [F5]'
+  masterVolumeLabel: General
+  effectsVolumeLabel: Efectos
+  ambienceVolumeLabel: Ambiente
+  percentFormat: '{0} %'
   newGameLabel: Empezar de cero
   confirmNewGameLabel: "\xBFSeguro? Se borra lo guardado"
   gameSavedNotice: Partida guardada

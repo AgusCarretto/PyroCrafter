@@ -96,10 +96,10 @@ namespace PyroCrafter.Workshop
             switch (box.RefillInto(session.Stock, component))
             {
                 case RefillResult.WrongSupply:
-                    EventBus.Publish(new NoticeRaised(texts.FormatWrongSupply(box.Component.DisplayName)));
+                    EventBus.Publish(new NoticeRaised(texts.FormatWrongSupply(box.Component.DisplayName), true));
                     break;
                 case RefillResult.Refilled:
-                    sounds.PlayOnce(SoundId.Refill, transform.position);
+                    sounds.PlayOnce(SoundId.Refill, transform.position, 0.5f);
                     Settle();
                     visual.DOPunchScale(_visualScale * 0.22f, FeelSeconds, 6).SetLink(gameObject);
                     break;

@@ -1,4 +1,5 @@
 using System.IO;
+using PyroCrafter.Core;
 using PyroCrafter.Save;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,6 +13,8 @@ namespace PyroCrafter.Tests
         {
             SaveService.Folder = Path.Combine(Application.temporaryCachePath, "PlayModeTests");
             if (Directory.Exists(SaveService.Folder)) Directory.Delete(SaveService.Folder, true);
+            VolumeSettings.Prefix = "PlayModeTests.Volume.";
+            for (var channel = VolumeChannel.Master; channel <= VolumeChannel.Ambience; channel++) PlayerPrefs.DeleteKey(VolumeSettings.KeyOf(channel));
             return Reload();
         }
 

@@ -15,7 +15,7 @@ namespace PyroCrafter.Pyrotechnics
     /// </summary>
     public sealed class PyroEffect : MonoBehaviour
     {
-        private const float HissVolume = 0.35f;
+        private const float HissVolume = 0.35f, TipVolume = 0.4f, CrackleVolume = 0.5f, LaunchVolume = 0.85f, ClimbVolume = 0.35f;
         // Shorter than the pause between two chambers, so each one flashes on its own.
         private const float FlashSeconds = 0.3f;
         // Metres across, for a single measure.
@@ -79,7 +79,7 @@ namespace PyroCrafter.Pyrotechnics
         [Header("Rockets")]
         [SerializeField] private RocketFlight flight;
         [SerializeField, Range(0f, 1f)] private float whistleVolume = 0.45f;
-        [SerializeField, Min(0f), Tooltip("Of the hiss of those that do not whistle.")] private float climbPitch = 1.5f;
+        [SerializeField, Min(0f), Tooltip("Of the hiss while the push builds up.")] private float climbPitch = 1.5f;
         [SerializeField, Min(0f), Tooltip("The light is far from everything up there, so it needs more of both.")] private float skyFlashIntensity = 60f;
         [SerializeField, Min(0f)] private float skyFlashRange = 16f;
         [SerializeField, Min(0f), Tooltip("Metres across.")] private float skyGlowSize = 11f;
@@ -269,7 +269,8 @@ namespace PyroCrafter.Pyrotechnics
             _tint.SetColor(BaseColorId, Current.LightColor);
             _tipGlowRenderer.SetPropertyBlock(_tint);
             _tipSparksRenderer.SetPropertyBlock(_tint);
-            if (_hiss == null) StartLoop(SoundId.FuseHiss, HissVolume);
+            StopLoop();
+            StartLoop(SoundId.TipCharge, TipVolume);
             FollowFuse();
             tipGlow.Play();
             tipSparks.Play();
@@ -292,7 +293,8 @@ namespace PyroCrafter.Pyrotechnics
             var flicker = _isStuttering ? Mathf.Lerp(0.2f, 1.8f, Mathf.PerlinNoise1D(_elapsed * StutterRate)) : 1f;
             var emission = tipSparks.emission;
             emission.rateOverTime = _tipRate * Mathf.Lerp(0.4f, 1f, grown) * flicker;
-            _hiss.pitch = _hissPitch * Mathf.Lerp(1.1f, 1.6f, grown) * flicker;
+            // It already climbs on its own.
+            _hiss.pitch = _hissPitch * Mathf.Lerp(0.95f, 1.15f, grown) * flicker;
 
             _firework.LightLens(_tipColor * (LensGlow * Mathf.Lerp(0.25f, 1f, grown) * flicker));
 
@@ -319,12 +321,10 @@ namespace PyroCrafter.Pyrotechnics
             _phase = Phase.Flight;
             // From here on nothing can take it out of the yard, so this is where it counts.
             _place = _testZone.PlaceOf(_firework);
-            if (_firework.Recipe.HasWhistle)
-            {
-                StopLoop();
-                StartLoop(SoundId.Whistle, whistleVolume);
-            }
-
+            StopLoop();
+            _sounds.PlayOnce(SoundId.Launch, transform.position, LaunchVolume);
+            if (_firework.Recipe.HasWhistle) StartLoop(SoundId.Whistle, whistleVolume);
+            else StartLoop(SoundId.Climb, ClimbVolume);
             flight.LiftOff(_testZone.Middle);
         }
 
@@ -342,7 +342,7 @@ namespace PyroCrafter.Pyrotechnics
             var halo = glow.main;
             halo.startSize = skyGlowSize;
             glow.Emit(1);
-            _sounds.PlayOnce(valid.sound, SoundPoint, 1f);
+            _sounds.PlayOnce(SoundId.SkyBurst, SoundPoint, 1f);
 
             _flashPeak = skyFlashIntensity;
             flash.range = skyFlashRange;
@@ -377,7 +377,7 @@ namespace PyroCrafter.Pyrotechnics
             if (chamber.Validity != MixValidity.Empty) EmitSparks(outcome, chamber.LightColor, strength);
             if (crackles) Crackle();
             EmitSmoke(outcome, strength);
-            _sounds.PlayOnce(outcome.sound, transform.position, Mathf.Clamp01(outcome.volume * Mathf.Sqrt(strength)));
+            _sounds.PlayOnce(SoundOf(outcome, chamber), transform.position, Mathf.Clamp01(outcome.volume * Mathf.Sqrt(strength)));
 
             _flashPeak = outcome.flashIntensity * strength;
             flash.enabled = _flashPeak > 0f;
@@ -400,6 +400,13 @@ namespace PyroCrafter.Pyrotechnics
 
             Finish(recipe);
         }
+
+        // The bigger the load, the deeper it sounds.
+        private SoundId SoundOf(in Outcome outcome, Chamber chamber) =>
+            chamber.Validity != MixValidity.Valid ? outcome.sound
+            : _firework.Recipe.Shell.LightsTip ? SoundId.Burst
+            : chamber.TotalDoses > 1 ? SoundId.StrongPop
+            : outcome.sound;
 
         private void Finish(FireworkRecipe recipe)
         {
@@ -442,6 +449,7 @@ namespace PyroCrafter.Pyrotechnics
             // Playing it again while it still plays would not start it over.
             crackle.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             crackle.Play();
+            _sounds.PlayOnce(SoundId.Crackle, transform.position, CrackleVolume);
         }
 
         private void EmitSmoke(in Outcome outcome, float strength)

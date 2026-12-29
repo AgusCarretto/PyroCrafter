@@ -96,11 +96,10 @@ namespace PyroCrafter.Economy
 
         private void OnSkillRequested(SkillRequested request)
         {
-            Notify(Skills.TryUnlock(request.Node)
-                ? texts.FormatSkillUnlocked(request.Node)
-                : texts.FormatSkillStatus(request.Node, Skills.StatusOf(request.Node)));
+            var isUnlocked = Skills.TryUnlock(request.Node);
+            Notify(isUnlocked ? texts.FormatSkillUnlocked(request.Node) : texts.FormatSkillStatus(request.Node, Skills.StatusOf(request.Node)), !isUnlocked);
         }
 
-        private static void Notify(string text) => EventBus.Publish(new NoticeRaised(text));
+        private static void Notify(string text, bool isRefusal = false) => EventBus.Publish(new NoticeRaised(text, isRefusal));
     }
 }

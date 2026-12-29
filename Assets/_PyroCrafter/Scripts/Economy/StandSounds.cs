@@ -22,9 +22,9 @@ namespace PyroCrafter.Economy
 
         private void OnCustomerWaitingChanged(CustomerWaitingChanged change)
         {
-            if (change.IsWaiting) sounds.PlayOnce(SoundId.StandBell, transform.position);
+            if (change.IsWaiting) sounds.PlayOnce(SoundId.StandBell, transform.position, 0.7f);
         }
 
-        private void OnSaleCompleted(SaleCompleted sale) => sounds.PlayOnce(SoundId.CashIn, transform.position);
+        private void OnSaleCompleted(SaleCompleted sale) => sounds.PlayOnce(SoundId.CashIn, transform.position, 0.7f);
     }
 }

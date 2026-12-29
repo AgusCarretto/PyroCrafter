@@ -72,13 +72,13 @@ namespace PyroCrafter.Economy
             var component = pack.Contents.Component;
             if (!session.Skills.IsAvailable(component))
             {
-                Notify(texts.FormatLockedSupply(component.RequiredSkill));
+                Notify(texts.FormatLockedSupply(component.RequiredSkill), true);
                 return false;
             }
 
             if (!session.Wallet.TrySpend(pack.Price))
             {
-                Notify(texts.NotEnoughMoneyNotice);
+                Notify(texts.NotEnoughMoneyNotice, true);
                 return false;
             }
 
@@ -118,6 +118,6 @@ namespace PyroCrafter.Economy
 
         private void PublishEmergencyOffer() => EventBus.Publish(new EmergencyPackOffered(IsEmergencyPackAvailable));
 
-        private static void Notify(string text) => EventBus.Publish(new NoticeRaised(text));
+        private static void Notify(string text, bool isRefusal = false) => EventBus.Publish(new NoticeRaised(text, isRefusal));
     }
 }

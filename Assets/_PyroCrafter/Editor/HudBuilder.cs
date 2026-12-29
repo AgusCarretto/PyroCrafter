@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.UI;
 using TMPro;
@@ -218,14 +219,16 @@ namespace PyroCrafter.Editor
 
         private static void BuildPauseMenu(GameObject hud, GameTextSO texts)
         {
-            var panel = Card("Pause Menu", hud.transform, Middle, Vector2.zero, new Vector2(560f, 440f), Board, 22f);
+            var panel = Card("Pause Menu", hud.transform, Middle, Vector2.zero, new Vector2(560f, 630f), Board, 22f);
             var title = Label("Title", panel.transform, Top, new Vector2(0f, -32f), new Vector2(480f, 56f), 40f, Amber, TextAlignmentOptions.Center);
             title.fontStyle = FontStyles.Bold;
             var size = new Vector2(470f, 70f);
             var (resume, resumeText) = TextButton("Continue", panel.transform, Top, new Vector2(0f, -118f), size, 29f);
             var (save, saveText) = TextButton("Save", panel.transform, Top, new Vector2(0f, -204f), size, 29f, isMain: false);
+            for (var channel = VolumeChannel.Master; channel <= VolumeChannel.Ambience; channel++)
+                BuildVolumeSlider(panel.transform, texts, channel, -300f - 56f * (int)channel);
             // Apart from the others: it is the only one that cannot be undone.
-            var (restart, restartText) = TextButton("New Game", panel.transform, Top, new Vector2(0f, -330f), size, 25f, isMain: false);
+            var (restart, restartText) = TextButton("New Game", panel.transform, Top, new Vector2(0f, -522f), size, 25f, isMain: false);
             restartText.color = new Color(1f, 0.58f, 0.48f);
 
             var view = new SerializedObject(hud.AddComponent<PauseMenuView>());
@@ -240,6 +243,46 @@ namespace PyroCrafter.Editor
             Assign(view, "newGameButton", restart);
             Assign(view, "newGameLabel", restartText);
             view.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildVolumeSlider(Transform panel, GameTextSO texts, VolumeChannel channel, float y)
+        {
+            var row = Panel($"{channel} Volume", panel, Top, new Vector2(0f, y), new Vector2(470f, 48f), Color.clear);
+            var name = Label("Name", row.transform, LeftSide, Vector2.zero, new Vector2(130f, 40f), 25f, Cream, TextAlignmentOptions.Left);
+            var value = Label("Value", row.transform, RightSide, Vector2.zero, new Vector2(80f, 40f), 23f, Muted, TextAlignmentOptions.Right);
+
+            var track = Card("Track", row.transform, LeftSide, new Vector2(138f, 0f), new Vector2(240f, 12f), BoardLight, 6f, hasEdge: false);
+            var fill = Card("Fill", track.transform, Middle, Vector2.zero, Vector2.zero, Amber, 6f, hasEdge: false);
+            Fit(fill);
+            var handle = Card("Handle", track.transform, Middle, Vector2.zero, Vector2.zero, Cream, 12f, hasEdge: false);
+            Fit(handle);
+            handle.rectTransform.sizeDelta = new Vector2(24f, 12f);
+
+            var slider = track.gameObject.AddComponent<Slider>();
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = handle.rectTransform;
+            slider.targetGraphic = handle;
+            slider.navigation = new Navigation { mode = Navigation.Mode.None };
+            handle.raycastTarget = track.raycastTarget = true;
+            // A taller area than what is seen.
+            track.raycastPadding = new Vector4(-12f, -16f, -12f, -16f);
+
+            var view = new SerializedObject(row.gameObject.AddComponent<VolumeSliderView>());
+            Assign(view, "texts", texts);
+            view.FindProperty("channel").intValue = (int)channel;
+            Assign(view, "slider", slider);
+            Assign(view, "nameLabel", name);
+            Assign(view, "valueLabel", value);
+            view.ApplyModifiedPropertiesWithoutUndo();
+
+            // The slider moves the anchors by itself.
+            static void Fit(Image image)
+            {
+                image.rectTransform.anchorMin = Vector2.zero;
+                image.rectTransform.anchorMax = Vector2.one;
+                image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                image.rectTransform.anchoredPosition = image.rectTransform.sizeDelta = Vector2.zero;
+            }
         }
 
         // Right under the notices, so both can be read at once.

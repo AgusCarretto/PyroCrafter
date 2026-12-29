@@ -39,7 +39,7 @@ namespace PyroCrafter.World
             lid.localRotation = Quaternion.identity;
             wheel.localRotation = Quaternion.identity;
             flame.localScale = Vector3.zero;
-            sounds.PlayOnce(SoundId.Lighter, transform.position);
+            sounds.PlayOnce(SoundId.Lighter, transform.position, 0.55f);
 
             _animation = DOTween.Sequence()
                 .Append(visual.DOLocalMove(Vector3.zero, RiseSeconds).SetEase(Ease.OutBack))

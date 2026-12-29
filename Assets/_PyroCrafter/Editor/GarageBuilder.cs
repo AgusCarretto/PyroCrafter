@@ -373,7 +373,7 @@ namespace PyroCrafter.Editor
             return lamp;
         }
 
-        private static GarageDoor BuildGarageDoor(Transform door, GameTextSO texts, GameSession session)
+        private static GarageDoor BuildGarageDoor(Transform door, GameTextSO texts, GameSession session, AudioService sounds)
         {
             const float width = 1.09f, height = 2.12f;
             // On the garage side of the wall, so that it can rest against it.
@@ -426,6 +426,7 @@ namespace PyroCrafter.Editor
             Assign(so, "session", session);
             Assign(so, "skill", AssetDatabase.LoadAssetAtPath<SkillNodeSO>($"{Root}/Data/Skills/Bombs.asset"));
             Assign(so, "texts", texts);
+            Assign(so, "sounds", sounds);
             Assign(so, "hinge", hinge);
             Assign(so, "leaf", leaf.GetComponent<Collider>());
             Assign(so, "lockedLook", locked);

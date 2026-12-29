@@ -89,7 +89,7 @@ namespace PyroCrafter.Pyrotechnics
             if (IsLit) return;
             if (!CanIgnite)
             {
-                EventBus.Publish(new NoticeRaised(IsReadyToLight ? texts.OnlyInYardNotice : texts.NeedsStandNotice));
+                EventBus.Publish(new NoticeRaised(IsReadyToLight ? texts.OnlyInYardNotice : texts.NeedsStandNotice, true));
                 return;
             }
 

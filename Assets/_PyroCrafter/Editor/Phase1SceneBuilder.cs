@@ -90,10 +90,18 @@ namespace PyroCrafter.Editor
             var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
             guides.Add(BuildGarage(garage, texts, session, testZone, sounds));
             guides.Add(BuildThirdBench(garage, texts, session, testZone, sounds));
+            foreach (var station in root.GetComponentsInChildren<AssemblyStation>(true))
+            {
+                var so = new SerializedObject(station.gameObject.AddComponent<AssemblySounds>());
+                Assign(so, "station", station);
+                Assign(so, "sounds", sounds);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             Unlockable(garage, "Bombs", session, garage.Find("Bench 2"), null);
             Unlockable(garage, "Rockets", session, garage.Find("Bench 3"), BuildCover("Bench 3 Cover", garage.Find("Bench 3 Table"), texts, "Cañitas"));
             BuildCover("Bench 4 Cover", garage.Find("Bench 4 Table"), texts, "Volcanes");
-            var door = BuildGarageDoor(Group("Door", garage), texts, session);
+            var door = BuildGarageDoor(Group("Door", garage), texts, session, sounds);
             var launchStand = BuildLaunchStand(Group("Launch Stand", root), texts);
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
@@ -102,7 +110,8 @@ namespace PyroCrafter.Editor
             var maker = BuildMaker(Group("Maker", root), root, texts, session);
             var logistics = BuildLogistics(Group("Logistics", root), root, texts, session, delivery, maker.Tray);
             Set(door, "carrier", so => so.objectReferenceValue = logistics.transform.Find("Body"));
-            BuildPlayer(root, texts, session, sounds);
+            var player = BuildPlayer(root, texts, session, sounds);
+            Set(sounds, "ears", so => so.objectReferenceValue = player.GetComponentInChildren<AudioListener>().transform);
             BuildSaving(systems, texts, session, cycle, delivery, launchStand, root, maker, logistics, door);
             BuildHud(root, texts, guides, shopConfig);
             foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Launch Stand",
@@ -220,8 +229,12 @@ namespace PyroCrafter.Editor
             var sounds = Group("Audio Service", parent).gameObject.AddComponent<AudioService>();
             var audioSo = new SerializedObject(sounds);
             Assign(audioSo, "pool", pool);
-            Assign(audioSo, "sourcePrefab", LoadOrCreatePrefab("SoundSource", CreateSoundSource).GetComponent<AudioSource>());
+            var source = LoadOrCreatePrefab("SoundSource", CreateSoundSource);
+            AddDistanceIfMissing(source);
+            Assign(audioSo, "sourcePrefab", source.GetComponent<AudioSource>());
+            Assign(audioSo, "library", SoundBuilder.BuildLibrary());
             audioSo.ApplyModifiedPropertiesWithoutUndo();
+            BuildAmbience(Group("Ambience", parent));
 
             var zone = Group("Test Zone", parent);
             zone.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
@@ -256,6 +269,45 @@ namespace PyroCrafter.Editor
             source.minDistance = 2f;
             source.maxDistance = 45f;
             return item;
+        }
+
+        // Loses its edge as it gets further away, and is gone at the end of its reach instead of staying on forever.
+        private static void AddDistanceIfMissing(GameObject prefab)
+        {
+            if (prefab.GetComponent<AudioLowPassFilter>() != null) return;
+            using var scope = new PrefabUtility.EditPrefabContentsScope(AssetDatabase.GetAssetPath(prefab));
+            var source = scope.prefabContentsRoot.GetComponent<AudioSource>();
+            source.spread = 40f;
+            source.rolloffMode = AudioRolloffMode.Custom;
+            // From 0, in the ears, to 1, at its longest reach.
+            source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(
+                new Keyframe(0f, 1f, 0f, 0f), new Keyframe(0.05f, 1f, 0f, -3f), new Keyframe(0.2f, 0.62f, -1.8f, -1.8f),
+                new Keyframe(0.45f, 0.3f, -0.8f, -0.8f), new Keyframe(1f, 0f, -0.2f, 0f)));
+            var filter = scope.prefabContentsRoot.AddComponent<AudioLowPassFilter>();
+            filter.lowpassResonanceQ = 1f;
+            // In shares of 22 kHz.
+            filter.customCutoffCurve = new AnimationCurve(new Keyframe(0f, 1f, 0f, 0f), new Keyframe(0.1f, 0.95f, -1f, -1f),
+                new Keyframe(0.45f, 0.4f, -0.8f, -0.8f), new Keyframe(1f, 0.14f, -0.2f, 0f));
+        }
+
+        private static void BuildAmbience(Transform parent)
+        {
+            var so = new SerializedObject(parent.gameObject.AddComponent<NeighborhoodAmbience>());
+            Assign(so, "day", Loop("Day", SoundId.DayAmbience));
+            Assign(so, "night", Loop("Night", SoundId.NightAmbience));
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            AudioSource Loop(string name, SoundId sound)
+            {
+                var source = Group(name, parent).gameObject.AddComponent<AudioSource>();
+                source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(SoundBuilder.PathOf(sound, 0));
+                source.playOnAwake = false;
+                source.loop = true;
+                source.volume = 0f;
+                // The first to stay if there were ever too many.
+                source.priority = 0;
+                return source;
+            }
         }
 
         // Haze and scorch marks, shared by every explosion.
@@ -1307,6 +1359,7 @@ namespace PyroCrafter.Editor
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 500f;
             cameraObject.AddComponent<AudioListener>();
+            cameraObject.AddComponent<MasterLimiter>();
             cameraObject.AddComponent<CameraShake>();
             cameraObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
@@ -1332,6 +1385,7 @@ namespace PyroCrafter.Editor
             Assign(interactor, "dropAction", Action("Drop"));
             Assign(interactor, "session", session);
             Assign(interactor, "lighter", BuildLighter(cameraObject.transform, sounds));
+            Assign(interactor, "sounds", sounds);
             Assign(interactor, "viewOrigin", cameraObject.transform);
             AssignAll(interactor, "holdAnchors", anchors);
             Assign(interactor, "texts", texts);

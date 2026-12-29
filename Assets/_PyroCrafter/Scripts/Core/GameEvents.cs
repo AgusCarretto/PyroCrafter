@@ -46,8 +46,18 @@ namespace PyroCrafter.Core
     public readonly struct NoticeRaised : IGameEvent
     {
         public readonly string Text;
+        /// <summary>It answers something that could not be done, which is also heard.</summary>
+        public readonly bool IsRefusal;
 
-        public NoticeRaised(string text) => Text = text;
+        public NoticeRaised(string text, bool isRefusal = false) => (Text, IsRefusal) = (text, isRefusal);
+    }
+
+    /// <summary>The player moved one of the volume sliders.</summary>
+    public readonly struct VolumeChanged : IGameEvent
+    {
+        public readonly VolumeChannel Channel;
+
+        public VolumeChanged(VolumeChannel channel) => Channel = channel;
     }
 
     /// <summary>The player asked to open or close the recipe book.</summary>

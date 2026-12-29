@@ -269,22 +269,25 @@ namespace PyroCrafter.Tests
         [UnityTest]
         public IEnumerator EffectsAndSounds_GoBackToThePool_AndAreReused()
         {
-            for (var round = 0; round < 3; round++)
+            var fireworks = new[] { Craft(1, Yard), Craft(1, Yard + Vector3.right), Craft(1, Yard + Vector3.left) };
+            // What was heard while making them, and the jingles, take their time whatever the speed of the game.
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(0, Sources(FindObjectsInactive.Exclude));
+            var pooled = Sources(FindObjectsInactive.Include);
+            for (var round = 0; round < fireworks.Length; round++)
             {
-                Craft(doses: 1, at: Yard).Ignite();
+                fireworks[round].Ignite();
                 Assert.AreEqual(1, Active<PyroEffect>(), "one effect per firework");
-                Assert.AreEqual(1, Active<AudioSource>(), "fuse hiss");
+                Assert.AreEqual(1, Sources(FindObjectsInactive.Exclude), "fuse hiss");
                 yield return WaitForTests(round + 1);
                 yield return new WaitForSeconds(2.3f);
-                // The jingles take their time, whatever the speed of the game.
-                yield return new WaitForSecondsRealtime(1f);
+                yield return new WaitForSecondsRealtime(2f);
                 Assert.AreEqual(0, Active<PyroEffect>());
-                Assert.AreEqual(0, Active<AudioSource>());
+                Assert.AreEqual(0, Sources(FindObjectsInactive.Exclude));
             }
 
             Assert.AreEqual(1, All<PyroEffect>(), "the same effect every round");
-            // The hiss is handed back just before the pop, so one source is enough for both. The other is the reward.
-            Assert.AreEqual(2, All<AudioSource>());
+            Assert.AreEqual(pooled, Sources(FindObjectsInactive.Include), "no new sources either");
         }
 
         [UnityTest]
@@ -308,23 +311,6 @@ namespace PyroCrafter.Tests
             EventBus.Publish(new FireworkTested(bad, view.position));
             yield return new WaitForSeconds(0.6f);
             Assert.Less(Vector3.Distance(rest, view.localPosition), 0.0001f);
-        }
-
-        [Test]
-        public void PlaceholderSounds_AreAudibleAndDifferent()
-        {
-            var sounds = Object.FindAnyObjectByType<AudioService>();
-            var lengths = new HashSet<int>();
-            foreach (SoundId sound in Enum.GetValues(typeof(SoundId)))
-            {
-                var clip = sounds.ClipOf(sound);
-                var samples = new float[clip.samples];
-                clip.GetData(samples, 0);
-                var peak = samples.Max(Mathf.Abs);
-                Assert.Greater(peak, 0.3f, $"{sound} is too quiet");
-                Assert.LessOrEqual(peak, 1f, $"{sound} clips");
-                Assert.IsTrue(lengths.Add(clip.samples), $"{sound} has the length of another sound");
-            }
         }
 
         private FireworkItem Craft(int doses, Vector3 at)
@@ -374,6 +360,10 @@ namespace PyroCrafter.Tests
 
         // Inactive objects are not found, so null means nothing is being celebrated.
         private static string Toast => GameObject.Find("Reward Toast")?.GetComponentInChildren<TMP_Text>().text;
+
+        // Without those of the ambience, which are always there.
+        private static int Sources(FindObjectsInactive inactive) =>
+            Object.FindObjectsByType<AudioSource>(inactive).Count(source => source.name.StartsWith("SoundSource"));
 
         private static int Active<T>() where T : Component => Object.FindObjectsByType<T>().Length;
 

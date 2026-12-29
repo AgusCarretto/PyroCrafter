@@ -3,6 +3,7 @@ using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
 using PyroCrafter.Pyrotechnics;
+using PyroCrafter.Workshop;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
@@ -21,6 +22,8 @@ namespace PyroCrafter.World
         private const float WallClearance = 0.1f;
         // Closer than this, a throw goes straight ahead instead of bending from the hand towards the aim.
         private const float MinThrowAim = 1.5f;
+        // Everything above it is furniture, and furniture is made of wood.
+        private const float FloorHeight = 0.25f;
 
         [SerializeField] private InputActionReference interactAction;
         [SerializeField] private InputActionReference igniteAction;
@@ -28,6 +31,7 @@ namespace PyroCrafter.World
         [SerializeField] private InputActionReference dropAction;
         [SerializeField] private GameSession session;
         [SerializeField] private Lighter lighter;
+        [SerializeField] private AudioService sounds;
         [SerializeField] private Transform viewOrigin;
         [SerializeField, Tooltip("Where things are held, from the one in front to the one at the back.")] private Transform[] holdAnchors;
         [SerializeField] private GameTextSO texts;
@@ -163,7 +167,7 @@ namespace PyroCrafter.World
             if (Front is not IThrowable item) return;
             if (!item.CanThrow)
             {
-                EventBus.Publish(new NoticeRaised(texts.NeedsStandNotice));
+                EventBus.Publish(new NoticeRaised(texts.NeedsStandNotice, true));
                 return;
             }
 
@@ -334,6 +338,8 @@ namespace PyroCrafter.World
                     break;
                 case PlayerAction.Place:
                     Front.PlaceOn(_surface.point, FacingRotation());
+                    var touch = Front is SupplyBox ? SoundId.BoxThud : _surface.point.y > FloorHeight ? SoundId.PutOnWood : SoundId.PutOnConcrete;
+                    sounds.PlayOnce(touch, _surface.point, 0.5f);
                     LetGo();
                     break;
                 case PlayerAction.Drop:

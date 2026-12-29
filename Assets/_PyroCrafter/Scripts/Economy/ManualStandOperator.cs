@@ -32,7 +32,7 @@ namespace PyroCrafter.Economy
 
             if (!stand.TrySell(firework.Recipe))
             {
-                EventBus.Publish(new NoticeRaised(_texts.NotApprovedNotice));
+                EventBus.Publish(new NoticeRaised(_texts.NotApprovedNotice, true));
                 return false;
             }
 

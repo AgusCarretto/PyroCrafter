@@ -233,9 +233,23 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los avisos de teclas van entre corchetes (`[F] Encender`), separados con `InteractionPromptChanged.Separator`: `PromptView` arma una
   etiqueta por tecla.
 
+## Audio
+
+- Todo sale de `SoundSynth` (ruido, senos y filtros) y queda como `.wav` reales en `Audio/`. Es determinista. `SoundBuilder` escribe solo
+  los que faltan: para rehacerlos, menú `PyroCrafter/Audio/Draw Every Sound Again`. Un `.wav` cambiado a mano se respeta.
+- Un sonido nuevo es un `SoundId` más (siempre al final: el orden es el de `SoundLibrary`) y su receta en `SoundSynth`.
+- `SoundLibrarySO` dice qué clips tiene cada sonido (2 o 3 variantes los que se repiten), cuántos a la vez y cuánto varía el tono (±6 %).
+- `AudioService`: `PlayOnce` en un lugar, `PlayFlat` en la cabeza del jugador (premios y rechazos), `PlayLoop` lo devuelve quien lo pidió.
+  Hasta 24 voces; si no entra otra, cede la más vieja. `MasterLimiter`, junto al `AudioListener`, evita que una secuencia sature.
+- La distancia (volumen y brillo) está en el prefab `SoundSource`.
+- Un aviso de algo que no se pudo hacer va con `NoticeRaised(texto, true)`: así también se oye.
+- `NeighborhoodAmbience` cruza pájaros y grillos con `TimeChanged`.
+- Los volúmenes (`VolumeSettings`) son de la computadora, no de la partida: van en `PlayerPrefs`. Los tests usan otro `Prefix`.
+- No se puede escuchar desde acá: un sonido se revisa por su espectro y su nivel.
+
 ## Rendimiento
 
-- `UnityEngine.Pool.ObjectPool<T>` para partículas, proyectiles, chispas y `AudioSource` (pitch 0.9–1.1).
+- `UnityEngine.Pool.ObjectPool<T>` para partículas, proyectiles, chispas y `AudioSource`.
 - Sin allocations por frame ni búsquedas en `Update`/`FixedUpdate`. Sin `Resources.Load` en loops.
 - Layers y tags solo desde `GameLayers`.
 - Luces puntuales de alcance corto y sin sombras. Medir la GPU antes de sumar luces o efectos:
@@ -267,7 +281,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Fase 1: parámetros aprobados y pendientes
 
 - Un peatón, solo de día: espera 45 segundos y se va si nadie lo atiende.
-- 1C y 1E usan audio placeholder generado con `AudioClip.Create`: siseo de mecha, pop, campanita y cobro.
+
 - DOTween ya está importado, con `DOTween.Modules.asmdef`. `PyroCrafter.Gameplay` usa el núcleo
   y `PyroCrafter.UI` referencia también los módulos.
 

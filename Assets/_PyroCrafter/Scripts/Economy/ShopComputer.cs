@@ -22,6 +22,6 @@ namespace PyroCrafter.Economy
             return false;
         }
 
-        private void OnOrderPlaced(OrderPlaced order) => sounds.PlayOnce(SoundId.Purchase, transform.position);
+        private void OnOrderPlaced(OrderPlaced order) => sounds.PlayOnce(SoundId.Purchase, transform.position, 0.5f);
     }
 }
