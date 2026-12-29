@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,20 +19,20 @@ namespace PyroCrafter.UI
         [SerializeField, Tooltip("Child toggled on and off; this component must stay enabled to hear events.")]
         private GameObject panel;
         [SerializeField] private TMP_Text titleLabel;
-        [SerializeField] private TMP_Text guidesLabel;
-        [SerializeField] private TMP_Text approvedLabel;
+        [SerializeField] private PagedText guidePages;
+        [SerializeField] private PagedText approvedPages;
         [SerializeField] private Color headerColor = new(1f, 0.71f, 0.22f);
-
-        [SerializeField, Tooltip("How many recipes with colours are listed for one, two and three chambers. There can be thousands.")]
-        private int[] colorRecipesShown = { 12, 8, 4 };
+        [SerializeField, Min(1)] private int guidesPerPage = 2;
+        [SerializeField, Min(2), Tooltip("Of approved recipes, under the header.")] private int linesPerPage = 28;
+        [SerializeField, Min(10), Tooltip("Of approved recipes.")] private int lettersPerLine = 50;
 
         private readonly List<FireworkRecipe> _approved = new();
 
         private void Awake()
         {
             titleLabel.text = texts.BookTitle;
-            guidesLabel.text = BuildGuides();
-            approvedLabel.text = BuildApproved();
+            guidePages.Show(BuildGuides());
+            ShowApproved();
             panel.SetActive(false);
         }
 
@@ -55,52 +54,45 @@ namespace PyroCrafter.UI
         {
             if (_approved.Exists(known => known.RecipeSignature == approval.Recipe.RecipeSignature)) return;
             _approved.Add(approval.Recipe);
-            approvedLabel.text = BuildApproved();
+            ShowApproved();
         }
 
-        private string BuildGuides()
+        private List<string> BuildGuides()
         {
-            var text = StartSection(texts.GuidesHeader);
-            ShellSO noted = null;
-            foreach (var guide in guides)
+            var pages = new List<string>();
+            for (var first = 0; first < guides.Length; first += guidesPerPage)
             {
-                var recipe = guide.CreateRecipe();
-                text.Append("\n<b>").Append(texts.FormatGuideName(recipe)).Append("</b>\n").Append(texts.FormatRecipe(recipe));
-                for (var i = 0; i < guide.Steps.Count; i++)
-                    text.Append('\n').Append(i + 1).Append(". ").Append(guide.Steps[i]);
-                // Once per casing: it says the same for every guide that uses it, and the page is short.
-                if (recipe.Shell != noted) text.Append("\n<i>").Append(texts.FormatOverloadNote(recipe.Shell.MaxDoses)).Append("</i>");
-                noted = recipe.Shell;
-                text.Append('\n');
+                var text = new StringBuilder(FormatHeader(texts.GuidesHeader));
+                ShellSO noted = null;
+                foreach (var guide in guides.Skip(first).Take(guidesPerPage))
+                {
+                    var recipe = guide.CreateRecipe();
+                    text.Append("\n<b>").Append(texts.FormatGuideName(recipe)).Append("</b>\n").Append(texts.FormatRecipe(recipe));
+                    for (var i = 0; i < guide.Steps.Count; i++)
+                        text.Append('\n').Append(i + 1).Append(". ").Append(guide.Steps[i]);
+                    // Once per casing: it says the same for every guide that uses it, and the page is short.
+                    if (recipe.Shell != noted) text.Append("\n<i>").Append(texts.FormatOverloadNote(recipe.Shell.MaxDoses)).Append("</i>");
+                    noted = recipe.Shell;
+                    text.Append('\n');
+                }
+
+                // What is true for all of them, on the page that opens first.
+                if (first == 0) text.Append('\n').Append(texts.BookTips);
+                pages.Add(text.ToString());
             }
 
-            return text.Append('\n').Append(texts.BookTips).ToString();
+            return pages;
         }
 
-        private string BuildApproved()
+        private void ShowApproved()
         {
-            var text = StartSection(texts.ApprovedHeader);
-            if (_approved.Count == 0) return text.Append('\n').Append(texts.NoApprovedRecipes).ToString();
-
-            // One line per group, with the simplest products first.
-            foreach (var group in _approved.OrderBy(recipe => recipe.Shell.Value).ThenBy(recipe => recipe.Chambers.Count)
-                         .GroupBy(texts.FormatApprovedGroup))
-                text.Append("\n<b>").Append(group.Key).Append("</b>\n").Append(string.Join("  ·  ", ListMixes(group.ToList())));
-            return text.ToString();
+            var header = FormatHeader(texts.ApprovedHeader);
+            var pages = RecipePages.Split(_approved, texts, linesPerPage, lettersPerLine);
+            if (pages.Count == 0) pages.Add("\n" + texts.NoApprovedRecipes);
+            approvedPages.Show(pages.ConvertAll(page => header + page));
         }
 
-        private IEnumerable<string> ListMixes(List<FireworkRecipe> group)
-        {
-            var mixes = group.Select(GameTextSO.FormatApprovedMix);
-            if (!group[0].Shell.TakesColor) return mixes.OrderBy(mix => mix, StringComparer.Ordinal);
-
-            // The latest ones, because all of them would never fit.
-            var shown = colorRecipesShown[Mathf.Min(group[0].Chambers.Count, colorRecipesShown.Length) - 1];
-            mixes = mixes.Reverse().Take(shown);
-            return group.Count > shown ? mixes.Append(texts.FormatMoreApproved(group.Count - shown)) : mixes;
-        }
-
-        private StringBuilder StartSection(string header) => new StringBuilder("<size=130%><b><color=#")
-            .Append(ColorUtility.ToHtmlStringRGB(headerColor)).Append('>').Append(header).Append("</color></b></size>");
+        private string FormatHeader(string header) =>
+            $"<size=130%><b><color=#{ColorUtility.ToHtmlStringRGB(headerColor)}>{header}</color></b></size>";
     }
 }

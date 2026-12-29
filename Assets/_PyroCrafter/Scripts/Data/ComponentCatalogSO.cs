@@ -18,7 +18,8 @@ namespace PyroCrafter.Data
         public FireworkRecipe ReadRecipe(string signature)
         {
             var parts = signature.Split('|');
-            if (parts.Length != 3 || Find(parts[0]) is not ShellSO shell || Find(parts[2]) is not FuseSO fuse) return null;
+            if (parts.Length is < 3 or > 4 || Find(parts[0]) is not ShellSO shell || Find(parts[2]) is not FuseSO fuse) return null;
+            if ((shell.Stick != null ? shell.Stick.Id : null) != (parts.Length > 3 ? parts[3] : null)) return null;
 
             var chambers = new List<List<ChemicalDose>>();
             foreach (var chamber in parts[1].Split('/'))

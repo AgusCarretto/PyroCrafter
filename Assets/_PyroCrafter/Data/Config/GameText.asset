@@ -43,8 +43,25 @@ MonoBehaviour:
     needsOpening: "Abr\xED la c\xE1psula con la mano vac\xEDa"
     needsSealing: "Cerr\xE1 la c\xE1psula con la mano vac\xEDa"
     full: "No entra m\xE1s en la c\xE1psula"
-  noColorHint: "El color va en las c\xE1psulas, en el Banco 2"
+  noColorHint: El color va en el Banco 2 o en el Banco 3
   secondBenchSign: Banco 2
+  rocketSteps:
+    place: Poner el tubo de vuelo
+    open: Abrir el tubo
+    seal: Cerrar el tubo
+    needsCasing: "Primero pon\xE9 un tubo de vuelo"
+    needsOpening: "Abr\xED el tubo con la mano vac\xEDa"
+    needsSealing: "Cerr\xE1 el tubo con la mano vac\xEDa"
+    full: "No entra m\xE1s en el tubo"
+  attachStickLabel: "Colocar la varilla gu\xEDa"
+  needsStickHint: "Falta la varilla gu\xEDa"
+  rocketOnlyHint: "Eso es para las ca\xF1itas, en el Banco 3"
+  alreadyWhistlesHint: Con una dosis ya silba
+  rocketVersions:
+  - '{0} tranqui'
+  - '{0} silbadora'
+  - '{0} de lluvia'
+  thirdBenchSign: Banco 3
   jarName: frasco de {0}
   productByChambers:
   - '{0}'
@@ -59,6 +76,9 @@ MonoBehaviour:
   loadReadout: 'Carga: {0}/{1}'
   loadReadoutDose: " \xB7 {0} x{1}"
   onlyInYardNotice: Solo se enciende en el patio
+  needsStandNotice: 'En la mano no: ponela en el soporte o parada en el piso del patio'
+  placeOnStandLabel: Colocar en el soporte
+  standTakenHint: "Ya hay una ca\xF1ita en el soporte"
   burstInHandNotice: "\xA1Te revent\xF3 en la mano! As\xED no cuenta: lanzalo antes"
   burstOutsideNotice: "Revent\xF3 fuera del patio: as\xED no cuenta"
   failedChamber: "C\xE1mara {0}: "
@@ -105,6 +125,7 @@ MonoBehaviour:
   needsFireworkHint: "Tra\xE9 un producto aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
   standSign: Pirotecnia
+  launchStandSign: "Ca\xF1itas"
   yardSign: "Zona de prueba\n<size=60%>Ac\xE1 s\xED se enciende</size>"
   supplyName: '{0} ({1}/{2})'
   outOfStockHint: "Sin {0}: ped\xED en la PC"
@@ -140,7 +161,10 @@ MonoBehaviour:
   approvedGroup: "{0} ({1})  \xB7  dosis de {2}"
   approvedMixedGroup: '{0} ({1})'
   approvedColorGroup: "{0} ({1})  \xB7  p\xF3lvora y colores"
-  moreApproved: "y {0} m\xE1s"
+  continuedGroup: '{0}  (sigue)'
+  previousPage: '[{0}] Anterior'
+  nextPage: 'Siguiente [{0}]'
+  pageNumber: '{0}/{1}'
   oneChamber: "1 c\xE1mara"
   manyChambers: "{0} c\xE1maras"
   bookTips: "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."

@@ -2,6 +2,9 @@ using System.Collections.Generic;
 using PyroCrafter.Data;
 using UnityEngine;
 
+// Unity would rather have a build profile symbol, but this one is what every development build already has.
+#pragma warning disable UAC0009
+
 namespace PyroCrafter.Core
 {
     /// <summary>What the player can do right now changed. An empty text means nothing to do.</summary>
@@ -113,6 +116,17 @@ namespace PyroCrafter.Core
 
         public SkillRequested(SkillNodeSO node) => Node = node;
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    /// <summary>Somebody trying things out wants skill points or money. Release builds do not even have it.</summary>
+    public readonly struct DevGrantRequested : IGameEvent
+    {
+        public readonly int SkillPoints;
+        public readonly decimal Money;
+
+        public DevGrantRequested(int skillPoints, decimal money) => (SkillPoints, Money) = (skillPoints, money);
+    }
+#endif
 
     /// <summary>The skill tree was opened, or should close.</summary>
     public readonly struct SkillTreeToggled : IGameEvent

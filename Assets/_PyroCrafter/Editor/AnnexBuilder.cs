@@ -160,11 +160,17 @@ namespace PyroCrafter.Editor
             var footprint = new Bounds();
             footprint.SetMinMax(new Vector3(AnnexLeft - 0.4f, -1f, AnnexBack - 0.4f), new Vector3(-2.9f, AnnexHeight, AnnexFront + 0.4f));
 
+            Expansion(annex, "Bombs", annex.Find("Closed").gameObject, open.gameObject, session, player, footprint, arrival);
+        }
+
+        private static void Expansion(Transform annex, string skill, GameObject closed, GameObject open, GameSession session, CharacterController player,
+            Bounds footprint, Transform arrival)
+        {
             var so = new SerializedObject(annex.gameObject.AddComponent<WorkshopExpansion>());
             Assign(so, "session", session);
-            Assign(so, "skill", AssetDatabase.LoadAssetAtPath<SkillNodeSO>($"{Root}/Data/Skills/Bombs.asset"));
-            Assign(so, "closed", annex.Find("Closed").gameObject);
-            Assign(so, "open", open.gameObject);
+            Assign(so, "skill", AssetDatabase.LoadAssetAtPath<SkillNodeSO>($"{Root}/Data/Skills/{skill}.asset"));
+            Assign(so, "closed", closed);
+            Assign(so, "open", open);
             Assign(so, "player", player);
             so.FindProperty("footprint").boundsValue = footprint;
             Assign(so, "arrival", arrival);
@@ -242,14 +248,6 @@ namespace PyroCrafter.Editor
                 var z = (i - 1.5f) * 0.28f;
                 Cylinder("Glass", shelf, new Vector3(0f, 0.1f, z), new Vector3(0.14f, 0.165f, 0.14f), Quaternion.identity, Mat(jars[i]));
                 Cylinder("Lid", shelf, new Vector3(0f, 0.196f, z), new Vector3(0.15f, 0.028f, 0.15f), Quaternion.identity, Mat("Brass"));
-            }
-
-            // In the corner nobody walks through.
-            foreach (var (x, y, z, size) in new[] { (0.36f, 0.2f, 0.36f, 0.4f), (0.34f, 0.55f, 0.35f, 0.3f), (0.84f, 0.17f, 0.32f, 0.34f) })
-            {
-                var at = new Vector3(insideLeft + x, floorTop + y, AnnexBack + z);
-                Box("Crate", parent, at, new Vector3(size * 1.15f, size, size), Mat("Cardboard"));
-                Seen("Tape", parent, at, new Vector3(0.06f, size + 0.004f, size + 0.004f), Mat("Tape"));
             }
         }
 

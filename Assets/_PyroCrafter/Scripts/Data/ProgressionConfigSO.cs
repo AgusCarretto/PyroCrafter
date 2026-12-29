@@ -24,6 +24,7 @@ namespace PyroCrafter.Data
         {
             new() { lightest = 10, fullest = 18 }, new() { lightest = 30, fullest = 45 }, new() { lightest = 55, fullest = 80 }
         };
+        [SerializeField, Min(1f), Tooltip("Times the XP of the same firework without the whistle.")] private float whistleXpFactor = 1.6f;
         [SerializeField, Min(1), Tooltip("Total, not extra: 5 means the first approval is worth 5 times the base XP.")]
         private int firstApprovalXpMultiplier = 5;
         [SerializeField, Range(0f, 1f), Tooltip("Share of the base XP earned by selling one. 0 leaves XP only for the yard.")]
@@ -48,7 +49,7 @@ namespace PyroCrafter.Data
             var range = xpByChambers[Mathf.Min(chambers, xpByChambers.Length) - 1];
             var extraDoses = recipe.TotalDoses - chambers;
             var ofItsSize = Mathf.Lerp(range.lightest, range.fullest, extraDoses / (float)Mathf.Max(1, chambers * (recipe.Shell.MaxDoses - 1)));
-            return Round(ofItsSize * recipe.Shell.XpMultiplier);
+            return Round(ofItsSize * recipe.Shell.XpMultiplier * (recipe.HasWhistle ? whistleXpFactor : 1f));
         }
 
         public int DetonationXp(FireworkRecipe recipe, bool isFirstApproval) =>

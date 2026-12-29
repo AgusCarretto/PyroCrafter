@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace PyroCrafter.Core
 {
-    /// <summary>Something small enough to be thrown from the hand.</summary>
+    /// <summary>Something held that may be small enough to be thrown.</summary>
     public interface IThrowable
     {
         /// <summary>Asked every frame while held, so it must not allocate.</summary>

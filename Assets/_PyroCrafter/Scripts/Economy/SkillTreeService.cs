@@ -22,6 +22,9 @@ namespace PyroCrafter.Economy
         /// <summary>The same for a capsule. Zero until there is where to make one.</summary>
         public int MaxCapsuleChambers { get; private set; }
 
+        /// <summary>The same for a rocket.</summary>
+        public int MaxRocketChambers { get; private set; }
+
         /// <summary>Multiplies the time it takes to roll and seal.</summary>
         public float HoldTimeFactor { get; private set; }
 
@@ -52,7 +55,12 @@ namespace PyroCrafter.Economy
 
         public bool IsUnlocked(SkillNodeSO node) => node.StartsUnlocked || _unlocked.Contains(node.Id);
 
-        public int MaxChambersOf(ShellSO shell) => shell.Kind == ShellKind.Capsule ? MaxCapsuleChambers : MaxChambers;
+        public int MaxChambersOf(ShellSO shell) => shell.Kind switch
+        {
+            ShellKind.Capsule => MaxCapsuleChambers,
+            ShellKind.Rocket => MaxRocketChambers,
+            _ => MaxChambers
+        };
 
         /// <summary>Whether a material can already be bought and used.</summary>
         public bool IsAvailable(CraftComponentSO component) =>
@@ -80,6 +88,7 @@ namespace PyroCrafter.Economy
         {
             MaxChambers = 1;
             MaxCapsuleChambers = 0;
+            MaxRocketChambers = 0;
             HoldTimeFactor = 1f;
             CarryCapacity = 1;
             ShelfCount = 0;
@@ -92,6 +101,7 @@ namespace PyroCrafter.Economy
                 {
                     case SkillEffect.Chambers: MaxChambers = Mathf.Max(MaxChambers, amount); break;
                     case SkillEffect.CapsuleChambers: MaxCapsuleChambers = Mathf.Max(MaxCapsuleChambers, amount); break;
+                    case SkillEffect.RocketChambers: MaxRocketChambers = Mathf.Max(MaxRocketChambers, amount); break;
                     case SkillEffect.HoldTime: HoldTimeFactor *= node.Amount; break;
                     case SkillEffect.CarryCapacity: CarryCapacity = Mathf.Max(CarryCapacity, amount); break;
                     case SkillEffect.Shelves: ShelfCount = Mathf.Max(ShelfCount, amount); break;

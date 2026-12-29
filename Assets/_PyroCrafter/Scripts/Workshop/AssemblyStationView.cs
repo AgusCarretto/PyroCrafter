@@ -15,6 +15,7 @@ namespace PyroCrafter.Workshop
         [SerializeField, Tooltip("As it is put on the mat: a sheet of cardboard, or a closed capsule.")] private Transform flat;
         [SerializeField] private Transform open;
         [SerializeField] private Transform closed;
+        [SerializeField, Tooltip("With its stick on. Empty for what does not fly.")] private Transform guided;
         [SerializeField, Tooltip("Mound at the mouth of the open casing. It takes the colour of the pigments.")] private MeshRenderer powder;
         [SerializeField, Tooltip("Disc at the mouth, on top of the chambers already closed.")] private Transform separator;
         [SerializeField, Tooltip("One ring per closed chamber, around the open casing.")] private GameObject[] chamberRings;
@@ -31,6 +32,7 @@ namespace PyroCrafter.Workshop
             station.DoseAdded += OnDoseAdded;
             station.SeparatorPlaced += OnSeparatorPlaced;
             station.Closed += OnClosed;
+            station.StickAttached += OnStickAttached;
             station.FuseAttached += OnFuseAttached;
             station.Discarded += OnDiscarded;
             station.Restored += OnRestored;
@@ -44,6 +46,7 @@ namespace PyroCrafter.Workshop
             station.DoseAdded -= OnDoseAdded;
             station.SeparatorPlaced -= OnSeparatorPlaced;
             station.Closed -= OnClosed;
+            station.StickAttached -= OnStickAttached;
             station.FuseAttached -= OnFuseAttached;
             station.Discarded -= OnDiscarded;
             station.Restored -= OnRestored;
@@ -87,6 +90,8 @@ namespace PyroCrafter.Workshop
 
         private void OnClosed() => Show(closed);
 
+        private void OnStickAttached() => Show(guided);
+
         private void OnFuseAttached(FireworkItem firework) => Show(null);
 
         private void OnDiscarded() => Show(null);
@@ -106,6 +111,9 @@ namespace PyroCrafter.Workshop
                 case AssemblyStep.Sealed:
                     OnClosed();
                     break;
+                case AssemblyStep.Guided:
+                    OnStickAttached();
+                    break;
             }
         }
 
@@ -114,6 +122,7 @@ namespace PyroCrafter.Workshop
             flat.gameObject.SetActive(flat == current);
             open.gameObject.SetActive(open == current);
             closed.gameObject.SetActive(closed == current);
+            if (guided != null) guided.gameObject.SetActive(guided == current);
             if (current != null) Punch(current);
         }
 

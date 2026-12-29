@@ -6,10 +6,15 @@ using UnityEngine;
 
 namespace PyroCrafter.Pyrotechnics
 {
-    /// <summary>A finished firework the player can carry, throw, and light in the test yard.</summary>
+    /// <summary>
+    /// A finished firework the player can carry and light in the test yard. Small ones can also be lit in the hand and thrown;
+    /// those that fly have to be standing.
+    /// </summary>
     public sealed class FireworkItem : CarryableProp, IIgnitable, IThrowable
     {
         private const float ThrowSpin = 6f;
+        // Cosine of how much a rocket may lean and still count as standing.
+        private const float MinUpright = 0.9f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private GameTextSO texts;
@@ -17,6 +22,8 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Tooltip("What tells apart one, two and three chambers, in that order. " +
             "In a capsule, each one has a band per chamber, from the first to go off to the last.")]
         private GameObject[] chamberLooks = { };
+
+        [SerializeField, Tooltip("Seen only when it whistles. Optional.")] private GameObject whistleLook;
 
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
@@ -30,7 +37,9 @@ namespace PyroCrafter.Pyrotechnics
         // Whatever is burning has to stay at hand to be thrown, so nothing is put in front of it.
         public override bool IsStackable => !IsLit;
         public bool CanThrow => Recipe.Shell.IsThrowable;
-        public bool CanIgnite => !IsLit && (!IsHeld || CanThrow) && _testZone.Contains(transform.position);
+        public bool CanIgnite => !IsLit && IsReadyToLight && _testZone.Contains(transform.position);
+
+        private bool IsReadyToLight => IsHeld ? CanThrow : !Recipe.Shell.Flies || transform.up.y >= MinUpright;
 
         // Out of reach once lit: a burning fuse means stepping back, not picking it up.
         protected override int RestingLayer => IsLit ? GameLayers.Default : base.RestingLayer;
@@ -47,6 +56,7 @@ namespace PyroCrafter.Pyrotechnics
             _testZone = testZone;
             for (var i = 0; i < chamberLooks.Length; i++) chamberLooks[i].SetActive(i == recipe.Chambers.Count - 1);
             if (recipe.Shell.TakesColor) ShowColors();
+            if (whistleLook != null) whistleLook.SetActive(recipe.HasWhistle);
             SetStatus(status);
         }
 
@@ -69,12 +79,14 @@ namespace PyroCrafter.Pyrotechnics
             if (IsLit) return;
             if (!CanIgnite)
             {
-                EventBus.Publish(new NoticeRaised(texts.OnlyInYardNotice));
+                EventBus.Publish(new NoticeRaised(IsReadyToLight ? texts.OnlyInYardNotice : texts.NeedsStandNotice));
                 return;
             }
 
             IsLit = true;
             if (!IsHeld) gameObject.layer = RestingLayer;
+            // Nobody can knock it over while its fuse burns: it would take off sideways.
+            if (Recipe.Shell.Flies) Body.isKinematic = true;
             _testZone.StartTest(this);
         }
 
@@ -90,6 +102,12 @@ namespace PyroCrafter.Pyrotechnics
             Body.AddForce(velocity, ForceMode.VelocityChange);
             Body.AddTorque(spin, ForceMode.VelocityChange);
         }
+
+        /// <summary>Leaves whatever it was standing on. Its effect flies it from here.</summary>
+        public void TakeOff() => Release();
+
+        /// <summary>The next point of its flight.</summary>
+        public void MoveTo(Vector3 position, Quaternion rotation) => transform.SetPositionAndRotation(position, rotation);
 
         /// <summary>Sold or used up.</summary>
         public void Consume()

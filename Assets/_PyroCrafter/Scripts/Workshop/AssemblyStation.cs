@@ -8,10 +8,11 @@ using UnityEngine;
 
 namespace PyroCrafter.Workshop
 {
-    public enum AssemblyStep { Empty, Flat, Open, Sealed }
+    /// <summary>Their numbers are part of the save file. Guided is sealed and with its stick on: only what flies goes through it.</summary>
+    public enum AssemblyStep { Empty, Flat, Open, Sealed, Guided }
 
     /// <summary>
-    /// Builds a firework step by step: casing, open it up (cardboard is rolled), measures of powder and pigment, seal, fuse.
+    /// Builds a firework step by step: casing, open it up (cardboard is rolled), measures of powder and pigment, seal, stick if it flies, fuse.
     /// Each station works with one casing. With the right skill, separators split it into chambers that are loaded one
     /// after the other. It never judges the mix: an empty or overloaded one can be finished and fails later, when lit.
     /// </summary>
@@ -39,6 +40,7 @@ namespace PyroCrafter.Workshop
         public event Action<int> DoseAdded;
         public event Action SeparatorPlaced;
         public event Action Closed;
+        public event Action StickAttached;
         public event Action<FireworkItem> FuseAttached;
         public event Action Discarded;
         public event Action Restored;
@@ -52,6 +54,18 @@ namespace PyroCrafter.Workshop
         public IReadOnlyList<IReadOnlyList<ChemicalDose>> Chambers => _chambers;
 
         private List<ChemicalDose> CurrentChamber => _chambers[^1];
+        // Asked every frame while aiming with it, so no LINQ.
+        private bool HasWhistle
+        {
+            get
+            {
+                foreach (var chamber in _chambers)
+                    foreach (var dose in chamber)
+                        if (dose.Chemical.IsWhistle) return true;
+                return false;
+            }
+        }
+
         private int MaxChambers => session.Skills.MaxChambersOf(casing);
         private float HoldSeconds => holdSeconds * session.Skills.HoldTimeFactor;
 
@@ -61,6 +75,8 @@ namespace PyroCrafter.Workshop
             if (part != null && part.IsUnavailable) return Interaction.Blocked(part.UnavailableHint);
 
             var component = part != null ? part.Component : null;
+            if (component != null && !casing.Takes(component)) return Interaction.Blocked(texts.RefusalOf(component));
+
             var steps = texts.StepsOf(casing);
             switch (Step)
             {
@@ -72,8 +88,8 @@ namespace PyroCrafter.Workshop
                     return heldItem == null
                         ? Interaction.Hold(steps.open, HoldSeconds)
                         : Interaction.Blocked(steps.needsOpening);
-                case AssemblyStep.Open when component is ChemicalSO { IsPigment: true } && !casing.TakesColor:
-                    return Interaction.Blocked(texts.NoColorHint);
+                case AssemblyStep.Open when component is ChemicalSO { IsWhistle: true } && HasWhistle:
+                    return Interaction.Blocked(texts.AlreadyWhistlesHint);
                 case AssemblyStep.Open when component is ChemicalSO:
                     return DoseCount < casing.MaxPhysicalDoses
                         ? Interaction.Tap(texts.AddDoseLabel)
@@ -86,6 +102,10 @@ namespace PyroCrafter.Workshop
                     return heldItem == null
                         ? Interaction.Hold(steps.seal, HoldSeconds)
                         : Interaction.Blocked(steps.needsSealing);
+                case AssemblyStep.Sealed when casing.Stick != null:
+                    return component == casing.Stick
+                        ? Interaction.Tap(texts.AttachStickLabel)
+                        : Interaction.Blocked(texts.NeedsStickHint);
                 default:
                     return component is FuseSO
                         ? Interaction.Tap(texts.AttachFuseLabel)
@@ -115,6 +135,9 @@ namespace PyroCrafter.Workshop
                 case AssemblyStep.Open:
                     Seal();
                     return false;
+                case AssemblyStep.Sealed when casing.Stick != null:
+                    AttachStick(part);
+                    return true;
                 default:
                     AttachFuse(part);
                     return true;
@@ -123,14 +146,15 @@ namespace PyroCrafter.Workshop
 
         /// <summary>
         /// Takes apart whatever is on the station. Every measure goes back to its jar, and so do the separators
-        /// and the casing unless it was already sealed.
+        /// and the casing unless it was already sealed. The stick is only tied on, so it can always be used again.
         /// </summary>
         public void Discard()
         {
             if (Step == AssemblyStep.Empty) return;
             foreach (var chamber in _chambers)
                 foreach (var dose in chamber) session.Stock.Add(dose.Chemical, dose.Count);
-            if (Step != AssemblyStep.Sealed)
+            if (Step == AssemblyStep.Guided) session.Stock.Add(casing.Stick, 1);
+            if (Step is AssemblyStep.Flat or AssemblyStep.Open)
             {
                 session.Stock.Add(casing, 1);
                 if (_chambers.Count > 1) session.Stock.Add(casing.Separator, _chambers.Count - 1);
@@ -214,6 +238,14 @@ namespace PyroCrafter.Workshop
         {
             Step = AssemblyStep.Sealed;
             Closed?.Invoke();
+        }
+
+        private void AttachStick(CraftPart stick)
+        {
+            session.Stock.TryTake(stick.Component);
+            stick.ReturnToSupply();
+            Step = AssemblyStep.Guided;
+            StickAttached?.Invoke();
         }
 
         private void AttachFuse(CraftPart fuse)

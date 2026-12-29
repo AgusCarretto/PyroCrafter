@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: rockets
   displayName: "Ca\xF1itas"
-  description: Al cielo
+  description: 'Banco 3: suben y explotan en el cielo'
   branch: 0
   parent: {fileID: 11400000, guid: 2e14943e30a995549a7e7ae765dba321, type: 2}
-  cost: 1
-  isComingSoon: 1
+  cost: 3
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 7
+  amount: 1

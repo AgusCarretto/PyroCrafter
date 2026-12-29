@@ -11,7 +11,8 @@ namespace PyroCrafter.Economy
         [SerializeField] private GameSession session;
         [SerializeField, Tooltip("In the order they are unlocked.")] private StandShelf[] shelves = Array.Empty<StandShelf>();
         [SerializeField, Tooltip("Shown over what a customer has chosen.")] private Transform marker;
-        [SerializeField, Min(0f), Tooltip("From the middle of the firework, in metres.")] private float markerHeight = 0.1f;
+        [SerializeField, Min(0f), Tooltip("Over the top of the firework, in metres.")] private float markerGap = 0.055f;
+        [SerializeField, Min(0f), Tooltip("Over the board at most, so that it does not go into the one above.")] private float maxMarkerHeight = 0.275f;
 
         public IReadOnlyList<StandShelf> Shelves => shelves;
 
@@ -63,7 +64,10 @@ namespace PyroCrafter.Economy
         public void Mark(FireworkItem item)
         {
             marker.gameObject.SetActive(item != null);
-            if (item != null) marker.position = item.transform.position + Vector3.up * markerHeight;
+            if (item == null) return;
+            var spot = item.transform.parent.position;
+            var top = item.GetComponent<Collider>().bounds.max.y + markerGap;
+            marker.position = new Vector3(spot.x, Mathf.Min(top, spot.y + maxMarkerHeight), spot.z);
         }
 
         private void Refresh()

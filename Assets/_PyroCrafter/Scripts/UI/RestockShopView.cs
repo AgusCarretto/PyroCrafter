@@ -21,7 +21,7 @@ namespace PyroCrafter.UI
         [SerializeField] private TMP_Text balanceLabel;
         [SerializeField, Tooltip("Copied once per pack, in columns.")] private SupplyPackRow rowTemplate;
         [SerializeField, Min(0f)] private float rowSpacing = 90f;
-        [SerializeField, Min(1)] private int rowsPerColumn = 4;
+        [SerializeField, Min(1)] private int rowsPerColumn = 6;
         [SerializeField, Min(0f)] private float columnSpacing = 790f;
         [SerializeField] private Button emergencyButton;
         [SerializeField] private TMP_Text emergencyLabel;

@@ -8,6 +8,8 @@ namespace PyroCrafter.Core
     {
         private const int SampleRate = 44100;
         private const float Tau = Mathf.PI * 2f;
+        // Longer than any flight, so it is always cut by the explosion and never starts over.
+        private const float WhistleSeconds = 2.6f;
 
         /// <param name="time">Seconds since the start of the clip.</param>
         /// <param name="noise">White noise, from -1 to 1.</param>
@@ -27,6 +29,7 @@ namespace PyroCrafter.Core
             SoundId.Lighter => Render(sound, 0.28f, Lighter),
             SoundId.Approval => Render(sound, 1.1f, Approval),
             SoundId.LevelUp => Render(sound, 1.4f, LevelUp),
+            SoundId.Whistle => Render(sound, WhistleSeconds, Whistle),
             _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
         };
 
@@ -102,6 +105,15 @@ namespace PyroCrafter.Core
         // Starts lower and ends higher, so it stands out when it follows the fanfare.
         private static float LevelUp(float time, float noise, float previousNoise) =>
             0.4f * (Chime(time, 523f, 5f) + Chime(time - 0.18f, 784f, 5f) + Chime(time - 0.36f, 1047f, 3.5f));
+
+        // Keeps rising. The angle is the integral of the pitch: multiplying a changing pitch by the time would make it run away.
+        private static float Whistle(float time, float noise, float previousNoise)
+        {
+            const float start = 900f, octavesPerSecond = 0.95f, growth = octavesPerSecond * 0.6931472f;
+            var angle = Tau * start * (Mathf.Exp(growth * time) - 1f) / growth + 1.6f * Mathf.Sin(Tau * 13f * time);
+            var tone = 0.72f * Mathf.Sin(angle) + 0.2f * Mathf.Sin(2f * angle);
+            return 0.6f * Mathf.Clamp01(time * 12f) * (tone + 0.12f * (noise - previousNoise));
+        }
 
         // The second partial is out of tune on purpose: that is what makes it sound like metal.
         private static float Chime(float time, float pitch, float decay) => time < 0f ? 0f

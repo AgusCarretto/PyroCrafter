@@ -29,6 +29,7 @@ namespace PyroCrafter.Save
         [SerializeField, Tooltip("The first one is always there. It takes in whatever has no place of its own.")]
         private AssemblyStation[] stations;
         [SerializeField] private StandShelves shelves;
+        [SerializeField] private LaunchStand launchStand;
         [SerializeField] private PlayerInteractor player;
 
         private static string _folder;
@@ -97,6 +98,8 @@ namespace PyroCrafter.Save
                     shelves.TryPut(item, saved.shelf, saved.spot);
                 }
 
+            if (!string.IsNullOrEmpty(_loaded.launchStand) && catalog.ReadRecipe(_loaded.launchStand) is { } rocket)
+                launchStand.TryPut(StationOf(rocket.Shell).RestoreOnDesk(rocket));
             foreach (var signature in _loaded.hand)
                 if (catalog.ReadRecipe(signature) is { } recipe) player.TryHold(StationOf(recipe.Shell).RestoreOnDesk(recipe));
             foreach (var station in _loaded.stations) RestoreStation(station);
@@ -114,7 +117,7 @@ namespace PyroCrafter.Save
         // Anything the catalog no longer knows is left out, like with boxes and fireworks.
         private void RestoreStation(SavedStation saved)
         {
-            if (saved.step is < AssemblyStep.Flat or > AssemblyStep.Sealed || catalog.Find(saved.shellId) is not ShellSO shell)
+            if (saved.step is < AssemblyStep.Flat or > AssemblyStep.Guided || catalog.Find(saved.shellId) is not ShellSO shell)
                 return;
 
             var station = StationOf(shell);
@@ -172,6 +175,12 @@ namespace PyroCrafter.Save
                 if (firework.IsLit) continue;
                 // Written below, in order.
                 if (firework.IsHeld && IsInHand(firework)) continue;
+                if (launchStand.Rocket == firework)
+                {
+                    data.launchStand = firework.Recipe.RecipeSignature;
+                    continue;
+                }
+
                 if (shelves.TryLocate(firework, out var shelf, out var spot))
                 {
                     data.shelves.Add(new SavedShelfItem { shelf = shelf, spot = spot, signature = firework.Recipe.RecipeSignature });

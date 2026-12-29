@@ -17,7 +17,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Armado paso a paso
 
 - Se arma por pasos y medidas, nunca tirando piezas para que se junten solas:
-  poner cartón → mantener para enrollar → N dosis → (separador → N dosis) → mantener para cerrar → poner la mecha.
+  poner cartón → mantener para enrollar → N dosis → (separador → N dosis) → mantener para cerrar → (varilla guía) → poner la mecha.
 - Sin manos ni rigs: los objetos se mueven solos, con animaciones cortas de DOTween sobre el visual,
   nunca sobre el Rigidbody.
 - `AssemblyStation` tiene las reglas y un evento C# por paso; `AssemblyStationView` tiene lo visual.
@@ -25,17 +25,19 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   (`maxDoses + 2`). `MixValidity` (`Valid`, `Empty`, `Overloaded`) se deriva por cámara, y la falla ocurre al prenderlo.
 - `FireworkRecipe` = carcasa + lista ordenada de `Chamber` + mecha. Es `Valid` solo si todas lo son; si no, manda la
   primera que falla (`FailedChamber`).
-- `RecipeSignature`: `carcasa|cámara/cámara|mecha`. Dentro de una cámara no importa el orden de carga; el orden de las
+- `RecipeSignature`: `carcasa|cámara/cámara|mecha`, y `|varilla` al final solo si la carcasa lleva una. Dentro de una cámara no importa el orden de carga; el orden de las
   cámaras sí. Usa el `id` de cada asset: no cambiar un `id` ya publicado. Con 1 cámara es igual que antes de que existieran.
 - El separador (`SeparatorSO`) lo define la carcasa, y cuántas cámaras entran, el árbol (`SkillTreeService.MaxChambersOf(carcasa)`).
 - El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
-- Por ahora: cartón chico (fosforito) y cápsula plástica (bomba), pólvora negra, 3 pigmentos, separador y mecha corta.
+- Por ahora: cartón chico (fosforito), cápsula plástica (bomba) y tubo de vuelo (cañita); pólvora negra, 3 pigmentos, silbido,
+  separador, varilla guía y mecha corta.
 
 ## Segunda línea: bombas y Banco 2
 
 - Cada `AssemblyStation` trabaja con una sola carcasa (`casing`) y toma de ella los topes y los textos (`GameTextSO.StepsOf`).
-  La Mesa 1 es del fosforito; el Banco 2, de la cápsula. Una línea nueva es otra estación, no otra clase.
-- `ShellSO.Kind` distingue el tubo de la cápsula. Solo la cápsula acepta pigmentos (`TakesColor`).
+  La Mesa 1 es del fosforito; el Banco 2, de la cápsula; el Banco 3, de la cañita. Una línea nueva es otra estación, no otra clase.
+- `ShellSO.Kind` distingue el tubo, la cápsula y la cañita. `ShellSO.Takes` dice qué insumos acepta; lo demás se rechaza con aviso.
+  Los pigmentos van en cápsulas y cañitas (`TakesColor`).
 - Un pigmento es un `ChemicalSO` con `isPigment`: ocupa lugar como una dosis, pero no explota. Una cámara solo con pigmentos es `Empty`.
 - `ChemicalDose.MixColor` mezcla los pigmentos en proporción. Ese color sale en la punta, la explosión, las bandas y el montículo.
 - `PyroEffect`: antes de cada cámara de una cápsula, la fase `TipLight` ilumina la punta. Con 3 cámaras también crepita.
@@ -43,10 +45,24 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   en `Start`, porque Unity no agrupa en el static batching lo que está inactivo al cargar.
 - Se puede desbloquear desde cualquier lado: al abrirse, corre al jugador y a lo que haya quedado en el piso donde aparece.
 
+## Tercera línea: cañitas y Banco 3
+
+- La versión no se elige, sale de la receta: con más de una carga es *de lluvia* (C); si no, con silbido es *silbadora* (B), y si no, *tranqui* (A).
+  La de lluvia también silba si lleva el aditivo.
+- La varilla guía (`GuideStickSO`) la define la carcasa. Es un paso propio (`AssemblyStep.Guided`), entre cerrar y la mecha.
+- El silbido es un `ChemicalSO` con `isWhistle`: ocupa lugar, no explota ni da color, y alcanza con una dosis por cañita.
+- No se enciende ni se lanza en la mano (`ShellSO.Flies`): va en el `LaunchStand` del patio o parada en el piso de `TestZone`.
+  El soporte es solo un lugar donde apoyarla: quien decide si se puede prender es `FireworkItem`.
+- `PyroEffect` maneja las fases (`Launch`, `Flight`) y `RocketFlight`, cómo sube y se ve. Altura, duración y partículas de cada versión están ahí.
+- Con una cámara mala, cualquiera sea, falla en el piso y nunca despega. Si despega, ya cuenta: siempre se abre sobre el patio.
+- La lluvia es opaca y fina a propósito: transparente, pintaría medio cielo varias veces por frame.
+- El Banco 3 está en la misma ampliación, contra la pared del fondo, con su propio `WorkshopExpansion` (habilidad `rockets`).
+
 ## Encendido y prueba
 
 - `Ignite` solo prende un `FireworkItem` dentro de `TestZone` (el patio): apoyado, o en la mano si su carcasa es
-  arrojable (`isThrowable`). Afuera, avisa con `NoticeRaised`. `IIgnitable.Ignite()` no sabe quién lo prende.
+  arrojable (`isThrowable`). Una cañita, además, tiene que estar parada. Afuera, avisa con `NoticeRaised`.
+  `IIgnitable.Ignite()` no sabe quién lo prende.
 - `Lighter` anima el encendedor y recién prende cuando hay llama. Soltar o lanzar antes lo cancela.
 - Cadena: `TestZone` → `PyroEffect` (del pool) → `FireworkTested` → `GameSession` aprueba y paga
   → `FireworkRewarded`, `RecipeApproved`, `WalletChanged` y `ProgressChanged` para la UI, o `NoticeRaised` si falló.
@@ -65,6 +81,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los nodos están en `Data/Skills` y su lista, con los padres antes que los hijos, en `Data/Config/SkillTree`. La vista se arma sola con eso.
 - Un insumo que depende de una habilidad lo dice en `requiredSkill`: hasta entonces no se compra ni se usa.
 - La UI no decide: pide con `SkillRequested` y escucha `SkillStatusChanged`.
+- Atajos de desarrollo (`[DEV] +5 SP` y `[DEV] +$100` en el árbol): todo lo suyo va dentro de `#if UNITY_EDITOR || DEVELOPMENT_BUILD`,
+  incluidos los textos, y usa los servicios reales con `DevGrantRequested`. `DevToolsTests` falla si algo queda afuera.
 
 ## Día y noche
 
@@ -82,7 +100,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Puesto y clientes
 
 - `StandController` tiene las reglas y es el único que vende: `TrySell` consulta `ProductRegistry` y paga `FireworkRecipe.SalePrice`
-  (valor de la carcasa + cada separador + cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
+  (carcasa + varilla + `stageValue` por cada cámara extra + cada separador + cada dosis). Quién atiende lo decide su `IStandOperator`; un empleado se enchufa
   con `stand.Operator`, y `null` le devuelve el puesto al jugador.
 - El aviso de rechazo es el mismo para sin probar, vacío y sobrecargado, para no delatar al vacío. Los estantes usan el mismo.
 - Estantes: `StandShelf` guarda uno por lugar y solo acepta `ApprovedForSale`. Un lugar está ocupado mientras el fosforito sea su hijo,
@@ -125,16 +143,18 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
   el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
 - Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
-- Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
+- Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Versión 5: `launchStand`, lo que quedó en el soporte. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
 - También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
   a medio armar en la mesa. Uno encendido no se guarda.
+- En los tests, `GameObject.Find` con una ruta también devuelve objetos inactivos: mirar `activeInHierarchy`.
 - Los tests abren la escena con `TestScene.LoadNewGame()`, que usa otra carpeta: nunca tocar la partida del jugador.
 
 ## Controles
 
 - `Interact` = `E` o clic izquierdo, siempre equivalentes. `Ignite` = `F`. `ToggleRecipeBook` = `R`.
   `Pause` = `Esc`. `QuickSave` = `F5`. `Throw` = clic derecho. `Drop` = `G`. `ToggleSkillTree` = `Tab`.
+- Páginas del libro, solo mientras está abierto: `1` y `2` para las guías, `3` y `4` para las aprobadas.
 - `Esc` cierra primero la pantalla abierta. `Tab` no abre el árbol sobre otra pantalla.
 - `IInteractable.GetInteraction` se consulta por frame: no puede generar allocations.
 
@@ -196,6 +216,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 - uGUI + TextMeshPro. No usar UI Toolkit en el juego.
 - Código en inglés; comentarios breves que expliquen el porqué.
+- Un texto que puede crecer sin límite va en un `PagedText`; `RecipePages.Split` arma las páginas de recetas aprobadas. Nunca "y N más".
 - Textos del jugador en español, siempre desde `GameTextSO`. Excepción: los nombres de componentes y los pasos
   de cada `RecipeGuideSO` viven en su propio asset.
 
@@ -220,7 +241,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - **Productos por etapas**, con 3 versiones por etapa al inicio:
   1. **Fosforito:** 1, 2 o 3 explosiones, en la Mesa 1. Hecho.
   2. **Bomba:** plástico y una luz de color en la punta antes de explotar. 3 versiones, en el Banco 2. Hecho.
-  3. **Cañita voladora:** A tranqui, B silbadora y C lluvia en el cielo. Estación nueva.
+  3. **Cañita voladora:** A tranqui, B silbadora y C lluvia en el cielo, en el Banco 3. Hecho.
   4. Más adelante, volcanes y tortas.
 - **Árbol de habilidades** visto desde arriba, en `Tab`, con 3 ramas:
   - *Productos/Taller.*

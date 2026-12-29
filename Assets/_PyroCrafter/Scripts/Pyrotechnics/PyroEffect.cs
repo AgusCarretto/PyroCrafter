@@ -8,8 +8,9 @@ namespace PyroCrafter.Pyrotechnics
 {
     /// <summary>
     /// Everything seen and heard from the moment a fuse is lit until the last spark, one explosion per chamber.
-    /// Casings that take colour also light up their tip before each one, with the colour that is coming.
+    /// Capsules also light up their tip before each one, with the colour that is coming.
     /// The chain stops at the first bad chamber, and also in the hand: nothing is left to hold.
+    /// A rocket goes off once, up in the sky. With a bad chamber it never leaves the ground.
     /// Pooled and separate from the firework, because it outlives it.
     /// </summary>
     public sealed class PyroEffect : MonoBehaviour
@@ -24,9 +25,12 @@ namespace PyroCrafter.Pyrotechnics
         // How fast an overloaded fuse stutters, in changes per second.
         private const float StutterRate = 14f;
 
+        // Much higher than this it could hardly be heard from the ground.
+        private const float MaxSoundHeight = 3f;
+
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        private enum Phase { Fuse, TipLight, BetweenBursts, Fading }
+        private enum Phase { Fuse, TipLight, BetweenBursts, Launch, Flight, Fading }
 
         /// <summary>How a chamber goes off, depending on how well it was loaded.</summary>
         [Serializable]
@@ -59,7 +63,7 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("In a random direction, in m/s.")] private float sidewaysSpeed = 0.9f;
         [SerializeField, Min(0f), Tooltip("In radians per second.")] private float spinSpeed = 14f;
 
-        [Header("Casings that take colour")]
+        [Header("Capsules")]
         [SerializeField, Tooltip("Halo around the tip, before each explosion.")] private ParticleSystem tipGlow;
         [SerializeField] private ParticleSystem tipSparks;
         [SerializeField, Tooltip("Late flashes around the explosion. It times them by itself.")] private ParticleSystem crackle;
@@ -68,6 +72,15 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("Of the explosion, against the one of a tube with the same load.")] private float capsuleStrength = 1.2f;
         [SerializeField, Min(1), Tooltip("With this many chambers it also crackles.")] private int crackleFrom = 3;
         [SerializeField, Min(0f), Tooltip("Extra strength of those that crackle.")] private float crackleStrength = 1.2f;
+
+        [Header("Rockets")]
+        [SerializeField] private RocketFlight flight;
+        [SerializeField, Range(0f, 1f)] private float whistleVolume = 0.45f;
+        [SerializeField, Min(0f), Tooltip("Of the hiss of those that do not whistle.")] private float climbPitch = 1.5f;
+        [SerializeField, Min(0f), Tooltip("The light is far from everything up there, so it needs more of both.")] private float skyFlashIntensity = 60f;
+        [SerializeField, Min(0f)] private float skyFlashRange = 16f;
+        [SerializeField, Min(0f), Tooltip("Metres across.")] private float skyGlowSize = 5f;
+        [SerializeField, Min(0f), Tooltip("Against the one on the ground. As big as this, it would look like a solid ball.")] private float skyGlowStrength = 0.3f;
 
         [Header("Outcomes")]
         [SerializeField] private Outcome valid = new()
@@ -110,6 +123,9 @@ namespace PyroCrafter.Pyrotechnics
         private float _hissPitch;
         private float _fuseSeconds;
         private float _flashPeak;
+        private float _flashRange;
+        private float _soundCeiling;
+        private float _linger;
         private float _elapsed;
         private bool _isStuttering;
 
@@ -124,6 +140,7 @@ namespace PyroCrafter.Pyrotechnics
             _crackleRenderer = crackle.GetComponent<ParticleSystemRenderer>();
             _tint = new MaterialPropertyBlock();
             _flashColor = flash.color;
+            _flashRange = flash.range;
             _tipRate = tipSparks.emission.rateOverTime.constant;
             _fuseRate = fuseSparks.emission.rateOverTime.constant;
         }
@@ -136,28 +153,40 @@ namespace PyroCrafter.Pyrotechnics
             _sounds = sounds;
             _finished = finished;
 
-            // The fuse only reaches the first chamber, so it cannot give away the others.
-            var first = firework.Recipe.Chambers[0].Validity;
+            // The fuse only reaches the first chamber, so it cannot give away the others. Those of a rocket go off as one,
+            // so there it is the first bad one that decides.
+            var recipe = firework.Recipe;
+            _chamber = recipe.Shell.Flies ? Mathf.Max(0, recipe.FailedChamber) : 0;
+            var first = recipe.Chambers[_chamber].Validity;
             _isStuttering = first == MixValidity.Overloaded;
             _fuseSeconds = firework.Recipe.Fuse.BurnSeconds * OutcomeOf(first).fuseShare;
             _place = BurstPlace.TestYard;
-            _chamber = 0;
             _phase = Phase.Fuse;
             _elapsed = 0f;
+            _linger = lingerSeconds;
+            _soundCeiling = firework.transform.position.y + MaxSoundHeight;
 
             flash.enabled = false;
             flash.color = _flashColor;
+            flash.range = _flashRange;
             _flashPeak = 0f;
             SetFuseRate(_fuseRate);
             transform.position = firework.FuseTip.position;
-            StartHiss();
+            StartLoop(SoundId.FuseHiss, HissVolume);
             fuseSparks.Play();
         }
 
-        private void StartHiss()
+        private void StartLoop(SoundId sound, float volume)
         {
-            _hiss = _sounds.PlayLoop(SoundId.FuseHiss, transform.position, HissVolume);
+            _hiss = _sounds.PlayLoop(sound, transform.position, volume);
             _hissPitch = _hiss.pitch;
+        }
+
+        private void StopLoop()
+        {
+            if (_hiss == null) return;
+            _sounds.StopLoop(_hiss);
+            _hiss = null;
         }
 
         private void Update()
@@ -175,9 +204,17 @@ namespace PyroCrafter.Pyrotechnics
                     FadeFlash();
                     if (_elapsed >= chamberDelay) Burst();
                     break;
+                case Phase.Launch:
+                    if (_elapsed >= flight.LaunchDelay) LiftOff();
+                    break;
+                case Phase.Flight:
+                    var isClimbing = flight.Climb(Time.deltaTime);
+                    FollowFuse();
+                    if (!isClimbing) OpenInTheSky();
+                    break;
                 default:
                     FadeFlash();
-                    if (_elapsed >= lingerSeconds) _finished(this);
+                    if (_elapsed >= _linger) _finished(this);
                     break;
             }
         }
@@ -195,6 +232,7 @@ namespace PyroCrafter.Pyrotechnics
             {
                 fuseSparks.Stop();
                 if (HasTipLight) StartTipLight();
+                else if (_firework.Recipe is { Shell: { Flies: true }, Validity: MixValidity.Valid }) StartLaunch();
                 else Burst();
                 return;
             }
@@ -210,7 +248,7 @@ namespace PyroCrafter.Pyrotechnics
         private Chamber Current => _firework.Recipe.Chambers[_chamber];
 
         // Pigments burn with or without powder. With nothing at all in the chamber, there is nothing to light.
-        private bool HasTipLight => _firework.Recipe.Shell.TakesColor && Current.TotalDoses > 0;
+        private bool HasTipLight => _firework.Recipe.Shell.LightsTip && Current.TotalDoses > 0;
 
         private void StartTipLight()
         {
@@ -223,7 +261,7 @@ namespace PyroCrafter.Pyrotechnics
             _tint.SetColor(BaseColorId, Current.LightColor);
             _tipGlowRenderer.SetPropertyBlock(_tint);
             _tipSparksRenderer.SetPropertyBlock(_tint);
-            if (_hiss == null) StartHiss();
+            if (_hiss == null) StartLoop(SoundId.FuseHiss, HissVolume);
             FollowFuse();
             tipGlow.Play();
             tipSparks.Play();
@@ -256,20 +294,70 @@ namespace PyroCrafter.Pyrotechnics
             flash.intensity = light;
         }
 
-        private void Burst()
+        // The push builds up while it is still on the ground.
+        private void StartLaunch()
         {
-            if (_hiss != null)
+            _phase = Phase.Launch;
+            _elapsed = 0f;
+            _hiss.pitch = _hissPitch * climbPitch;
+            flight.Prime(_firework);
+        }
+
+        private void LiftOff()
+        {
+            _phase = Phase.Flight;
+            // From here on nothing can take it out of the yard, so this is where it counts.
+            _place = _testZone.PlaceOf(_firework);
+            if (_firework.Recipe.HasWhistle)
             {
-                _sounds.StopLoop(_hiss);
-                _hiss = null;
+                StopLoop();
+                StartLoop(SoundId.Whistle, whistleVolume);
             }
 
+            flight.LiftOff(_testZone.Middle);
+        }
+
+        private void OpenInTheSky()
+        {
+            StopLoop();
+            transform.position = _firework.transform.position;
+            _elapsed = 0f;
+            _linger = flight.LingerSeconds;
+            flight.Open();
+
+            var color = MainColor(_firework.Recipe);
+            _tint.SetColor(BaseColorId, color * skyGlowStrength);
+            _glowRenderer.SetPropertyBlock(_tint);
+            var halo = glow.main;
+            halo.startSize = skyGlowSize;
+            glow.Emit(1);
+            _sounds.PlayOnce(valid.sound, SoundPoint, 1f);
+
+            _flashPeak = skyFlashIntensity;
+            flash.range = skyFlashRange;
+            flash.color = color / color.maxColorComponent;
+            flash.intensity = _flashPeak;
+            flash.enabled = true;
+            Finish(_firework.Recipe);
+        }
+
+        // Of the first chamber with pigment, which is what is seen first.
+        private static Color MainColor(FireworkRecipe recipe)
+        {
+            for (var i = 0; i < recipe.Chambers.Count; i++)
+                if (recipe.Chambers[i].HasPigment) return recipe.Chambers[i].LightColor;
+            return recipe.Chambers[0].LightColor;
+        }
+
+        private void Burst()
+        {
+            StopLoop();
             var recipe = _firework.Recipe;
             var chamber = Current;
             var outcome = OutcomeOf(chamber.Validity);
             var strength = 1f + strengthPerDose * Mathf.Max(0, chamber.TotalDoses - 1);
-            var crackles = recipe.Shell.TakesColor && recipe.Chambers.Count >= crackleFrom && chamber.Validity == MixValidity.Valid;
-            if (recipe.Shell.TakesColor) strength *= capsuleStrength;
+            var crackles = recipe.Shell.LightsTip && recipe.Chambers.Count >= crackleFrom && chamber.Validity == MixValidity.Valid;
+            if (recipe.Shell.LightsTip) strength *= capsuleStrength;
             if (crackles) strength *= crackleStrength;
             transform.position = _firework.transform.position;
             _elapsed = 0f;
@@ -282,7 +370,7 @@ namespace PyroCrafter.Pyrotechnics
             _flashPeak = outcome.flashIntensity * strength;
             flash.enabled = _flashPeak > 0f;
             flash.intensity = _flashPeak;
-            if (recipe.Shell.TakesColor) flash.color = chamber.HasPigment ? _tipColor : _flashColor;
+            flash.color = chamber.HasPigment ? chamber.LightColor / chamber.LightColor.maxColorComponent : _flashColor;
 
             // A single explosion out of place is enough for the whole firework not to count.
             var place = _testZone.PlaceOf(_firework);
@@ -298,6 +386,11 @@ namespace PyroCrafter.Pyrotechnics
                 return;
             }
 
+            Finish(recipe);
+        }
+
+        private void Finish(FireworkRecipe recipe)
+        {
             // Published first so whoever reacts still finds the firework in the world.
             EventBus.Publish(new FireworkTested(recipe, transform.position, _place));
             Destroy(_firework.gameObject);
@@ -358,8 +451,10 @@ namespace PyroCrafter.Pyrotechnics
         private void FollowFuse()
         {
             transform.position = _firework.FuseTip.position;
-            _hiss.transform.position = transform.position;
+            _hiss.transform.position = SoundPoint;
         }
+
+        private Vector3 SoundPoint => new(transform.position.x, Mathf.Min(transform.position.y, _soundCeiling), transform.position.z);
 
         private void SetFuseRate(float rate)
         {

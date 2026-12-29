@@ -19,6 +19,7 @@ MonoBehaviour:
     fullest: 45
   - lightest: 55
     fullest: 80
+  whistleXpFactor: 1.6
   firstApprovalXpMultiplier: 5
   saleXpFraction: 0.25
   validDetonationCashFraction: 0.5

@@ -56,7 +56,7 @@ namespace PyroCrafter.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             foreach (var folder in new[] { "Scenes/Neighborhood", "Data/Config", "Data/Chemicals", "Data/Fuses",
-                         "Data/Shells", "Data/Separators", "Data/Skills", "Data/Packs", "Data/Guides", "Art/Materials", "Art/Textures", "Art/Meshes", "Prefabs", "Settings" })
+                         "Data/Shells", "Data/Separators", "Data/Sticks", "Data/Skills", "Data/Packs", "Data/Guides", "Art/Materials", "Art/Textures", "Art/Meshes", "Prefabs", "Settings" })
                 Directory.CreateDirectory($"{Root}/{folder}");
             AssetDatabase.Refresh();
             ArtMeshes.Forget();
@@ -90,14 +90,19 @@ namespace PyroCrafter.Editor
             var sounds = systems.GetComponentInChildren<AudioService>();
             var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
             guides.Add(BuildAnnex(annex, annexOpen, texts, session, testZone, sounds));
+            guides.Add(BuildThirdBench(annex, annexOpen, texts, session, testZone, sounds));
+            var launchStand = BuildLaunchStand(Group("Launch Stand", root), texts);
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
             BuildStand(Group("Stand", root), root, standLights.transform, texts, session, sounds);
             BakeNavMesh(Group("Sidewalk NavMesh", root));
-            BuildExpansion(annex, session, BuildPlayer(root, texts, session, sounds));
-            BuildSaving(systems, texts, session, cycle, delivery, root);
+            var player = BuildPlayer(root, texts, session, sounds);
+            BuildExpansion(annex, session, player);
+            BuildThirdBenchExpansion(annex, session, player);
+            BuildSaving(systems, texts, session, cycle, delivery, launchStand, root);
             BuildHud(root, texts, guides, shopConfig);
-            foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Annex/Closed", "Annex/Open/Room", "Annex/Open/Details" })
+            foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Launch Stand",
+                         "Annex/Closed", "Annex/Crates", "Annex/Open/Room", "Annex/Open/Details", "Annex/Open/Bench 3/Details" })
                 MarkFixed(root.Find(group));
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -111,7 +116,10 @@ namespace PyroCrafter.Editor
             var session = Group("Game Session", parent).gameObject.AddComponent<GameSession>();
             var so = new SerializedObject(session);
             Assign(so, "texts", texts);
-            Assign(so, "progressionConfig", LoadOrCreate<ProgressionConfigSO>($"{Root}/Data/Config/ProgressionConfig.asset"));
+            var progression = LoadOrCreate<ProgressionConfigSO>($"{Root}/Data/Config/ProgressionConfig.asset");
+            // Writes the defaults of any value added since the asset was created.
+            EditorUtility.SetDirty(progression);
+            Assign(so, "progressionConfig", progression);
             Assign(so, "skillTree", CreateSkillTree());
             so.ApplyModifiedPropertiesWithoutUndo();
             return session;
@@ -131,7 +139,11 @@ namespace PyroCrafter.Editor
                 SkillEffect.CapsuleChambers, 2f);
             var bombsThrice = Skill("Bombs3", "bombs_3", "Bomba triple", "3 etapas, más fuertes y con crepitar", SkillBranch.Products, bombsTwice, 3,
                 SkillEffect.CapsuleChambers, 3f);
-            var rockets = Soon("Rockets", "rockets", "Cañitas", "Al cielo", SkillBranch.Products, bombs);
+            var rockets = Released("Rockets", "rockets", "Cañitas", "Banco 3: suben y explotan en el cielo", SkillBranch.Products, bombs, 3,
+                SkillEffect.RocketChambers, 1f);
+            var rocketsWhistle = Skill("RocketsWhistle", "rockets_whistle", "Cañita silbadora", "Aditivo de silbido para la subida", SkillBranch.Products, rockets, 3);
+            var rocketsRain = Skill("RocketsRain", "rockets_rain", "Cañita de lluvia", "2 cámaras: más alto y con lluvia", SkillBranch.Products, rockets, 4,
+                SkillEffect.RocketChambers, 2f);
             var hands = Skill("QuickHands", "quick_hands", "Manos rápidas", "Enrollar y cerrar, más rápido", SkillBranch.Shop, null, 1,
                 SkillEffect.HoldTime, 0.5f);
             var shelves = Released("Shelves", "shelves", "Estantes", "6 lugares junto al puesto", SkillBranch.Shop, hands, 1, SkillEffect.Shelves, 1f);
@@ -148,7 +160,7 @@ namespace PyroCrafter.Editor
             // They also hold bombs now.
             Reword(carry, "2 fosforitos en la mano", "2 productos en la mano");
             Reword(carryThree, "3 fosforitos en la mano", "3 productos en la mano");
-            var nodes = new[] { single, twice, thrice, bombs, bombsTwice, bombsThrice, rockets, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
+            var nodes = new[] { single, twice, thrice, bombs, bombsTwice, bombsThrice, rockets, rocketsWhistle, rocketsRain, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
             // Always rewritten: a skill missing from it could not be unlocked nor loaded back.
             var tree = LoadOrCreate<SkillTreeSO>($"{Root}/Data/Config/SkillTree.asset");
             Set(tree, "nodes", list =>
@@ -227,6 +239,7 @@ namespace PyroCrafter.Editor
             Assign(so, "sounds", sounds);
             var effect = LoadOrCreatePrefab("PyroEffect", CreatePyroEffect, "Glow");
             AddColorLightIfMissing(effect);
+            AddFlightIfMissing(effect);
             Assign(so, "effectPrefab", effect.GetComponent<PyroEffect>());
             so.ApplyModifiedPropertiesWithoutUndo();
             BuildAftermath(Group("Aftermath", parent));
@@ -724,10 +737,10 @@ namespace PyroCrafter.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>What a casing looks like on its station, step by step. Only one of the first three is seen at a time.</summary>
+        /// <summary>What a casing looks like on its station, step by step. Only one of the first four is seen at a time, and only what flies has the last.</summary>
         private sealed class StationShape
         {
-            public Transform Flat, Open, Closed, Separator;
+            public Transform Flat, Open, Closed, Guided, Separator;
             public Renderer Powder;
             public GameObject[] Rings;
             public float MoundPerDose;
@@ -774,6 +787,7 @@ namespace PyroCrafter.Editor
             Assign(view, "flat", pieces.Flat);
             Assign(view, "open", pieces.Open);
             Assign(view, "closed", pieces.Closed);
+            Assign(view, "guided", pieces.Guided);
             Assign(view, "powder", pieces.Powder);
             Assign(view, "separator", pieces.Separator);
             AssignAll(view, "chamberRings", pieces.Rings);
@@ -848,7 +862,7 @@ namespace PyroCrafter.Editor
                 Decoration(Box("Rim", tray, new Vector3(0f, 0.014f, side * 0.097f), new Vector3(0.16f, 0.028f, 0.006f), metal));
             }
 
-            WorldText("Label", tray, tray.position + Vector3.up * 0.012f, 0f, new Vector2(0.15f, 0.05f),
+            WorldText("Label", tray, tray.position + Vector3.up * 0.012f, tray.eulerAngles.y, new Vector2(0.15f, 0.05f),
                 texts.DiscardTrayLabel, 0.24f, new Color(0.13f, 0.12f, 0.12f));
 
             var so = new SerializedObject(tray.gameObject.AddComponent<DiscardTray>());
@@ -941,7 +955,10 @@ namespace PyroCrafter.Editor
                 Pack("CapsulePack", "Cápsulas plásticas", Load<ShellSO>("Shells/PlasticCapsule"), 10, 40),
                 Pack("RedPigmentPack", "Pigmento rojo", Load<ChemicalSO>("Chemicals/PigmentRed"), 10, 15),
                 Pack("GreenPigmentPack", "Pigmento verde", Load<ChemicalSO>("Chemicals/PigmentGreen"), 10, 15),
-                Pack("BluePigmentPack", "Pigmento azul", Load<ChemicalSO>("Chemicals/PigmentBlue"), 10, 15)
+                Pack("BluePigmentPack", "Pigmento azul", Load<ChemicalSO>("Chemicals/PigmentBlue"), 10, 15),
+                Pack("RocketTubePack", "Tubos de vuelo", Load<ShellSO>("Shells/RocketTube"), 10, 120),
+                Pack("GuideStickPack", "Varillas guía", Load<GuideStickSO>("Sticks/GuideStick"), 10, 15),
+                Pack("WhistleMixPack", "Aditivo de silbido", Load<ChemicalSO>("Chemicals/WhistleMix"), 10, 60)
             };
             var config = LoadOrCreate<ShopConfigSO>($"{Root}/Data/Config/ShopConfig.asset", so =>
             {
@@ -1016,7 +1033,7 @@ namespace PyroCrafter.Editor
         }
 
         private static void BuildSaving(Transform parent, GameTextSO texts, GameSession session, DayNightCycleManager cycle,
-            DeliveryPoint delivery, Transform root)
+            DeliveryPoint delivery, LaunchStand launchStand, Transform root)
         {
             // Always rewritten: a material missing from it could not be loaded back.
             var catalog = LoadOrCreate<ComponentCatalogSO>($"{Root}/Data/Config/ComponentCatalog.asset");
@@ -1039,7 +1056,8 @@ namespace PyroCrafter.Editor
             Assign(so, "session", session);
             Assign(so, "cycle", cycle);
             Assign(so, "delivery", delivery);
-            AssignAll(so, "stations", new[] { "Workshop", "Annex" }.Select(group => root.Find(group).GetComponentInChildren<AssemblyStation>(true)).ToArray());
+            AssignAll(so, "stations", new[] { "Workshop", "Annex" }.SelectMany(group => root.Find(group).GetComponentsInChildren<AssemblyStation>(true)).ToArray());
+            Assign(so, "launchStand", launchStand);
             Assign(so, "shelves", root.GetComponentInChildren<StandShelves>());
             Assign(so, "player", root.GetComponentInChildren<PlayerInteractor>());
             so.ApplyModifiedPropertiesWithoutUndo();

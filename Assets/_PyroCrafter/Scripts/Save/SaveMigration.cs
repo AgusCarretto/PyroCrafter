@@ -51,6 +51,8 @@ namespace PyroCrafter.Save
             // Version 3 added the shelves and the hand. Before, what was held was written as a loose firework, which still works.
             if (data.version == 2) data.version = 3;
             if (data.version == 3) FromThreeToFour(data, desk);
+            // Version 5 added the step of the stick and the launch stand. Nothing older has either, and the third bench starts untouched.
+            if (data.version == 4) data.version = 5;
         }
 
         // The second bench and its materials need nothing: until it is unlocked, they count as never touched.

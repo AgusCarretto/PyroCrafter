@@ -59,8 +59,23 @@ namespace PyroCrafter.Data
             needsCasing = "Primero poné una cápsula", needsOpening = "Abrí la cápsula con la mano vacía",
             needsSealing = "Cerrá la cápsula con la mano vacía", full = "No entra más en la cápsula"
         };
-        [SerializeField] private string noColorHint = "El color va en las cápsulas, en el Banco 2";
+        [SerializeField] private string noColorHint = "El color va en el Banco 2 o en el Banco 3";
         [SerializeField] private string secondBenchSign = "Banco 2";
+
+        [Header("Workshop: rockets")]
+        [SerializeField] private StepTexts rocketSteps = new()
+        {
+            place = "Poner el tubo de vuelo", open = "Abrir el tubo", seal = "Cerrar el tubo",
+            needsCasing = "Primero poné un tubo de vuelo", needsOpening = "Abrí el tubo con la mano vacía",
+            needsSealing = "Cerrá el tubo con la mano vacía", full = "No entra más en el tubo"
+        };
+        [SerializeField] private string attachStickLabel = "Colocar la varilla guía";
+        [SerializeField] private string needsStickHint = "Falta la varilla guía";
+        [SerializeField] private string rocketOnlyHint = "Eso es para las cañitas, en el Banco 3";
+        [SerializeField, Tooltip("When a second measure would do nothing.")] private string alreadyWhistlesHint = "Con una dosis ya silba";
+        [SerializeField, Tooltip("Plain, with whistle and with rain. {0} = product")] private string[] rocketVersions =
+            { "{0} tranqui", "{0} silbadora", "{0} de lluvia" };
+        [SerializeField] private string thirdBenchSign = "Banco 3";
 
         [Header("Workshop: names and labels")]
         [SerializeField, Tooltip("{0} = powder")] private string jarName = "frasco de {0}";
@@ -78,6 +93,10 @@ namespace PyroCrafter.Data
 
         [Header("Test yard")]
         [SerializeField] private string onlyInYardNotice = "Solo se enciende en el patio";
+        [SerializeField, Tooltip("For rockets: held, or lying on the ground.")] private string needsStandNotice =
+            "En la mano no: ponela en el soporte o parada en el piso del patio";
+        [SerializeField] private string placeOnStandLabel = "Colocar en el soporte";
+        [SerializeField] private string standTakenHint = "Ya hay una cañita en el soporte";
         [SerializeField] private string burstInHandNotice = "¡Te reventó en la mano! Así no cuenta: lanzalo antes";
         [SerializeField] private string burstOutsideNotice = "Reventó fuera del patio: así no cuenta";
         [SerializeField, Tooltip("Before the reason, when there are several chambers. {0} = chamber")]
@@ -138,6 +157,7 @@ namespace PyroCrafter.Data
 
         [Header("Signs")]
         [SerializeField, TextArea] private string standSign = "Pirotecnia";
+        [SerializeField] private string launchStandSign = "Cañitas";
         [SerializeField, TextArea] private string yardSign = "Zona de prueba\n<size=60%>Acá sí se enciende</size>";
 
         [Header("Supplies ({0} = material)")]
@@ -183,8 +203,10 @@ namespace PyroCrafter.Data
         private string approvedMixedGroup = "{0} ({1})";
         [SerializeField, Tooltip("Same, for what takes pigments: each one goes by its letter. {0} = product, {1} = chambers")]
         private string approvedColorGroup = "{0} ({1})  ·  pólvora y colores";
-        [SerializeField, Tooltip("After the latest ones, when there are too many to show. {0} = how many are left out")]
-        private string moreApproved = "y {0} más";
+        [SerializeField, Tooltip("When a group goes on in the next page. {0} = product")] private string continuedGroup = "{0}  (sigue)";
+        [SerializeField, Tooltip("{0} = its key")] private string previousPage = "[{0}] Anterior";
+        [SerializeField, Tooltip("{0} = its key")] private string nextPage = "Siguiente [{0}]";
+        [SerializeField, Tooltip("{0} = page, {1} = how many there are")] private string pageNumber = "{0}/{1}";
         [SerializeField] private string oneChamber = "1 cámara";
         [SerializeField, Tooltip("{0} = chambers")] private string manyChambers = "{0} cámaras";
         [SerializeField, TextArea(4, 10)] private string bookTips =
@@ -208,8 +230,15 @@ namespace PyroCrafter.Data
         public string AttachFuseLabel => attachFuseLabel;
         public string DiscardLabel => discardLabel;
         public string RecipeBookLabel => recipeBookLabel;
-        public string NoColorHint => noColorHint;
         public string SecondBenchSign => secondBenchSign;
+        public string ThirdBenchSign => thirdBenchSign;
+        public string AttachStickLabel => attachStickLabel;
+        public string NeedsStickHint => needsStickHint;
+        public string AlreadyWhistlesHint => alreadyWhistlesHint;
+        public string NeedsStandNotice => needsStandNotice;
+        public string PlaceOnStandLabel => placeOnStandLabel;
+        public string StandTakenHint => standTakenHint;
+        public string LaunchStandSign => launchStandSign;
         public string NeedsFuseHint => needsFuseHint;
         public string NoMoreChambersHint => noMoreChambersHint;
         public string DiscardTrayLabel => discardTrayLabel;
@@ -256,11 +285,19 @@ namespace PyroCrafter.Data
         public string ResignationLetter => resignationLetter;
 
         /// <summary>Asked every frame: it only hands over texts that already exist.</summary>
-        public StepTexts StepsOf(ShellSO shell) => shell.Kind == ShellKind.Capsule ? capsuleSteps : new StepTexts
+        public StepTexts StepsOf(ShellSO shell) => shell.Kind switch
         {
-            place = placeCardboardLabel, open = rollLabel, seal = sealLabel,
-            needsCasing = needsCardboardHint, needsOpening = needsRollingHint, needsSealing = needsSealingHint, full = tubeFullHint
+            ShellKind.Capsule => capsuleSteps,
+            ShellKind.Rocket => rocketSteps,
+            _ => new StepTexts
+            {
+                place = placeCardboardLabel, open = rollLabel, seal = sealLabel,
+                needsCasing = needsCardboardHint, needsOpening = needsRollingHint, needsSealing = needsSealingHint, full = tubeFullHint
+            }
         };
+
+        /// <summary>Where a material goes, for a station whose casing does not take it.</summary>
+        public string RefusalOf(CraftComponentSO material) => material is ChemicalSO { IsPigment: true } ? noColorHint : rocketOnlyHint;
 
         public string FormatSale(int price) => string.Format(saleToast, FormatMoney(price));
         public string FormatGrab(string itemName) => string.Format(grabPrompt, itemName);
@@ -282,7 +319,10 @@ namespace PyroCrafter.Data
         public string FormatUntested(FireworkRecipe recipe) => string.Format(untestedProduct, FormatProduct(recipe));
         public string FormatApproved(FireworkRecipe recipe) =>
             string.Format(recipe.Shell.IsFeminine ? approvedFeminineProduct : approvedProduct, FormatProduct(recipe));
-        public string FormatMoreApproved(int count) => string.Format(moreApproved, count);
+        public string FormatContinuedGroup(FireworkRecipe recipe) => string.Format(continuedGroup, Capitalize(FormatProduct(recipe)));
+        public string FormatPreviousPage(string key) => string.Format(previousPage, key);
+        public string FormatNextPage(string key) => string.Format(nextPage, key);
+        public string FormatPageNumber(int page, int count) => string.Format(pageNumber, page, count);
         public string FormatApprovalReward(int xp, decimal money) => string.Format(approvalReward, xp, FormatMoney(money));
         public string FormatRepeatReward(int xp, decimal money) => string.Format(repeatReward, xp, FormatMoney(money));
         public string FormatLevelUp(int level, int points) => string.Format(points == 1 ? levelUp : levelUpMany, level, points);
@@ -317,9 +357,10 @@ namespace PyroCrafter.Data
 
         private static readonly NumberFormatInfo LocalNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
 
-        /// <summary>For example "fosforito doble".</summary>
-        public string FormatProduct(FireworkRecipe recipe) => string.Format(
-            productByChambers[Mathf.Min(recipe.Chambers.Count, productByChambers.Length) - 1], recipe.Shell.ProductName);
+        /// <summary>For example "fosforito doble" or "cañita silbadora".</summary>
+        public string FormatProduct(FireworkRecipe recipe) => string.Format(recipe.Shell.Flies
+            ? rocketVersions[recipe.Chambers.Count > 1 ? 2 : recipe.HasWhistle ? 1 : 0]
+            : productByChambers[Mathf.Min(recipe.Chambers.Count, productByChambers.Length) - 1], recipe.Shell.ProductName);
 
         /// <summary>Why a firework failed, naming the chamber if there are several.</summary>
         public string FormatFailure(FireworkRecipe recipe)
@@ -333,8 +374,9 @@ namespace PyroCrafter.Data
 
         /// <summary>For TMP's SetText, which fills in the numbers without building a string every minute.</summary>
         public string ClockFormat(bool isDay) => isDay ? dayClock : nightClock;
-        public string FormatGuideName(FireworkRecipe recipe) =>
-            Capitalize(string.Format(recipe.Shell.IsFeminine ? feminineGuideName : guideName, FormatProduct(recipe)));
+        public string FormatGuideName(FireworkRecipe recipe) => recipe.Shell.Flies
+            ? Capitalize(FormatProduct(recipe))
+            : Capitalize(string.Format(recipe.Shell.IsFeminine ? feminineGuideName : guideName, FormatProduct(recipe)));
         public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);
 
         /// <summary>For example "Cámara 1/2 · Carga: 2/3 · Pólvora negra x2". With a single chamber, it is not mentioned.</summary>
@@ -359,6 +401,7 @@ namespace PyroCrafter.Data
                     text.Append(" + ").AppendFormat(recipeDose, dose.Count, dose.Chemical.DisplayName);
             }
 
+            if (recipe.Shell.Stick != null) text.Append(" + ").Append(recipe.Shell.Stick.DisplayName);
             return text.Append(" + ").Append(recipe.Fuse.DisplayName).ToString();
         }
 
@@ -377,7 +420,7 @@ namespace PyroCrafter.Data
         }
 
         /// <summary>
-        /// For example "1+3", or "2 R1 + 1 A2" with pigments: first the powder, then each colour by its letter.
+        /// For example "1+3", or "2 R1 + 1 A2" with pigments: first the powder, then each of the others by its letter.
         /// The powders are named only when there are several.
         /// </summary>
         public static string FormatApprovedMix(FireworkRecipe recipe) => recipe.Shell.TakesColor
@@ -387,11 +430,11 @@ namespace PyroCrafter.Data
             : string.Join(" + ", recipe.Chambers.Select(chamber =>
                 string.Join(", ", chamber.Doses.Select(dose => $"{dose.Count} {dose.Chemical.DisplayName}"))));
 
-        private static string FormatStage(Chamber chamber) => string.Join(" ", chamber.Doses.Where(dose => dose.Chemical.IsPigment)
+        private static string FormatStage(Chamber chamber) => string.Join(" ", chamber.Doses.Where(dose => !dose.Chemical.Explodes)
             .OrderBy(dose => dose.Chemical.Symbol, StringComparer.Ordinal).Select(dose => $"{InColor(dose.Chemical)}{dose.Count}")
-            .Prepend(chamber.Doses.Where(dose => !dose.Chemical.IsPigment).Sum(dose => dose.Count).ToString()));
+            .Prepend(chamber.Doses.Where(dose => dose.Chemical.Explodes).Sum(dose => dose.Count).ToString()));
 
-        /// <summary>The letter of a pigment in its own colour, light enough to be read on the dark page.</summary>
+        /// <summary>The letter of a pigment, or of the whistle, in its own colour, light enough to be read on the dark page.</summary>
         public static string InColor(ChemicalSO pigment)
         {
             var color = pigment.SparkColor / Mathf.Max(0.01f, pigment.SparkColor.maxColorComponent);

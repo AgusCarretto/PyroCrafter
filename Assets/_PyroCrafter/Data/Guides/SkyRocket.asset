@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b8e8e2b0120ad4eafce2e72484e5d6, type: 3}
+  m_Name: SkyRocket
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.RecipeGuideSO
+  shell: {fileID: 11400000, guid: 50a7ffcfc96a7434e93e59fa741d8e1f, type: 2}
+  chambers:
+  - doses:
+    - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+      count: 2
+    - chemical: {fileID: 11400000, guid: 524a0df19f237e34e9393c7411cf4924, type: 2}
+      count: 2
+  fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
+  steps:
+  - "Desbloque\xE1 Ca\xF1itas con [Tab]: aparece el Banco 3, frente al Banco 2"
+  - "Pon\xE9 el tubo de vuelo y manten\xE9 para abrirlo"
+  - "Carg\xE1 p\xF3lvora y colores. Con 1 dosis de silbido, silba al subir"
+  - Con un separador y otra carga, termina en lluvia de color
+  - "Manten\xE9 para cerrarlo, coloc\xE1 la varilla gu\xEDa y despu\xE9s la mecha"
+  - 'Al patio: ponela en el soporte, o parada en el piso, y encendela. En la mano no se puede'

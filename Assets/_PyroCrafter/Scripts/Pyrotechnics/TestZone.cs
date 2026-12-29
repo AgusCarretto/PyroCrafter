@@ -22,6 +22,8 @@ namespace PyroCrafter.Pyrotechnics
         // and the matching exit event would never arrive.
         public bool Contains(Vector3 position) => area.bounds.Contains(position);
 
+        public Vector3 Middle => area.bounds.center;
+
         /// <summary>Where a firework is, for deciding whether its burst counts.</summary>
         public BurstPlace PlaceOf(FireworkItem firework) =>
             firework.IsHeld ? BurstPlace.InHand :

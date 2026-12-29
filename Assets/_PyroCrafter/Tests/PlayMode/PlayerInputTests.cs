@@ -1,10 +1,13 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using PyroCrafter.Core;
+using PyroCrafter.Data;
 using PyroCrafter.Economy;
 using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
+using PyroCrafter.UI;
 using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using UnityEngine;
@@ -81,6 +84,78 @@ namespace PyroCrafter.Tests
             yield return new WaitForSeconds(0.3f);
             Assert.Greater(Vector3.Distance(start, firework.transform.position), 0.8f, "flying");
         }
+
+        [UnityTest]
+        public IEnumerator Rocket_IsNeitherLitNorThrownFromTheHand_OnlyFromTheStand()
+        {
+            _bench.Unlock("penny_cracker_2", "penny_cracker_3", "bombs", "rockets");
+            var rocket = new Workbench(ShellKind.Rocket).Craft("PR");
+            var notices = new List<string>();
+            void Note(NoticeRaised notice) => notices.Add(notice.Text);
+            EventBus.Subscribe<NoticeRaised>(Note);
+            try
+            {
+                yield return TakeInTheYard(rocket);
+                StringAssert.DoesNotContain("Encender", _prompt);
+                StringAssert.DoesNotContain("Lanzar", _prompt);
+                yield return Press(Key.F);
+                yield return new WaitForSeconds(0.4f);
+                yield return RightClick();
+                Assert.IsTrue(rocket.IsHeld);
+                Assert.IsFalse(rocket.IsLit);
+                Assert.AreEqual(2, notices.Count);
+                foreach (var notice in notices) StringAssert.Contains("soporte", notice);
+            }
+            finally
+            {
+                EventBus.Unsubscribe<NoticeRaised>(Note);
+            }
+
+            var stand = Object.FindAnyObjectByType<LaunchStand>();
+            var top = stand.transform.position + new Vector3(0f, 0.3f, 0f);
+            yield return PlayerView.LookFrom(top + new Vector3(0f, 1.1f, 1.3f), top);
+            StringAssert.Contains("] Colocar en el soporte", _prompt);
+            yield return Press(Key.E);
+            Assert.AreSame(rocket, stand.Rocket);
+            // Still aiming at the stand, not at the rocket, which is much thinner.
+            StringAssert.Contains("[F] Encender", _prompt);
+            yield return Press(Key.F);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(rocket.IsLit);
+        }
+
+        [UnityTest]
+        public IEnumerator Book_TurnsEachSideWithItsOwnKeys()
+        {
+            yield return Press(Key.R);
+            var (guides, approved) = (Pages("Guides"), Pages("Approved"));
+            var bench = new Workbench();
+            for (var a = 1; a <= 3; a++)
+            for (var b = 1; b <= 3; b++)
+            for (var c = 1; c <= 3; c++)
+            for (var kind = 0; kind < 6; kind++)
+                EventBus.Publish(new RecipeApproved(Stack(bench, Enumerable.Repeat(new[] { a, b, c }, 1 + kind).SelectMany(doses => doses))));
+            Assert.Greater(approved.PageCount, 1);
+
+            yield return Press(Key.Digit2);
+            Assert.AreEqual((1, 0), (guides.Page, approved.Page));
+            yield return Press(Key.Digit4);
+            Assert.AreEqual((1, 1), (guides.Page, approved.Page));
+            yield return Press(Key.Digit1);
+            yield return Press(Key.Digit1);
+            Assert.AreEqual((0, 1), (guides.Page, approved.Page));
+            yield return Press(Key.Digit3);
+            Assert.AreEqual((0, 0), (guides.Page, approved.Page));
+
+            yield return Press(Key.R);
+            yield return Press(Key.Digit2);
+            Assert.AreEqual(0, guides.Page, "closed, it does not listen");
+
+            static PagedText Pages(string section) => GameObject.Find($"{section} Page").GetComponent<PagedText>();
+        }
+
+        private static FireworkRecipe Stack(Workbench bench, IEnumerable<int> doses) => new((ShellSO)bench.Casing.Component,
+            doses.Select(count => new[] { new ChemicalDose((ChemicalSO)bench.Jar.Component, count) }), (FuseSO)bench.Fuse.Component);
 
         [UnityTest]
         public IEnumerator BlowingUpInTheHand_LeavesItEmpty()

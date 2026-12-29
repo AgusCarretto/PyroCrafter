@@ -21,6 +21,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1003e572458572049b4010c7dd40a6bb, type: 2}
   - {fileID: 11400000, guid: 1b039dbe19f171e41928eb80895d7f1d, type: 2}
   - {fileID: 11400000, guid: 32882ea5150bc384f8e914cb50ef9f82, type: 2}
+  - {fileID: 11400000, guid: 3d5d4a236cc77d341be2a66dd66a80ef, type: 2}
+  - {fileID: 11400000, guid: 7af46f8e54d809946a7b37806f71fe5b, type: 2}
+  - {fileID: 11400000, guid: 0cc16a0f9c1a93747b183c0227b4f214, type: 2}
   emergencyPack:
   - component: {fileID: 11400000, guid: 02b154498ecf52c4e83a018a18d0b19a, type: 2}
     units: 2

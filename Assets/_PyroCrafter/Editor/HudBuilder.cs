@@ -43,6 +43,7 @@ namespace PyroCrafter.Editor
             Replace("holdPrompt", "[Mantené E] ", "[Mantené E / Clic] ");
             Replace("shelfHint", "Para exhibir fosforitos aprobados", "Para exhibir productos aprobados");
             Replace("needsFireworkHint", "Traé un fosforito aprobado", "Traé un producto aprobado");
+            Replace("noColorHint", "El color va en las cápsulas, en el Banco 2", "El color va en el Banco 2 o en el Banco 3");
             Replace("bookTips", "<size=130%><b>Probar y progresar</b></size>", "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>");
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -177,14 +178,14 @@ namespace PyroCrafter.Editor
 
         private static void BuildShopView(GameObject hud, GameTextSO texts, ShopConfigSO config)
         {
-            var panel = Card("Restock Shop", hud.transform, Middle, Vector2.zero, new Vector2(1660f, 720f), Board, 22f);
+            var panel = Card("Restock Shop", hud.transform, Middle, Vector2.zero, new Vector2(1660f, 880f), Board, 22f);
             var title = Title(panel.transform, 480f);
             var balance = Label("Balance", panel.transform, Vector2.one, new Vector2(-44f, -34f), new Vector2(340f, 52f), 30f, Cream, TextAlignmentOptions.Right);
 
             var row = Card("Pack Template", panel.transform, TopLeft, new Vector2(44f, -122f), new Vector2(778f, 78f), BoardLight);
             var icon = Icon("Icon", row.transform, LeftSide, new Vector2(20f, 0f), 34f, ArtShapes.Icon("Parcel"), Amber);
-            var packName = Label("Name", row.transform, LeftSide, new Vector2(70f, 0f), new Vector2(480f, 60f), 25f, Cream, TextAlignmentOptions.Left);
-            var (buy, buyText) = TextButton("Buy", row.transform, RightSide, new Vector2(-12f, 0f), new Vector2(212f, 54f), 22f);
+            var packName = Label("Name", row.transform, LeftSide, new Vector2(70f, 0f), new Vector2(446f, 60f), 23f, Cream, TextAlignmentOptions.Left);
+            var (buy, buyText) = TextButton("Buy", row.transform, RightSide, new Vector2(-12f, 0f), new Vector2(240f, 54f), 22f);
             var rowView = row.gameObject.AddComponent<SupplyPackRow>();
             var rowSo = new SerializedObject(rowView);
             Assign(rowSo, "texts", texts);
@@ -477,19 +478,47 @@ namespace PyroCrafter.Editor
             var left = Card("Guides Page", book, LeftSide, new Vector2(Margin, -42f), new Vector2(640f, 940f), page, 20f);
             var title = Label("Title", left.transform, TopLeft, new Vector2(34f, -22f), new Vector2(572f, 48f), 34f, Cream, TextAlignmentOptions.TopLeft);
             title.fontStyle = FontStyles.Bold;
-            var guidesText = Label("Guides", left.transform, TopLeft, new Vector2(34f, -74f), new Vector2(572f, 852f), 18.5f, text, TextAlignmentOptions.TopLeft);
+            var guidesText = Label("Guides", left.transform, TopLeft, new Vector2(34f, -74f), new Vector2(572f, 796f), 18.5f, text, TextAlignmentOptions.TopLeft);
             // Lower than the money and the level, which stay in sight.
-            var right = Card("Approved Page", book, RightSide, new Vector2(-Margin, -70f), new Vector2(610f, 740f), page, 20f);
-            var approved = Label("Approved", right.transform, TopLeft, new Vector2(34f, -26f), new Vector2(542f, 690f), 19.5f, text, TextAlignmentOptions.TopLeft);
+            var right = Card("Approved Page", book, RightSide, new Vector2(-Margin, -70f), new Vector2(610f, 780f), page, 20f);
+            var approved = Label("Approved", right.transform, TopLeft, new Vector2(34f, -26f), new Vector2(542f, 676f), 19.5f, text, TextAlignmentOptions.TopLeft);
 
             var view = new SerializedObject(hud.AddComponent<RecipeBookView>());
             Assign(view, "texts", texts);
             AssignAll(view, "guides", guides);
             Assign(view, "panel", book.gameObject);
             Assign(view, "titleLabel", title);
-            Assign(view, "guidesLabel", guidesText);
-            Assign(view, "approvedLabel", approved);
+            Assign(view, "guidePages", Paged(left, guidesText, "Previous", "Next"));
+            Assign(view, "approvedPages", Paged(right, approved, "PreviousApproved", "NextApproved"));
             view.ApplyModifiedPropertiesWithoutUndo();
+
+            PagedText Paged(Image sheet, TMP_Text body, string previousKey, string nextKey)
+            {
+                var pager = new GameObject("Pager", typeof(RectTransform)).GetComponent<RectTransform>();
+                pager.SetParent(sheet.transform, false);
+                pager.anchorMin = pager.anchorMax = pager.pivot = Bottom;
+                pager.anchoredPosition = new Vector2(0f, 20f);
+                pager.sizeDelta = new Vector2(sheet.rectTransform.sizeDelta.x - 68f, 42f);
+                var (previous, previousText) = TextButton("Previous", pager, LeftSide, Vector2.zero, new Vector2(172f, 42f), 19f, isMain: false);
+                var (next, nextText) = TextButton("Next", pager, RightSide, Vector2.zero, new Vector2(172f, 42f), 19f, isMain: false);
+                var number = Label("Page", pager, Middle, Vector2.zero, new Vector2(150f, 42f), 22f, Amber, TextAlignmentOptions.Center);
+                number.fontStyle = FontStyles.Bold;
+
+                var paged = sheet.gameObject.AddComponent<PagedText>();
+                var so = new SerializedObject(paged);
+                Assign(so, "texts", texts);
+                Assign(so, "body", body);
+                Assign(so, "pager", pager.gameObject);
+                Assign(so, "pageLabel", number);
+                Assign(so, "previousButton", previous);
+                Assign(so, "previousLabel", previousText);
+                Assign(so, "nextButton", next);
+                Assign(so, "nextLabel", nextText);
+                Assign(so, "previousAction", Action(previousKey));
+                Assign(so, "nextAction", Action(nextKey));
+                so.ApplyModifiedPropertiesWithoutUndo();
+                return paged;
+            }
         }
 
         private static TextMeshProUGUI Title(Transform panel, float width)

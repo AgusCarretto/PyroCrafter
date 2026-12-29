@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
+using PyroCrafter.Pyrotechnics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
@@ -43,6 +44,7 @@ namespace PyroCrafter.World
         private IInteractable _aimedInteractable;
         private ICarryable _aimedCarryable;
         private IIgnitable _aimedIgnitable;
+        private LaunchStand _aimedStand;
         // The one in front is the last.
         private readonly List<ICarryable> _held = new();
         private IInteractable _holdTarget;
@@ -130,7 +132,10 @@ namespace PyroCrafter.World
         }
 
         // What the player aims at goes before what they hold.
-        private IIgnitable IgnitableInReach => _aimedIgnitable ?? Front as IIgnitable;
+        private IIgnitable IgnitableInReach => _aimedIgnitable ?? RocketOnStand ?? Front as IIgnitable;
+
+        // The stand is much easier to aim at than the rocket on it.
+        private IIgnitable RocketOnStand => _aimedStand != null ? _aimedStand.Rocket : null;
 
         private void UseLighter()
         {
@@ -151,7 +156,13 @@ namespace PyroCrafter.World
 
         private void ThrowFront()
         {
-            if (Front is not IThrowable { CanThrow: true } item) return;
+            if (Front is not IThrowable item) return;
+            if (!item.CanThrow)
+            {
+                EventBus.Publish(new NoticeRaised(texts.NeedsStandNotice));
+                return;
+            }
+
             var start = FindDropPosition();
             var aim = _hasSurface && _surface.distance > MinThrowAim
                 ? (_surface.point - start).normalized
@@ -274,6 +285,7 @@ namespace PyroCrafter.World
             _aimedInteractable = target != null ? target.GetComponentInParent<IInteractable>() : null;
             _aimedCarryable = target != null ? target.GetComponentInParent<ICarryable>() : null;
             _aimedIgnitable = target != null ? target.GetComponentInParent<IIgnitable>() : null;
+            _aimedStand = _aimedInteractable as LaunchStand;
         }
 
         // Acting can move or reparent what we aim at without changing its collider, so look it up again.
@@ -283,6 +295,7 @@ namespace PyroCrafter.World
             _aimedInteractable = null;
             _aimedCarryable = null;
             _aimedIgnitable = null;
+            _aimedStand = null;
         }
 
         private PlayerAction ResolveAction(in Interaction interaction)

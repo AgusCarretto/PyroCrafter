@@ -42,7 +42,7 @@ namespace PyroCrafter.Data
             for (var i = 0; i < doses.Count; i++)
             {
                 var dose = doses[i];
-                if (dose.chemical.IsPigment != hasPigment) continue;
+                if (hasPigment ? !dose.chemical.IsPigment : !dose.chemical.Explodes) continue;
                 sum += dose.chemical.SparkColor * dose.count;
                 strength += dose.chemical.SparkColor.maxColorComponent * dose.count;
                 count += dose.count;
@@ -66,6 +66,7 @@ namespace PyroCrafter.Data
         /// <summary>Of its sparks. Above 1, so that they glow. Black if there is nothing in it.</summary>
         public Color LightColor { get; }
         public bool HasPigment { get; }
+        public bool HasWhistle { get; }
 
         /// <summary>The same for any loading order.</summary>
         internal string Signature { get; }
@@ -79,8 +80,9 @@ namespace PyroCrafter.Data
             TotalDoses = merged.Sum(dose => dose.Count);
             LightColor = ChemicalDose.MixColor(merged, out var hasPigment);
             HasPigment = hasPigment;
-            // Pigments do not explode by themselves, however many there are.
-            Validity = merged.All(dose => dose.Chemical.IsPigment) ? MixValidity.Empty :
+            HasWhistle = merged.Any(dose => dose.Chemical.IsWhistle);
+            // Neither pigments nor the whistle explode by themselves, however much there is.
+            Validity = !merged.Any(dose => dose.Chemical.Explodes) ? MixValidity.Empty :
                 TotalDoses > maxDoses ? MixValidity.Overloaded : MixValidity.Valid;
 
             // Ordinal: a culture-aware sort could change the key between machines.
@@ -102,12 +104,15 @@ namespace PyroCrafter.Data
         public FuseSO Fuse { get; }
         public int TotalDoses { get; }
 
-        /// <summary>What a customer pays for one unit: the casing plus every separator and every measure.</summary>
+        /// <summary>Whether it whistles on its way up.</summary>
+        public bool HasWhistle { get; }
+
+        /// <summary>What a customer pays for one unit: the casing with its stick, every separator and every measure.</summary>
         public int SalePrice { get; }
 
         /// <summary>
-        /// Stable key for approval and saves: casing|chamber/chamber|fuse. The loading order inside a chamber
-        /// does not matter, but the order of the chambers does.
+        /// Stable key for approval and saves: casing|chamber/chamber|fuse, and |stick for what flies.
+        /// The loading order inside a chamber does not matter, but the order of the chambers does.
         /// </summary>
         public string RecipeSignature { get; }
 
@@ -129,10 +134,14 @@ namespace PyroCrafter.Data
             TotalDoses = built.Sum(chamber => chamber.TotalDoses);
             FailedChamber = built.FindIndex(chamber => chamber.Validity != MixValidity.Valid);
 
-            var separatorValue = shell.Separator != null ? shell.Separator.Value : 0;
-            SalePrice = shell.Value + separatorValue * (built.Count - 1)
+            HasWhistle = built.Any(chamber => chamber.HasWhistle);
+
+            var stageValue = shell.StageValue + (shell.Separator != null ? shell.Separator.Value : 0);
+            SalePrice = shell.Value + (shell.Stick != null ? shell.Stick.Value : 0) + stageValue * (built.Count - 1)
                                     + built.Sum(chamber => chamber.Doses.Sum(dose => dose.Chemical.Value * dose.Count));
             RecipeSignature = $"{shell.Id}|{string.Join("/", built.Select(chamber => chamber.Signature))}|{fuse.Id}";
+            // Only where there is one, so what was approved before there were rockets is still written the same.
+            if (shell.Stick != null) RecipeSignature += $"|{shell.Stick.Id}";
         }
     }
 }

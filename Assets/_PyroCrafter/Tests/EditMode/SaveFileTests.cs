@@ -54,13 +54,18 @@ namespace PyroCrafter.Tests
 
             data.shelves.Add(new SavedShelfItem { shelf = 1, spot = 4, signature = signature });
             data.hand.AddRange(new[] { signature, "penny_cracker||green_fuse" });
+            const string rocket = "rocket_tube|black_powder:1+whistle_mix:1/black_powder:2+pigment_red:1|green_fuse|guide_stick";
+            data.launchStand = rocket;
+            data.shelves.Add(new SavedShelfItem { shelf = 0, spot = 2, signature = rocket });
 
             Assert.IsTrue(_file.TryWrite(data));
             Assert.IsTrue(_file.TryRead(out var read));
 
-            Assert.AreEqual(4, SaveData.CurrentVersion);
+            Assert.AreEqual(5, SaveData.CurrentVersion);
             Assert.AreEqual(SaveData.CurrentVersion, read.version);
-            var shown = read.shelves.Single();
+            Assert.AreEqual(rocket, read.launchStand);
+            Assert.AreEqual(rocket, _catalog.ReadRecipe(read.shelves[1].signature).RecipeSignature);
+            var shown = read.shelves[0];
             Assert.AreEqual((1, 4, signature), (shown.shelf, shown.spot, shown.signature));
             CollectionAssert.AreEqual(new[] { signature, "penny_cracker||green_fuse" }, read.hand, "in order");
             Assert.AreEqual(37.5m, read.wallet.Money);
@@ -111,9 +116,14 @@ namespace PyroCrafter.Tests
             {
                 step = AssemblyStep.Sealed, shellId = "plastic_capsule", chambers = new List<SavedChamber> { colored }
             });
+            data.stations.Add(new SavedStation
+            {
+                step = AssemblyStep.Guided, shellId = "rocket_tube", chambers = new List<SavedChamber> { Load(1), Load(2) }
+            });
             _file.TryWrite(data);
             _file.TryRead(out var read);
-            Assert.AreEqual(2, read.stations.Count);
+            Assert.AreEqual(3, read.stations.Count);
+            Assert.AreEqual((4, "rocket_tube", 2), ((int)read.stations[2].step, read.stations[2].shellId, read.stations[2].chambers.Count));
             var (tubes, capsules) = (read.stations[0], read.stations[1]);
             Assert.AreEqual((AssemblyStep.Open, "penny_cracker"), (tubes.step, tubes.shellId));
             CollectionAssert.AreEqual(new[] { 3, 0, 1 }, tubes.chambers.Select(chamber => chamber.doses.Sum(dose => dose.count)));
@@ -202,6 +212,38 @@ namespace PyroCrafter.Tests
             _file.TryWrite(read);
             Assert.IsTrue(_file.TryRead(out read));
             Assert.AreEqual(1, read.stations.Count, "not converted twice");
+        }
+
+        [Test]
+        public void VersionFour_IsConverted_KeepingEveryBench()
+        {
+            const string bomb = "plastic_capsule|black_powder:1+pigment_red:2|green_fuse";
+            WriteByHand(@"{ ""version"": 4, ""wallet"": { ""cents"": 12050 }, ""clock"": { ""day"": 6, ""hour"": 21.5 },
+                ""products"": { ""approvedSignatures"": [ """ + bomb + @""" ] },
+                ""stock"": { ""entries"": [ { ""id"": ""pigment_red"", ""units"": 3 } ] },
+                ""progression"": { ""level"": 9, ""xp"": 41, ""skillPoints"": 2 }, ""unlockedSkills"": [ ""penny_cracker_2"", ""penny_cracker_3"", ""bombs"" ],
+                ""boxes"": [ { ""componentId"": ""plastic_capsule"", ""units"": 7 } ],
+                ""shelves"": [ { ""shelf"": 0, ""spot"": 3, ""signature"": """ + bomb + @""" } ], ""hand"": [ """ + bomb + @""" ],
+                ""stations"": [
+                    { ""step"": 2, ""shellId"": ""penny_cracker"", ""chambers"": [ { ""doses"": [ { ""chemicalId"": ""black_powder"", ""count"": 3 } ] } ] },
+                    { ""step"": 3, ""shellId"": ""plastic_capsule"", ""chambers"": [ { ""doses"": [ { ""chemicalId"": ""pigment_red"", ""count"": 2 } ] } ] } ] }");
+            Assert.IsTrue(_file.TryRead(out var read));
+
+            Assert.AreEqual(5, read.version);
+            CollectionAssert.AreEqual(new[] { (AssemblyStep.Open, "penny_cracker"), (AssemblyStep.Sealed, "plastic_capsule") },
+                read.stations.Select(station => (station.step, station.shellId)));
+            Assert.AreEqual((120.5m, 9, 2), (read.wallet.Money, read.progression.level, read.progression.skillPoints));
+            CollectionAssert.AreEqual(new[] { "penny_cracker_2", "penny_cracker_3", "bombs" }, read.unlockedSkills);
+            Assert.AreEqual(ProductStatus.ApprovedForSale, read.products.StatusOf(_catalog.ReadRecipe(bomb)));
+            Assert.AreEqual((bomb, bomb), (read.shelves.Single().signature, read.hand.Single()));
+            Assert.AreEqual((3, 7), (read.stock.UnitsOf(_catalog.Find("pigment_red")), read.boxes.Single().units));
+            Assert.IsEmpty(read.launchStand);
+            // What the rockets need starts full, like any other supply never touched.
+            foreach (var id in new[] { "rocket_tube", "guide_stick", "whistle_mix" }) Assert.AreEqual(10, read.stock.UnitsOf(_catalog.Find(id)), id);
+
+            _file.TryWrite(read);
+            Assert.IsTrue(_file.TryRead(out read));
+            Assert.AreEqual(2, read.stations.Count);
         }
 
         [Test]

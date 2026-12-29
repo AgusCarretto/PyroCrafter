@@ -3,6 +3,9 @@ using PyroCrafter.Core;
 using PyroCrafter.Data;
 using UnityEngine;
 
+// Unity would rather have a build profile symbol, but this one is what every development build already has.
+#pragma warning disable UAC0009
+
 namespace PyroCrafter.Economy
 {
     /// <summary>Owns the state of the current game and applies to it what happens in the world.</summary>
@@ -31,13 +34,28 @@ namespace PyroCrafter.Economy
         {
             EventBus.Subscribe<FireworkTested>(RecordTest);
             EventBus.Subscribe<SkillRequested>(OnSkillRequested);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            EventBus.Subscribe<DevGrantRequested>(Grant);
+#endif
         }
 
         private void OnDisable()
         {
             EventBus.Unsubscribe<FireworkTested>(RecordTest);
             EventBus.Unsubscribe<SkillRequested>(OnSkillRequested);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            EventBus.Unsubscribe<DevGrantRequested>(Grant);
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Through the same services as everything else, so it is shown and saved like what is earned.</summary>
+        public void Grant(DevGrantRequested request)
+        {
+            if (request.SkillPoints > 0) Progression.GrantPoints(request.SkillPoints);
+            if (request.Money > 0m) Wallet.AddMoney(request.Money);
+        }
+#endif
 
         // In Start because by then every view has subscribed.
         private void Start()

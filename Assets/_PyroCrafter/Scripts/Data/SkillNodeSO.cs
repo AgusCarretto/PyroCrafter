@@ -18,7 +18,9 @@ namespace PyroCrafter.Data
         /// <summary>Somebody serves at the stand.</summary>
         Seller,
         /// <summary>The amount is how many chambers a capsule can have.</summary>
-        CapsuleChambers
+        CapsuleChambers,
+        /// <summary>The amount is how many chambers a rocket can have. The second one is what rains from the sky.</summary>
+        RocketChambers
     }
 
     /// <summary>What can be done with a skill right now.</summary>

@@ -80,6 +80,15 @@ namespace PyroCrafter.World
             Body.interpolation = RigidbodyInterpolation.Interpolate;
         }
 
+        /// <summary>From here on something else moves it, and nothing stands in its way.</summary>
+        protected void Release()
+        {
+            transform.SetParent(_worldParent, true);
+            Body.isKinematic = true;
+            Body.detectCollisions = false;
+            Body.interpolation = RigidbodyInterpolation.None;
+        }
+
         private void RestOn(Vector3 surfacePoint)
         {
             // Bounds are only valid for the new pose after syncing; then lift so the base touches the surface.

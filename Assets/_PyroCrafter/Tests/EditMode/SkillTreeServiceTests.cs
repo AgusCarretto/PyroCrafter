@@ -136,31 +136,38 @@ namespace PyroCrafter.Tests
             Assert.AreEqual((1, 2), (Cost("carry_more"), Cost("carry_three")));
             Assert.AreEqual(2, Cost("seller"));
             Assert.AreEqual((2, 2, 3), (Cost("bombs"), Cost("bombs_2"), Cost("bombs_3")));
-            Assert.AreEqual(12, tree.Nodes.Count(node => !node.IsComingSoon));
-            CollectionAssert.AreEquivalent(new[] { "rockets", "maker", "logistics" }, tree.Nodes.Where(node => node.IsComingSoon).Select(node => node.Id));
+            Assert.AreEqual((3, 3, 4), (Cost("rockets"), Cost("rockets_whistle"), Cost("rockets_rain")));
+            foreach (var id in new[] { "rockets_whistle", "rockets_rain" }) Assert.AreEqual("rockets", tree.Nodes.Single(node => node.Id == id).Parent.Id);
+            Assert.AreEqual(15, tree.Nodes.Count(node => !node.IsComingSoon));
+            CollectionAssert.AreEquivalent(new[] { "maker", "logistics" }, tree.Nodes.Where(node => node.IsComingSoon).Select(node => node.Id));
             foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && node.Parent != null))
                 Assert.IsFalse(node.Parent.IsComingSoon, $"{node.Id} could never be reached");
         }
 
         [Test]
-        public void Bombs_HaveTheirOwnChambers_ApartFromTheFosforitos()
+        public void EachLine_HasItsOwnChambers()
         {
             var tree = AssetDatabase.LoadAssetAtPath<SkillTreeSO>("Assets/_PyroCrafter/Data/Config/SkillTree.asset");
             _skills = new SkillTreeService(tree, _unlocked, _progression);
             var tube = _assets.Asset<ShellSO>();
             var capsule = _assets.Asset<ShellSO>(("kind", (int)ShellKind.Capsule));
-            Assert.AreEqual((1, 0), Limits(), "nothing to build one with yet");
+            var rocket = _assets.Asset<ShellSO>(("kind", (int)ShellKind.Rocket));
+            Assert.AreEqual((1, 0, 0), Limits(), "nothing to build them with yet");
 
-            var expected = new[] { ("penny_cracker_2", 2, 0), ("penny_cracker_3", 3, 0), ("bombs", 3, 1), ("bombs_2", 3, 2), ("bombs_3", 3, 3) };
-            foreach (var (id, tubes, capsules) in expected)
+            var expected = new[]
+            {
+                ("penny_cracker_2", 2, 0, 0), ("penny_cracker_3", 3, 0, 0), ("bombs", 3, 1, 0), ("rockets", 3, 1, 1), ("rockets_whistle", 3, 1, 1),
+                ("rockets_rain", 3, 1, 2), ("bombs_2", 3, 2, 2), ("bombs_3", 3, 3, 2)
+            };
+            foreach (var (id, tubes, capsules, rockets) in expected)
             {
                 var node = tree.Nodes.Single(candidate => candidate.Id == id);
                 GivePoints(node.Cost);
                 Assert.IsTrue(_skills.TryUnlock(node), id);
-                Assert.AreEqual((tubes, capsules), Limits(), id);
+                Assert.AreEqual((tubes, capsules, rockets), Limits(), id);
             }
 
-            (int, int) Limits() => (_skills.MaxChambersOf(tube), _skills.MaxChambersOf(capsule));
+            (int, int, int) Limits() => (_skills.MaxChambersOf(tube), _skills.MaxChambersOf(capsule), _skills.MaxChambersOf(rocket));
         }
 
         [Test]

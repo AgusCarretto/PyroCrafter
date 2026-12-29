@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7540c954b7bf07418e0f77da9f10267, type: 3}
+  m_Name: RocketTube
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ShellSO
+  id: rocket_tube
+  displayName: tubo de vuelo
+  stockCapacity: 10
+  requiredSkill: {fileID: 11400000, guid: 2ac53ea0081fd834296363058181a5f0, type: 2}
+  productName: "ca\xF1ita"
+  isFeminine: 1
+  kind: 2
+  value: 40
+  xpMultiplier: 7
+  maxDoses: 6
+  separator: {fileID: 11400000, guid: 3365c16aa4f7d2e498c44b90005a1814, type: 2}
+  stageValue: 40
+  stick: {fileID: 11400000, guid: cf8664b2d3d7e21419e26c79116064a8, type: 2}
+  isThrowable: 0
+  fireworkPrefab: {fileID: 1407670434144640996, guid: 08206dd51145d0e4a92dc4c9ff7a8ff6, type: 3}

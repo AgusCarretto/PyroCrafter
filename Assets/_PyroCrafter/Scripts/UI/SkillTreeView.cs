@@ -7,6 +7,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+// Unity would rather have a build profile symbol, but this one is what every development build already has.
+#pragma warning disable UAC0009
+
 namespace PyroCrafter.UI
 {
     /// <summary>
@@ -39,6 +42,7 @@ namespace PyroCrafter.UI
         [SerializeField] private Color hintColor = new(0.6f, 0.64f, 0.7f);
         [SerializeField, Tooltip("Of a line that leads to something still out of reach.")] private Color lineColor = new(0.3f, 0.34f, 0.42f);
         [SerializeField, Tooltip("Between two skills that hang from the same one.")] private float siblingSpacing = 296f;
+        [SerializeField, Tooltip("Nothing goes further to the left, or it would leave the panel.")] private float firstColumn = -738f;
         [SerializeField, Tooltip("From the top of the tree to the first row.")] private float firstRow = 162f;
         [SerializeField] private float rowHeight = 116f;
 
@@ -57,6 +61,9 @@ namespace PyroCrafter.UI
             _nameColor = detailName.color;
             Build();
             ShowDetail();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            BuildDevStrip();
+#endif
             panel.SetActive(false);
         }
 
@@ -94,8 +101,7 @@ namespace PyroCrafter.UI
             {
                 var branch = branchLabels[(int)node.Branch].rectTransform.anchoredPosition;
                 var above = node.Parent != null ? positions[node.Parent] : new Vector2(branch.x, rowHeight - firstRow);
-                var (index, count) = PlaceAmongSiblings(node);
-                var position = new Vector2(above.x + (index - (count - 1) / 2f) * siblingSpacing, above.y - rowHeight);
+                var position = new Vector2(PlaceAmongSiblings(node, above.x), above.y - rowHeight);
                 positions.Add(node, position);
                 _links.Add(node, Connect(node.Parent != null ? above : branch, position));
 
@@ -109,19 +115,62 @@ namespace PyroCrafter.UI
             }
         }
 
-        private (int Index, int Count) PlaceAmongSiblings(SkillNodeSO node)
+        // Centred under the one above, each with as much room as whatever hangs from it needs, so cousins never overlap.
+        private float PlaceAmongSiblings(SkillNodeSO node, float above)
         {
-            var index = 0;
-            var count = 0;
+            var before = 0;
+            var columns = 0;
+            var isAlone = true;
             foreach (var other in tree.Nodes)
             {
                 if (other.Parent != node.Parent || other.Branch != node.Branch) continue;
-                if (other == node) index = count;
-                count++;
+                if (other == node) before = columns;
+                else isAlone = false;
+                columns += CountColumns(other);
             }
 
-            return (index, count);
+            if (isAlone) return above;
+            var left = Mathf.Max(above - columns / 2f * siblingSpacing, firstColumn - siblingSpacing / 2f);
+            return left + (before + CountColumns(node) / 2f) * siblingSpacing;
         }
+
+        private int CountColumns(SkillNodeSO node)
+        {
+            var columns = 0;
+            foreach (var other in tree.Nodes)
+                if (other.Parent == node) columns += CountColumns(other);
+            return Mathf.Max(1, columns);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Made here and not in the scene, and with its own texts, so that a release build has no trace of it.
+        private void BuildDevStrip()
+        {
+            var strip = new GameObject("DevStrip", typeof(RectTransform)).GetComponent<RectTransform>();
+            strip.SetParent(closeButton.transform.parent, false);
+            strip.anchorMin = strip.anchorMax = strip.pivot = Vector2.up;
+            // Between the title and the root of the tree.
+            strip.anchoredPosition = new Vector2(456f, -40f);
+            strip.sizeDelta = new Vector2(248f, 40f);
+            AddDevButton(strip, 0f, "[DEV] +5 SP", new DevGrantRequested(5, 0m));
+            AddDevButton(strip, 128f, "[DEV] +$100", new DevGrantRequested(0, 100m));
+        }
+
+        private void AddDevButton(Transform strip, float x, string caption, DevGrantRequested grant)
+        {
+            var button = Instantiate(closeButton, strip);
+            button.name = caption;
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(x, 0f);
+            rect.sizeDelta = new Vector2(120f, 40f);
+            var label = button.GetComponentInChildren<TMP_Text>();
+            label.rectTransform.sizeDelta = rect.sizeDelta;
+            label.fontSize = 16f;
+            label.text = caption;
+            button.onClick.AddListener(() => EventBus.Publish(grant));
+        }
+#endif
 
         // Down, across and down again. The cards cover both ends, and a straight one is a single piece.
         private List<Image> Connect(Vector2 from, Vector2 to)

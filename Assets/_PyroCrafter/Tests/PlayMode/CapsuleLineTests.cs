@@ -78,9 +78,9 @@ namespace PyroCrafter.Tests
             Assert.IsNotNull(GameObject.Find("Annex/Open/Bench 2"));
             Assert.IsNotNull(_desk.Station, "the first desk stays");
             yield return null;
-            _bench = new Workbench(isSecond: true);
+            _bench = new Workbench(ShellKind.Capsule);
 
-            var red = _bench.Pigment("pigment_red");
+            var red = _bench.Additive("pigment_red");
             for (var i = 0; i < 10; i++)
             {
                 _bench.Session.Stock.TryTake(_bench.Casing.Component);
@@ -132,10 +132,10 @@ namespace PyroCrafter.Tests
             yield return TestScene.Reload();
             yield return Settle();
             Assert.IsNull(GameObject.Find("Annex/Closed"));
-            _bench = new Workbench(isSecond: true);
+            _bench = new Workbench(ShellKind.Capsule);
             Assert.AreEqual((AssemblyStep.Open, 2), (_bench.Station.Step, _bench.Station.DoseCount));
             Assert.AreEqual((AssemblyStep.Open, 2), (_desk.Station.Step, _desk.Station.DoseCount));
-            Assert.AreEqual((6, 4), (_bench.Units(_bench.Casing), _bench.Units(_bench.Pigment("pigment_red"))));
+            Assert.AreEqual((6, 4), (_bench.Units(_bench.Casing), _bench.Units(_bench.Additive("pigment_red"))));
             var shown = Object.FindAnyObjectByType<StandShelves>().GetComponentsInChildren<FireworkItem>().Single();
             Assert.AreEqual("plastic_capsule|black_powder:1+pigment_blue:1+pigment_red:2|green_fuse", shown.Recipe.RecipeSignature);
             Assert.AreEqual(ProductStatus.ApprovedForSale, shown.Status);
@@ -273,7 +273,7 @@ namespace PyroCrafter.Tests
         {
             Open("bombs_2");
             _bench.Load("PRRV", "PA");
-            var supplies = new[] { _bench.Jar }.Concat(new[] { "pigment_red", "pigment_green", "pigment_blue" }.Select(_bench.Pigment)).ToArray();
+            var supplies = new[] { _bench.Jar }.Concat(new[] { "pigment_red", "pigment_green", "pigment_blue" }.Select(_bench.Additive)).ToArray();
             CollectionAssert.AreEqual(new[] { 18, 8, 9, 9 }, supplies.Select(_bench.Units));
             Assert.AreEqual((9, 9), (_bench.Units(_bench.Casing), _bench.Units(_bench.Separator)));
             if (isSealed) _bench.Station.Interact(null);
@@ -296,7 +296,7 @@ namespace PyroCrafter.Tests
             _desk.Casing.ReturnToSupply();
 
             _desk.Load(1);
-            var red = _bench.Pigment("pigment_red");
+            var red = _bench.Additive("pigment_red");
             red.Grab(_desk.Hand);
             var refused = _desk.Station.GetInteraction(red);
             Assert.AreEqual(InteractionKind.Blocked, refused.Kind);
@@ -318,7 +318,7 @@ namespace PyroCrafter.Tests
             var tint = new MaterialPropertyBlock();
             mound.GetPropertyBlock(tint);
             Assert.IsTrue(tint.isEmpty || tint.GetColor(BaseColorId).maxColorComponent < 0.3f, "plain powder");
-            _bench.Use(_bench.Pigment("pigment_green"));
+            _bench.Use(_bench.Additive("pigment_green"));
             mound.GetPropertyBlock(tint);
             var color = tint.GetColor(BaseColorId);
             Assert.Greater(color.g, 1.5f * color.r);
@@ -388,7 +388,7 @@ namespace PyroCrafter.Tests
             Open();
             var firework = _bench.Craft("PRA");
             _bench.Load("PR");
-            var red = _bench.Pigment("pigment_red");
+            var red = _bench.Additive("pigment_red");
             AllocationAssert.IsFree(() => _bench.Station.GetInteraction(red), "aiming with a pigment");
             firework.PlaceOn(Yard, Quaternion.identity);
             firework.Ignite();
@@ -406,7 +406,7 @@ namespace PyroCrafter.Tests
             _desk.Unlock(FirstLine);
             _desk.Unlock("bombs");
             _desk.Unlock(tiers);
-            _bench = new Workbench(isSecond: true);
+            _bench = new Workbench(ShellKind.Capsule);
         }
 
         private IEnumerator Settle()

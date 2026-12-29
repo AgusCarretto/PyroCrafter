@@ -19,32 +19,37 @@ namespace PyroCrafter.Tests
         public readonly CraftPart Jar;
         public readonly CraftPart Separator;
         public readonly CraftPart Fuse;
+        /// <summary>Only on the bench of the rockets; null on the others.</summary>
+        public readonly CraftPart Stick;
         public readonly Transform Hand = new GameObject("Hand").transform;
 
         private readonly CraftPart[] _parts;
 
-        /// <param name="isSecond">The one that comes with the capsules, already unlocked.</param>
-        public Workbench(bool isSecond = false)
+        /// <param name="kind">What is made there. All but the first one have to be unlocked already.</param>
+        public Workbench(ShellKind kind = ShellKind.Tube)
         {
-            Station = Object.FindObjectsByType<AssemblyStation>().Single(station => station.Casing.TakesColor == isSecond);
+            Station = Object.FindObjectsByType<AssemblyStation>().Single(station => station.Casing.Kind == kind);
             _parts = Station.transform.parent.GetComponentsInChildren<CraftPart>();
             Casing = _parts.Single(part => part.Component is ShellSO);
-            Jar = _parts.Single(part => part.Component is ChemicalSO { IsPigment: false });
+            Jar = _parts.Single(part => part.Component is ChemicalSO { Explodes: true });
             Separator = _parts.Single(part => part.Component is SeparatorSO);
             Fuse = _parts.Single(part => part.Component is FuseSO);
+            Stick = _parts.SingleOrDefault(part => part.Component is GuideStickSO);
         }
 
-        public CraftPart Pigment(string id) => _parts.Single(part => part.Component.Id == id);
+        /// <summary>A pigment, or the whistle.</summary>
+        public CraftPart Additive(string id) => _parts.Single(part => part.Component.Id == id);
 
         /// <summary>One number per chamber.</summary>
         public FireworkItem Craft(params int[] doses) => Craft(PowderOnly(doses));
 
-        /// <summary>One text per chamber: P is a measure of powder, and each pigment goes by its own letter.</summary>
+        /// <summary>One text per chamber: P is a measure of powder, and each pigment, like the whistle, goes by its own letter.</summary>
         public FireworkItem Craft(params string[] chambers)
         {
             var before = Object.FindObjectsByType<FireworkItem>();
             Load(chambers);
             Station.Interact(null);
+            if (Stick != null) Use(Stick);
             Use(Fuse);
             return Object.FindObjectsByType<FireworkItem>().Except(before).Single();
         }
@@ -69,7 +74,7 @@ namespace PyroCrafter.Tests
             {
                 if (chamber > 0) Use(Separator);
                 foreach (var measure in chambers[chamber])
-                    Use(measure == 'P' ? Jar : _parts.Single(part => part.Component is ChemicalSO { IsPigment: true } pigment && pigment.Symbol == $"{measure}"));
+                    Use(measure == 'P' ? Jar : _parts.Single(part => part.Component is ChemicalSO { Explodes: false } additive && additive.Symbol == $"{measure}"));
             }
         }
 

@@ -2,6 +2,9 @@ using System;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 
+// Unity would rather have a build profile symbol, but this one is what every development build already has.
+#pragma warning disable UAC0009
+
 namespace PyroCrafter.Economy
 {
     /// <summary>What a saved game keeps about the player's progress.</summary>
@@ -62,6 +65,16 @@ namespace PyroCrafter.Economy
             Publish();
             return true;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Points out of nowhere, to try things out.</summary>
+        public void GrantPoints(int amount)
+        {
+            if (amount <= 0) return;
+            State.skillPoints += amount;
+            Publish();
+        }
+#endif
 
         public void Publish()
         {
