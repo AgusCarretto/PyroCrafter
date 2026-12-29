@@ -41,6 +41,10 @@ namespace PyroCrafter.Workshop
         private Vector3 _visualScale;
 
         public CraftComponentSO Component => component;
+
+        /// <summary>Where it stands on the desk, even while someone is using it.</summary>
+        public Vector3 SupplyPosition => _supplyPosition;
+
         /// <summary>None left, or not unlocked yet.</summary>
         public bool IsUnavailable { get; private set; }
 

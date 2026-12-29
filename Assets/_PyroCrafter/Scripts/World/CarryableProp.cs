@@ -7,6 +7,7 @@ namespace PyroCrafter.World
     [RequireComponent(typeof(Rigidbody), typeof(Collider))]
     public abstract class CarryableProp : MonoBehaviour, ICarryable
     {
+        private Rigidbody _body;
         private Collider _collider;
         private Transform _worldParent;
 
@@ -14,17 +15,14 @@ namespace PyroCrafter.World
         public virtual bool IsStackable => false;
         public bool IsHeld { get; private set; }
 
-        protected Rigidbody Body { get; private set; }
+        // Looked up on demand, so that tests can use one without entering Play Mode.
+        protected Rigidbody Body => _body != null ? _body : _body = GetComponent<Rigidbody>();
+        private Collider Shape => _collider != null ? _collider : _collider = GetComponent<Collider>();
 
         /// <summary>The layer it has whenever nobody is holding it.</summary>
         protected virtual int RestingLayer => GameLayers.Interactable;
 
-        protected virtual void Awake()
-        {
-            Body = GetComponent<Rigidbody>();
-            _collider = GetComponent<Collider>();
-            _worldParent = transform.parent;
-        }
+        protected virtual void Awake() => _worldParent = transform.parent;
 
         public void Grab(Transform holdAnchor)
         {
@@ -93,7 +91,7 @@ namespace PyroCrafter.World
         {
             // Bounds are only valid for the new pose after syncing; then lift so the base touches the surface.
             Physics.SyncTransforms();
-            transform.position += Vector3.up * (surfacePoint.y - _collider.bounds.min.y);
+            transform.position += Vector3.up * (surfacePoint.y - Shape.bounds.min.y);
         }
     }
 }

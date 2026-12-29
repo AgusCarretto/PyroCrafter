@@ -134,14 +134,12 @@ namespace PyroCrafter.Tests
             Assert.AreEqual((1, 2, 1), (Cost("penny_cracker_2"), Cost("penny_cracker_3"), Cost("quick_hands")));
             Assert.AreEqual((1, 2), (Cost("shelves"), Cost("more_shelves")));
             Assert.AreEqual((1, 2), (Cost("carry_more"), Cost("carry_three")));
-            Assert.AreEqual(2, Cost("seller"));
+            Assert.AreEqual((2, 3, 4), (Cost("seller"), Cost("maker"), Cost("logistics")));
             Assert.AreEqual((2, 2, 3), (Cost("bombs"), Cost("bombs_2"), Cost("bombs_3")));
             Assert.AreEqual((3, 3, 4), (Cost("rockets"), Cost("rockets_whistle"), Cost("rockets_rain")));
             foreach (var id in new[] { "rockets_whistle", "rockets_rain" }) Assert.AreEqual("rockets", tree.Nodes.Single(node => node.Id == id).Parent.Id);
-            Assert.AreEqual(15, tree.Nodes.Count(node => !node.IsComingSoon));
-            CollectionAssert.AreEquivalent(new[] { "maker", "logistics" }, tree.Nodes.Where(node => node.IsComingSoon).Select(node => node.Id));
-            foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && node.Parent != null))
-                Assert.IsFalse(node.Parent.IsComingSoon, $"{node.Id} could never be reached");
+            Assert.AreEqual(17, tree.Nodes.Count);
+            Assert.IsEmpty(tree.Nodes.Where(node => node.IsComingSoon), "every skill does something");
         }
 
         [Test]
@@ -175,20 +173,23 @@ namespace PyroCrafter.Tests
         {
             var tree = AssetDatabase.LoadAssetAtPath<SkillTreeSO>("Assets/_PyroCrafter/Data/Config/SkillTree.asset");
             _skills = new SkillTreeService(tree, _unlocked, _progression);
-            Assert.AreEqual((1, 0, false), (_skills.CarryCapacity, _skills.ShelfCount, _skills.HasSeller));
+            Assert.AreEqual((1, 0, false, false, false), Now());
 
-            var steps = new List<(int, int, bool)>();
+            var steps = new List<(int, int, bool, bool, bool)>();
             // Parents come before their children in the list.
             foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && _skills.StatusOf(node) != SkillStatus.Unlocked))
             {
                 GivePoints(node.Cost);
                 Assert.IsTrue(_skills.TryUnlock(node), node.Id);
-                var now = (_skills.CarryCapacity, _skills.ShelfCount, _skills.HasSeller);
-                if (node.Effect is SkillEffect.CarryCapacity or SkillEffect.Shelves or SkillEffect.Seller) steps.Add(now);
+                if (node.Effect is SkillEffect.CarryCapacity or SkillEffect.Shelves or SkillEffect.Seller or SkillEffect.Maker or SkillEffect.Logistics)
+                    steps.Add(Now());
             }
 
-            Assert.AreEqual((3, 2, true), steps.Last());
+            Assert.AreEqual((3, 2, true, true, true), steps.Last());
+            Assert.AreEqual(7, steps.Count);
             CollectionAssert.AllItemsAreUnique(steps, "each of these skills changes something");
+
+            (int, int, bool, bool, bool) Now() => (_skills.CarryCapacity, _skills.ShelfCount, _skills.HasSeller, _skills.HasMaker, _skills.HasLogistics);
         }
 
         private void GivePoints(int count)

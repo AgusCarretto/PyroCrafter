@@ -16,6 +16,8 @@ namespace PyroCrafter.Workshop
         private const int Layers = 5;
 
         [SerializeField] private SupplyBox boxPrefab;
+        [SerializeField, Tooltip("Where a box counts as still waiting to be brought in, from this point.")] private Bounds zone =
+            new(new Vector3(0.2f, 0.75f, 0.5f), new Vector3(1.2f, 2f, 1.9f));
 
         private static readonly Vector3 CheckHalfSize = new(0.12f, 0.08f, 0.1f);
 
@@ -55,12 +57,26 @@ namespace PyroCrafter.Workshop
             return box;
         }
 
-        private void OnOrderPlaced(OrderPlaced order)
+        /// <summary>Whether a box is still where orders arrive, and in nobody's hands.</summary>
+        public bool IsWaiting(SupplyBox box) => !box.IsHeld && zone.Contains(transform.InverseTransformPoint(box.transform.position));
+
+        /// <summary>Puts a box that was opened, or carried around, back among the rest.</summary>
+        public void TakeBack(SupplyBox box)
         {
-            foreach (var item in order.Items) Place(item.Component, item.Units, FindFreeSpot(), transform.rotation);
+            box.Drop(FindFreeSpot(), transform.rotation);
+            Physics.SyncTransforms();
         }
 
-        private Vector3 FindFreeSpot()
+        /// <summary>One more box, as if it had just arrived.</summary>
+        public void Place(CraftComponentSO component, int units) => Place(component, units, FindFreeSpot(), transform.rotation);
+
+        private void OnOrderPlaced(OrderPlaced order)
+        {
+            foreach (var item in order.Items) Place(item.Component, item.Units);
+        }
+
+        /// <summary>Where the next box goes.</summary>
+        public Vector3 FindFreeSpot()
         {
             var spot = transform.position;
             for (var i = 0; i < Columns * Rows * Layers; i++)

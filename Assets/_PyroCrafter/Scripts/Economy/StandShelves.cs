@@ -41,6 +41,19 @@ namespace PyroCrafter.Economy
             return null;
         }
 
+        /// <returns>False if there is no room on any of them.</returns>
+        public bool TryFindFree(out int shelf, out int spot)
+        {
+            for (shelf = 0; shelf < shelves.Length; shelf++)
+            {
+                spot = shelves[shelf].isActiveAndEnabled ? shelves[shelf].FreeSpot : -1;
+                if (spot >= 0) return true;
+            }
+
+            shelf = spot = -1;
+            return false;
+        }
+
         public bool Holds(FireworkItem item) => TryLocate(item, out _, out _);
 
         public bool TryLocate(FireworkItem item, out int shelf, out int spot)
@@ -55,7 +68,7 @@ namespace PyroCrafter.Economy
             return false;
         }
 
-        /// <summary>Puts one back from a saved game.</summary>
+        /// <summary>Puts one on a spot of its own, such as those of a saved game.</summary>
         /// <returns>False if that spot is not there any more, or is taken.</returns>
         public bool TryPut(FireworkItem item, int shelf, int spot) =>
             shelf >= 0 && shelf < shelves.Length && shelves[shelf].isActiveAndEnabled && shelves[shelf].TryPut(item, spot);

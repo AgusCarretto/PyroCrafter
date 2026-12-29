@@ -8,6 +8,9 @@ namespace PyroCrafter.NPC
         private const float StepsPerMetre = 4.2f;
         private const float FullSwingSpeed = 1.4f;
         private const float Smoothing = 8f;
+        // Both arms forward, a little inwards, under whatever is being held.
+        private const float CarryPitch = -58f;
+        private const float CarryYaw = 12f;
 
         [SerializeField, Tooltip("Left and right pivots on the hips.")] private Transform[] legs;
         [SerializeField, Tooltip("Left and right pivots on the shoulders.")] private Transform[] arms;
@@ -19,6 +22,10 @@ namespace PyroCrafter.NPC
         private Vector3 _lastPosition;
         private float _phase;
         private float _effort;
+        private float _carrying;
+
+        /// <summary>The arms go forward instead of swinging.</summary>
+        public bool IsCarrying { get; set; }
 
         private void OnEnable() => _lastPosition = transform.position;
 
@@ -30,7 +37,9 @@ namespace PyroCrafter.NPC
 
             // Eases in and out, so stopping does not freeze a leg in the air.
             var effort = Mathf.Clamp01(moved / Time.deltaTime / FullSwingSpeed);
-            _effort = Mathf.Lerp(_effort, effort, 1f - Mathf.Exp(-Smoothing * Time.deltaTime));
+            var change = 1f - Mathf.Exp(-Smoothing * Time.deltaTime);
+            _effort = Mathf.Lerp(_effort, effort, change);
+            _carrying = Mathf.Lerp(_carrying, IsCarrying ? 1f : 0f, change);
             _phase = Mathf.Repeat(_phase + Mathf.Min(moved, 0.2f) * StepsPerMetre, Mathf.PI * 2f);
 
             var swing = Mathf.Sin(_phase) * _effort;
@@ -38,7 +47,8 @@ namespace PyroCrafter.NPC
             {
                 var side = i % 2 == 0 ? 1f : -1f;
                 legs[i].localRotation = Quaternion.Euler(swing * side * legSwing, 0f, 0f);
-                arms[i].localRotation = Quaternion.Euler(-swing * side * armSwing, 0f, 0f);
+                arms[i].localRotation = Quaternion.Slerp(Quaternion.Euler(-swing * side * armSwing, 0f, 0f),
+                    Quaternion.Euler(CarryPitch, side * CarryYaw, 0f), _carrying);
             }
 
             figure.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Cos(_phase)) * bounce * _effort, 0f);

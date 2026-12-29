@@ -124,6 +124,21 @@ MonoBehaviour:
   shelfHint: Para exhibir productos aprobados
   needsFireworkHint: "Tra\xE9 un producto aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
+  makerStatus: "Armador:  {0} ({1})  \xB7  {2}"
+  logisticsStatus: "Log\xEDstico:  {0}"
+  makingStatus: Fabricando
+  noStockStatus: Sin stock de {0}
+  trayFullStatus: Bandeja llena
+  pausedStatus: Pausado
+  idleStatus: Esperando trabajo
+  fetchingStatus: Va a buscar {0}
+  carryingStatus: Lleva {0}
+  makerNeedsRecipeHint: "Armador:  primero aprob\xE1 un fosforito en el patio"
+  nextRecipeLabel: Cambiar receta
+  pauseLabel: Pausar
+  resumeLabel: Reanudar
+  trayHint: "Ac\xE1 el Armador deja lo que termina"
+  trayLabel: Listos
   standSign: Pirotecnia
   launchStandSign: "Ca\xF1itas"
   yardSign: "Zona de prueba\n<size=60%>Ac\xE1 s\xED se enciende</size>"

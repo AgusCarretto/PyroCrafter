@@ -155,6 +155,23 @@ namespace PyroCrafter.Data
         [SerializeField] private string needsFireworkHint = "Traé un producto aprobado para vender";
         [SerializeField] private string notApprovedNotice = "Primero probalo y aprobalo en el patio";
 
+        [Header("Staff")]
+        [SerializeField, Tooltip("{0} = product, {1} = its measures, {2} = how it is going")] private string makerStatus = "Armador:  {0} ({1})  ·  {2}";
+        [SerializeField, Tooltip("{0} = how it is going")] private string logisticsStatus = "Logístico:  {0}";
+        [SerializeField] private string makingStatus = "Fabricando";
+        [SerializeField, Tooltip("{0} = material")] private string noStockStatus = "Sin stock de {0}";
+        [SerializeField] private string trayFullStatus = "Bandeja llena";
+        [SerializeField] private string pausedStatus = "Pausado";
+        [SerializeField] private string idleStatus = "Esperando trabajo";
+        [SerializeField, Tooltip("{0} = item")] private string fetchingStatus = "Va a buscar {0}";
+        [SerializeField, Tooltip("{0} = item")] private string carryingStatus = "Lleva {0}";
+        [SerializeField] private string makerNeedsRecipeHint = "Armador:  primero aprobá un fosforito en el patio";
+        [SerializeField] private string nextRecipeLabel = "Cambiar receta";
+        [SerializeField] private string pauseLabel = "Pausar";
+        [SerializeField] private string resumeLabel = "Reanudar";
+        [SerializeField] private string trayHint = "Acá el Armador deja lo que termina";
+        [SerializeField] private string trayLabel = "Listos";
+
         [Header("Signs")]
         [SerializeField, TextArea] private string standSign = "Pirotecnia";
         [SerializeField] private string launchStandSign = "Cañitas";
@@ -261,6 +278,16 @@ namespace PyroCrafter.Data
         public string ShelfHint => shelfHint;
         public string NeedsFireworkHint => needsFireworkHint;
         public string NotApprovedNotice => notApprovedNotice;
+        public string MakingStatus => makingStatus;
+        public string TrayFullStatus => trayFullStatus;
+        public string PausedStatus => pausedStatus;
+        public string IdleStatus => idleStatus;
+        public string MakerNeedsRecipeHint => makerNeedsRecipeHint;
+        public string NextRecipeLabel => nextRecipeLabel;
+        public string PauseLabel => pauseLabel;
+        public string ResumeLabel => resumeLabel;
+        public string TrayHint => trayHint;
+        public string TrayLabel => trayLabel;
         public string StandSign => standSign;
         public string YardSign => yardSign;
         public string RefillLabel => refillLabel;
@@ -332,6 +359,15 @@ namespace PyroCrafter.Data
         public string FormatSkillPoints(int points) => string.Format(skillPointsReadout, points);
         public string FormatSkillBalance(int points) => string.Format(skillPointsBalance, points);
         public string FormatSkillUnlocked(SkillNodeSO skill) => string.Format(skillUnlockedNotice, skill.DisplayName);
+        public string FormatLogisticsStatus(string status) => string.Format(logisticsStatus, status);
+        public string FormatNoStockStatus(string material) => string.Format(noStockStatus, material);
+        public string FormatFetchingStatus(string item) => string.Format(fetchingStatus, item);
+        public string FormatCarryingStatus(string item) => string.Format(carryingStatus, item);
+
+        /// <summary>For example "Armador:  fosforito doble (2+3)  ·  Fabricando". Without a recipe there is nothing to tell.</summary>
+        public string FormatMakerStatus(FireworkRecipe recipe, string status) =>
+            recipe == null ? null : string.Format(makerStatus, FormatProduct(recipe), FormatApprovedMix(recipe), status);
+
         public string BranchName(SkillBranch branch) => branchNames[(int)branch];
 
         public string FormatSkillStatus(SkillNodeSO skill, SkillStatus status) => status switch

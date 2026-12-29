@@ -15,7 +15,7 @@ namespace PyroCrafter.Save
         /// Raise it when a field changes its name or meaning, and convert older files in <see cref="SaveMigration"/>.
         /// A new field needs neither: older files just leave it at its default.
         /// </summary>
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         public int version = CurrentVersion;
         public Wallet wallet;
@@ -34,6 +34,10 @@ namespace PyroCrafter.Save
         public string launchStand = string.Empty;
         /// <summary>Only those with something on them.</summary>
         public List<SavedStation> stations = new();
+        public SavedMaker maker = new();
+        /// <summary>What the maker had finished and nobody had taken yet.</summary>
+        public List<SavedTrayItem> tray = new();
+        public SavedLogistics logistics = new();
 
         /// <summary>False for files that parsed but make no sense, or come from a newer version of the game.</summary>
         public bool IsUsable => version is > 0 and <= CurrentVersion && wallet is { Money: >= 0 } && products != null
@@ -67,6 +71,40 @@ namespace PyroCrafter.Save
         public int shelf;
         public int spot;
         public string signature;
+    }
+
+    /// <summary>A firework on the tray of the maker.</summary>
+    [Serializable]
+    public struct SavedTrayItem
+    {
+        public int spot;
+        public string signature;
+    }
+
+    /// <summary>What the maker was at. Their materials are only spent once a unit is finished, so there are none to keep.</summary>
+    [Serializable]
+    public sealed class SavedMaker
+    {
+        /// <summary>Recipe the player chose. Empty if they never did.</summary>
+        public string recipe = string.Empty;
+        public bool isPaused;
+        /// <summary>From 0 to 1, of the unit being made.</summary>
+        public float progress;
+    }
+
+    /// <summary>
+    /// The one who carries things around. Where they were is not kept: they start from their corner, and what they
+    /// had in their hands goes back to where it came from. It is only written here, never with the other boxes and fireworks.
+    /// </summary>
+    [Serializable]
+    public sealed class SavedLogistics
+    {
+        public bool isPaused;
+        /// <summary>Of the box they carried. Empty if there was none.</summary>
+        public string componentId = string.Empty;
+        public int units;
+        /// <summary>Recipe of the firework they carried. Empty if there was none.</summary>
+        public string firework = string.Empty;
     }
 
     /// <summary>

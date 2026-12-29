@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: logistics
   displayName: "Log\xEDstico"
-  description: Trae y repone insumos
+  description: Repone insumos y llena los estantes
   branch: 2
   parent: {fileID: 11400000, guid: dede8976e8914d54db43a3c8cfb85eff, type: 2}
-  cost: 1
-  isComingSoon: 1
+  cost: 4
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 9
+  amount: 1

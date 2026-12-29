@@ -20,7 +20,11 @@ namespace PyroCrafter.Data
         /// <summary>The amount is how many chambers a capsule can have.</summary>
         CapsuleChambers,
         /// <summary>The amount is how many chambers a rocket can have. The second one is what rains from the sky.</summary>
-        RocketChambers
+        RocketChambers,
+        /// <summary>Somebody makes approved fireworks at the first desk.</summary>
+        Maker,
+        /// <summary>Somebody carries boxes to the benches and what is finished to the shelves.</summary>
+        Logistics
     }
 
     /// <summary>What can be done with a skill right now.</summary>

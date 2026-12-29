@@ -53,6 +53,8 @@ namespace PyroCrafter.Save
             if (data.version == 3) FromThreeToFour(data, desk);
             // Version 5 added the step of the stick and the launch stand. Nothing older has either, and the third bench starts untouched.
             if (data.version == 4) data.version = 5;
+            // Version 6 added the maker, their tray and the one who carries things. Nobody had been hired yet.
+            if (data.version == 5) data.version = 6;
         }
 
         // The second bench and its materials need nothing: until it is unlocked, they count as never touched.

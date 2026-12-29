@@ -324,6 +324,62 @@ namespace PyroCrafter.Tests
         }
 
         [UnityTest]
+        public IEnumerator Maker_ChangesRecipeWithAPress_AndPausesWhenHeld()
+        {
+            _bench.Unlock("seller", "maker", "quick_hands", "carry_more");
+            var maker = Object.FindAnyObjectByType<MakerAgent>();
+            var chest = maker.transform.position + new Vector3(0f, 1.25f, 0f);
+            var eye = new Vector3(-1.5f, 1.65f, 0.9f);
+            yield return PlayerView.LookFrom(eye, chest);
+            Assert.AreEqual("Armador:  primero aprobá un fosforito en el patio", _prompt);
+            yield return Press(Key.E);
+
+            var simple = Approve(1);
+            yield return null;
+            StringAssert.StartsWith("Armador:  fosforito (1)  ·  Fabricando", _prompt);
+            StringAssert.EndsWith("[Mantené E / Clic] Pausar", _prompt);
+            StringAssert.DoesNotContain("Cambiar", _prompt, "there is nothing to change to");
+            var strong = Approve(3);
+            yield return null;
+            StringAssert.StartsWith("Armador:  fosforito (3)  ·  Fabricando", _prompt);
+            StringAssert.Contains("[E / Clic] Cambiar receta", _prompt);
+
+            yield return Press(Key.E);
+            Assert.AreEqual(simple.RecipeSignature, maker.Work.Recipe.RecipeSignature, _prompt);
+            Assert.IsFalse(maker.Work.IsPaused);
+            StringAssert.Contains("(1)", _prompt);
+            yield return Press(Key.E, 0.7f);
+            Assert.AreEqual((simple, true), (maker.Work.Recipe, maker.Work.IsPaused));
+            StringAssert.Contains("Pausado", _prompt);
+            StringAssert.Contains("Reanudar", _prompt);
+            yield return Press(Key.E, 0.7f);
+            Assert.IsFalse(maker.Work.IsPaused);
+
+            // What is on the tray can be picked up one after the other.
+            for (var i = 0; i < 2; i++) Assert.IsTrue(maker.Tray.TryPut(_bench.Station.Create(strong)));
+            for (var i = 0; i < 2; i++)
+            {
+                var item = maker.Tray.ItemAt(i);
+                yield return PlayerView.LookFrom(item.transform.position + new Vector3(0.35f, 0.75f, -0.6f), item.transform.position);
+                StringAssert.Contains("Agarrar fosforito", _prompt);
+                yield return Press(Key.E);
+                Assert.AreSame(item, Hand.Held[^1]);
+            }
+
+            var plate = maker.Tray.transform.position + new Vector3(0f, 0.005f, -0.12f);
+            yield return PlayerView.LookFrom(plate + new Vector3(0.3f, 0.8f, -0.4f), plate);
+            StringAssert.StartsWith("Acá el Armador", _prompt);
+
+            FireworkRecipe Approve(int doses)
+            {
+                var recipe = new FireworkRecipe((ShellSO)_bench.Casing.Component, new[] { new ChemicalDose((ChemicalSO)_bench.Jar.Component, doses) },
+                    (FuseSO)_bench.Fuse.Component);
+                EventBus.Publish(new FireworkTested(recipe, Vector3.zero));
+                return recipe;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Boxes_NeverShareTheHand()
         {
             _bench.Unlock("quick_hands", "carry_more", "carry_three");

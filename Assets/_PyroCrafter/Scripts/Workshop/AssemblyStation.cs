@@ -192,7 +192,8 @@ namespace PyroCrafter.Workshop
             Restored?.Invoke();
         }
 
-        private FireworkItem Create(FireworkRecipe recipe)
+        /// <summary>A finished firework out of nowhere, for whoever finds it a place. What is on the station stays as it is.</summary>
+        public FireworkItem Create(FireworkRecipe recipe)
         {
             var firework = Instantiate(recipe.Shell.FireworkPrefab, transform.parent).GetComponent<FireworkItem>();
             firework.Initialize(recipe, session.Products.StatusOf(recipe), testZone);

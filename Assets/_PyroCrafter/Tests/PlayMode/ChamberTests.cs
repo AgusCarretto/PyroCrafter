@@ -326,7 +326,7 @@ namespace PyroCrafter.Tests
             Assert.Greater(branch.transform.GetSiblingIndex(), GameObject.Find("Branch 1 Back").transform.GetSiblingIndex(), "behind its badge");
             var nodes = Object.FindObjectsByType<Button>().Where(button => button.transform.parent.name == "Nodes").ToArray();
             Assert.AreEqual(17, nodes.Length);
-            Assert.AreEqual(2, nodes.Count(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
+            Assert.IsFalse(nodes.Any(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
             for (var i = 0; i < nodes.Length; i++)
             {
                 var rect = WorldRect(nodes[i].gameObject);

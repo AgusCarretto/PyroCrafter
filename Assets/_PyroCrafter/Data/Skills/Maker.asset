@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: Maker
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: maker
-  displayName: Armador de fosforitos
-  description: Fabrica recetas aprobadas
+  displayName: Armador
+  description: Fabrica fosforitos ya aprobados
   branch: 2
   parent: {fileID: 11400000, guid: 5f88079bef29c814fa4d5df7533410f8, type: 2}
-  cost: 1
-  isComingSoon: 1
+  cost: 3
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 8
+  amount: 1

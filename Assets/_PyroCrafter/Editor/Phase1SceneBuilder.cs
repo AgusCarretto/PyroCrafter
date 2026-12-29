@@ -96,10 +96,12 @@ namespace PyroCrafter.Editor
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
             BuildStand(Group("Stand", root), root, standLights.transform, texts, session, sounds);
             BakeNavMesh(Group("Sidewalk NavMesh", root));
+            var maker = BuildMaker(Group("Maker", root), root, texts, session);
+            var logistics = BuildLogistics(Group("Logistics", root), root, texts, session, delivery, maker.Tray);
             var player = BuildPlayer(root, texts, session, sounds);
             BuildExpansion(annex, session, player);
             BuildThirdBenchExpansion(annex, session, player);
-            BuildSaving(systems, texts, session, cycle, delivery, launchStand, root);
+            BuildSaving(systems, texts, session, cycle, delivery, launchStand, root, maker, logistics);
             BuildHud(root, texts, guides, shopConfig);
             foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Launch Stand",
                          "Annex/Closed", "Annex/Crates", "Annex/Open/Room", "Annex/Open/Details", "Annex/Open/Bench 3/Details" })
@@ -154,8 +156,10 @@ namespace PyroCrafter.Editor
             var carryThree = Skill("CarryThree", "carry_three", "Carga triple", "3 productos en la mano", SkillBranch.Shop, carry, 2,
                 SkillEffect.CarryCapacity, 3f);
             var seller = Released("Seller", "seller", "Vendedor", "Cobra lo que hay en los estantes", SkillBranch.Staff, null, 2, SkillEffect.Seller, 1f);
-            var maker = Soon("Maker", "maker", "Armador de fosforitos", "Fabrica recetas aprobadas", SkillBranch.Staff, seller);
-            var logistics = Soon("Logistics", "logistics", "Logístico", "Trae y repone insumos", SkillBranch.Staff, maker);
+            var maker = Released("Maker", "maker", "Armador", "Fabrica fosforitos ya aprobados", SkillBranch.Staff, seller, 3,
+                SkillEffect.Maker, 1f);
+            var logistics = Released("Logistics", "logistics", "Logístico", "Repone insumos y llena los estantes", SkillBranch.Staff, maker, 4,
+                SkillEffect.Logistics, 1f);
 
             // They also hold bombs now.
             Reword(carry, "2 fosforitos en la mano", "2 productos en la mano");
@@ -189,13 +193,6 @@ namespace PyroCrafter.Editor
                 so.FindProperty("effect").intValue = (int)effect;
                 so.FindProperty("amount").floatValue = amount;
                 so.ApplyModifiedPropertiesWithoutUndo();
-                return node;
-            }
-
-            static SkillNodeSO Soon(string file, string id, string name, string description, SkillBranch branch, SkillNodeSO parent)
-            {
-                var node = Skill(file, id, name, description, branch, parent, 1);
-                Set(node, "isComingSoon", so => so.boolValue = true);
                 return node;
             }
 
@@ -1033,7 +1030,7 @@ namespace PyroCrafter.Editor
         }
 
         private static void BuildSaving(Transform parent, GameTextSO texts, GameSession session, DayNightCycleManager cycle,
-            DeliveryPoint delivery, LaunchStand launchStand, Transform root)
+            DeliveryPoint delivery, LaunchStand launchStand, Transform root, MakerAgent maker, LogisticsAgent logistics)
         {
             // Always rewritten: a material missing from it could not be loaded back.
             var catalog = LoadOrCreate<ComponentCatalogSO>($"{Root}/Data/Config/ComponentCatalog.asset");
@@ -1060,6 +1057,8 @@ namespace PyroCrafter.Editor
             Assign(so, "launchStand", launchStand);
             Assign(so, "shelves", root.GetComponentInChildren<StandShelves>());
             Assign(so, "player", root.GetComponentInChildren<PlayerInteractor>());
+            Assign(so, "maker", maker);
+            Assign(so, "logistics", logistics);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

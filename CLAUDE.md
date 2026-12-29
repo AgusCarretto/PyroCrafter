@@ -116,6 +116,24 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El NavMesh cubre solo la vereda y lo hornea `Phase1SceneBuilder` en `Scenes/Neighborhood/NavMesh.asset`.
   `autoSyncTransforms` está apagado: sin `Physics.SyncTransforms()` antes de hornear, sale vacío.
 
+## Empleados
+
+- El Armador y el Logístico aparecen con las habilidades `maker` y `logistics`. Las reglas están en clases C# puras (`MakerWork`,
+  `LogisticsWork`); `MakerAgent` y `LogisticsAgent` son lo visual. Se arman en `StaffBuilder`.
+- Los valores están en `Data/Config/MakerConfig` y `LogisticsConfig`. Sus `dailyWage` están en `0` y, como el del vendedor, no se cobran.
+- **Armador:** solo fabrica recetas `ApprovedForSale` de su estación (hoy, la Mesa 1). Hasta que el jugador elige una, hace la más valiosa.
+- Los materiales se gastan recién al terminar cada unidad y todos juntos (`SupplyStock.TryTake`, todo o nada): no queda nada a medio gastar
+  y puede compartir los insumos con el jugador. Lo que avanza es solo el tiempo.
+- Deja lo terminado en `OutputTray`. Con la bandeja llena o sin un insumo, espera.
+- **Logístico:** lleva una sola cosa por vez. Sus tareas son `IHaulLine`, en orden de prioridad: `BoxLine` (cajas de la puerta a su banco)
+  y `ShelfLine` (de la bandeja a los estantes). Una tarea nueva es otra línea.
+- No reserva nada: rehace el plan en cada frame con lo que hay de verdad. Si el jugador se lleva algo antes, busca otra cosa.
+- Solo toma cajas de la zona de entrega, y si entran enteras o si queda la mitad o menos de ese insumo (`refillBelow`). Lo que sobra vuelve a la puerta.
+- Camina por un árbol de puntos (`WaypointRoute`), no por el NavMesh, que sigue siendo solo de los clientes. No tiene ningún punto en la vereda.
+- En pausa, termina de entregar lo que lleva y descansa.
+- Ninguno de los dos es sólido: no pueden encerrar al jugador ni empujar cosas. La mirada sí los encuentra.
+- `ITapOrHold`: con `E`, un toque hace una cosa (`Tap`) y mantener, otra (`Interact`). Soltar antes de completar siempre cuenta como toque.
+
 ## Mano
 
 - `PlayerInteractor` sostiene hasta `SkillTreeService.CarryCapacity` (1 → 2 → 3) cosas con `IsStackable`, hoy solo fosforitos apagados.
@@ -143,7 +161,10 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
   el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
 - Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
-- Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Versión 5: `launchStand`, lo que quedó en el soporte. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
+- Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Versión 5: `launchStand`, lo que quedó en el soporte.
+  Versión 6: `maker`, `tray` y `logistics`. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
+- Lo que lleva el Logístico se guarda una sola vez, con él. Al cargar, una caja vuelve a la puerta y un producto, a la bandeja.
+- Las habilidades se guardan por `id`, así que un nodo nuevo del árbol no necesita nada más.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
 - También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
   a medio armar en la mesa. Uno encendido no se guarda.
@@ -246,7 +267,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - **Árbol de habilidades** visto desde arriba, en `Tab`, con 3 ramas:
   - *Productos/Taller.*
   - *Eficiencia/Tienda:* velocidad, capacidad de carga 1 → 2 → 3, y desbloquear y ampliar **estantes** con grilla para exhibir.
-  - *Empleados:* vendedor vía `IStandOperator`, armadores por estación que solo fabrican recetas aprobadas, y logístico.
+  - *Empleados:* vendedor vía `IStandOperator`, Armador de la Mesa 1 y Logístico. Hecho. Más adelante, armadores para los otros bancos.
 - **Encendedor animado (DOTween):** los arrojadizos (fosforitos, bombas) se podrán encender en la mano y lanzar;
   los de suelo o direccionales (cañitas, volcanes, tortas) se encienden apoyados, con `F`.
 - La mezcla sigue siendo libre: se desbloquean piezas y dosis, nunca recetas cerradas.

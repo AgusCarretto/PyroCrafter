@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
+using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.Workshop;
 using PyroCrafter.World;
@@ -31,6 +32,8 @@ namespace PyroCrafter.Save
         [SerializeField] private StandShelves shelves;
         [SerializeField] private LaunchStand launchStand;
         [SerializeField] private PlayerInteractor player;
+        [SerializeField] private MakerAgent maker;
+        [SerializeField] private LogisticsAgent logistics;
 
         private static string _folder;
 
@@ -103,7 +106,21 @@ namespace PyroCrafter.Save
             foreach (var signature in _loaded.hand)
                 if (catalog.ReadRecipe(signature) is { } recipe) player.TryHold(StationOf(recipe.Shell).RestoreOnDesk(recipe));
             foreach (var station in _loaded.stations) RestoreStation(station);
+            RestoreStaff(_loaded.maker, _loaded.tray, _loaded.logistics);
             _loaded = null;
+        }
+
+        private void RestoreStaff(SavedMaker savedMaker, List<SavedTrayItem> tray, SavedLogistics savedLogistics)
+        {
+            maker.Work?.Restore(savedMaker.recipe, savedMaker.isPaused, savedMaker.progress);
+            foreach (var saved in tray)
+                if (catalog.ReadRecipe(saved.signature) is { } recipe) maker.Tray.TryPut(StationOf(recipe.Shell).RestoreOnDesk(recipe), saved.spot);
+
+            logistics.Work?.SetPaused(savedLogistics.isPaused);
+            // Back to where they had taken it from.
+            if (savedLogistics.units > 0 && catalog.Find(savedLogistics.componentId) is { } component) delivery.Place(component, savedLogistics.units);
+            if (!string.IsNullOrEmpty(savedLogistics.firework) && catalog.ReadRecipe(savedLogistics.firework) is { } carried)
+                maker.Tray.TryPut(StationOf(carried.Shell).RestoreOnDesk(carried));
         }
 
         // The bench of a product line is not there until it is unlocked.
@@ -163,16 +180,21 @@ namespace PyroCrafter.Save
                 wallet = session.Wallet, products = session.Products, stock = session.Stock, clock = cycle.Clock,
                 progression = session.Progression.State, unlockedSkills = new List<string>(session.UnlockedSkills)
             };
+            CaptureStaff(data);
             foreach (var box in delivery.Boxes)
+            {
+                if (IsCarried(box)) continue;
                 data.boxes.Add(new SavedBox
                 {
                     componentId = box.Component.Id, units = box.Units,
                     position = box.transform.position, yaw = box.transform.eulerAngles.y
                 });
+            }
+
             foreach (var firework in FindObjectsByType<FireworkItem>())
             {
                 // Halfway through its fuse there is nothing left to keep.
-                if (firework.IsLit) continue;
+                if (firework.IsLit || IsCarried(firework)) continue;
                 // Written below, in order.
                 if (firework.IsHeld && IsInHand(firework)) continue;
                 if (launchStand.Rocket == firework)
@@ -184,6 +206,13 @@ namespace PyroCrafter.Save
                 if (shelves.TryLocate(firework, out var shelf, out var spot))
                 {
                     data.shelves.Add(new SavedShelfItem { shelf = shelf, spot = spot, signature = firework.Recipe.RecipeSignature });
+                    continue;
+                }
+
+                spot = maker.Tray.SpotOf(firework);
+                if (spot >= 0)
+                {
+                    data.tray.Add(new SavedTrayItem { spot = spot, signature = firework.Recipe.RecipeSignature });
                     continue;
                 }
 
@@ -201,6 +230,27 @@ namespace PyroCrafter.Save
                 if (station.Step != AssemblyStep.Empty) data.stations.Add(Capture(station));
             return data;
         }
+
+        private void CaptureStaff(SaveData data)
+        {
+            if (maker.Work is { } making)
+                data.maker = new SavedMaker { recipe = making.ChosenSignature, isPaused = making.IsPaused, progress = making.Progress };
+            if (logistics.Work is not { } hauling) return;
+            data.logistics.isPaused = hauling.IsPaused;
+            switch (hauling.Carried)
+            {
+                // An empty one is already on its way out.
+                case SupplyBox { Units: > 0 } box:
+                    data.logistics.componentId = box.Component.Id;
+                    data.logistics.units = box.Units;
+                    break;
+                case FireworkItem firework:
+                    data.logistics.firework = firework.Recipe.RecipeSignature;
+                    break;
+            }
+        }
+
+        private bool IsCarried(CarryableProp item) => logistics.Work != null && ReferenceEquals(logistics.Work.Carried, item);
 
         private static SavedStation Capture(AssemblyStation station)
         {

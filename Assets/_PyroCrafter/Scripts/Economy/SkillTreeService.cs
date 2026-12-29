@@ -35,6 +35,8 @@ namespace PyroCrafter.Economy
         public int ShelfCount { get; private set; }
 
         public bool HasSeller { get; private set; }
+        public bool HasMaker { get; private set; }
+        public bool HasLogistics { get; private set; }
 
         /// <param name="unlocked">Ids of the unlocked skills. Kept up to date, so it is also what gets saved.</param>
         public SkillTreeService(SkillTreeSO tree, List<string> unlocked, ProgressionService progression)
@@ -93,6 +95,8 @@ namespace PyroCrafter.Economy
             CarryCapacity = 1;
             ShelfCount = 0;
             HasSeller = false;
+            HasMaker = false;
+            HasLogistics = false;
             foreach (var node in _tree.Nodes)
             {
                 if (!IsUnlocked(node)) continue;
@@ -106,6 +110,8 @@ namespace PyroCrafter.Economy
                     case SkillEffect.CarryCapacity: CarryCapacity = Mathf.Max(CarryCapacity, amount); break;
                     case SkillEffect.Shelves: ShelfCount = Mathf.Max(ShelfCount, amount); break;
                     case SkillEffect.Seller: HasSeller = true; break;
+                    case SkillEffect.Maker: HasMaker = true; break;
+                    case SkillEffect.Logistics: HasLogistics = true; break;
                 }
             }
         }

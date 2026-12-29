@@ -35,6 +35,23 @@ namespace PyroCrafter.Economy
             return true;
         }
 
+        /// <returns>The first of these materials there is not enough of, or null if there is enough of all.</returns>
+        public CraftComponentSO FindMissing(IReadOnlyList<SupplyAmount> materials)
+        {
+            for (var i = 0; i < materials.Count; i++)
+                if (UnitsOf(materials[i].Component) < materials[i].Units) return materials[i].Component;
+            return null;
+        }
+
+        /// <summary>All of them or none.</summary>
+        /// <returns>False if there was not enough of something.</returns>
+        public bool TryTake(IReadOnlyList<SupplyAmount> materials)
+        {
+            if (FindMissing(materials) != null) return false;
+            foreach (var material in materials) Set(material.Component, UnitsOf(material.Component) - material.Units);
+            return true;
+        }
+
         /// <returns>How many units fit.</returns>
         public int Add(CraftComponentSO component, int units)
         {

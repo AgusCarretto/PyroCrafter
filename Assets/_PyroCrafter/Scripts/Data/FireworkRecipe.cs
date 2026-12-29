@@ -110,6 +110,9 @@ namespace PyroCrafter.Data
         /// <summary>What a customer pays for one unit: the casing with its stick, every separator and every measure.</summary>
         public int SalePrice { get; }
 
+        /// <summary>Everything one unit takes from the supplies. Each material appears once.</summary>
+        public IReadOnlyList<SupplyAmount> Materials { get; }
+
         /// <summary>
         /// Stable key for approval and saves: casing|chamber/chamber|fuse, and |stick for what flies.
         /// The loading order inside a chamber does not matter, but the order of the chambers does.
@@ -139,9 +142,20 @@ namespace PyroCrafter.Data
             var stageValue = shell.StageValue + (shell.Separator != null ? shell.Separator.Value : 0);
             SalePrice = shell.Value + (shell.Stick != null ? shell.Stick.Value : 0) + stageValue * (built.Count - 1)
                                     + built.Sum(chamber => chamber.Doses.Sum(dose => dose.Chemical.Value * dose.Count));
+            Materials = ListMaterials().ToArray();
             RecipeSignature = $"{shell.Id}|{string.Join("/", built.Select(chamber => chamber.Signature))}|{fuse.Id}";
             // Only where there is one, so what was approved before there were rockets is still written the same.
             if (shell.Stick != null) RecipeSignature += $"|{shell.Stick.Id}";
+        }
+
+        private IEnumerable<SupplyAmount> ListMaterials()
+        {
+            yield return new SupplyAmount(Shell, 1);
+            foreach (var chemical in Chambers.SelectMany(chamber => chamber.Doses).GroupBy(dose => dose.Chemical))
+                yield return new SupplyAmount(chemical.Key, chemical.Sum(dose => dose.Count));
+            if (Chambers.Count > 1 && Shell.Separator != null) yield return new SupplyAmount(Shell.Separator, Chambers.Count - 1);
+            if (Shell.Stick != null) yield return new SupplyAmount(Shell.Stick, 1);
+            yield return new SupplyAmount(Fuse, 1);
         }
     }
 }

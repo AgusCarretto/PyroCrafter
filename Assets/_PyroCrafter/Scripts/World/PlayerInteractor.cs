@@ -53,6 +53,8 @@ namespace PyroCrafter.World
         private bool _hasSurface;
         private PlayerAction _shownAction;
         private string _shownSubject;
+        private string _shownTap;
+        private string _shownStatus;
         private bool _shownIgnite;
         private bool _shownThrow;
         private bool _shownDrop;
@@ -108,7 +110,7 @@ namespace PyroCrafter.World
         {
             EndHold();
             ForgetAim();
-            ShowPrompt(PlayerAction.None, null, false, false, false);
+            ShowPrompt(PlayerAction.None, null, null, null, false, false, false);
         }
 
         private void Update()
@@ -121,7 +123,9 @@ namespace PyroCrafter.World
             var front = Front;
             var interaction = _aimedInteractable?.GetInteraction(front) ?? Interaction.None;
             var action = ResolveAction(interaction);
-            ShowPrompt(action, SubjectOf(action, interaction), IgnitableInReach is { CanIgnite: true }, front is IThrowable { CanThrow: true },
+            var isUsing = action is PlayerAction.Tap or PlayerAction.Hold;
+            ShowPrompt(action, SubjectOf(action, interaction), isUsing ? interaction.TapLabel : null, isUsing ? interaction.Status : null,
+                IgnitableInReach is { CanIgnite: true }, front is IThrowable { CanThrow: true },
                 front != null && action is not (PlayerAction.Place or PlayerAction.Drop));
 
             if (_holdTarget != null) UpdateHold(interaction);
@@ -227,12 +231,13 @@ namespace PyroCrafter.World
         // Only a new press starts a hold, so finishing one step never rolls straight into the next.
         private void UpdateHold(in Interaction interaction)
         {
-            var isHolding = interactAction.action.IsPressed()
-                            && ReferenceEquals(_aimedInteractable, _holdTarget)
-                            && interaction.Kind == InteractionKind.Hold;
-            if (!isHolding)
+            var isPressed = interactAction.action.IsPressed();
+            var isOnTarget = ReferenceEquals(_aimedInteractable, _holdTarget) && interaction.Kind == InteractionKind.Hold;
+            if (!isPressed || !isOnTarget)
             {
                 EndHold();
+                // Not timed: a slow frame in the middle of a quick press must not swallow it.
+                if (!isPressed && isOnTarget && interaction.TapLabel != null) ((ITapOrHold)_aimedInteractable).Tap();
                 return;
             }
 
@@ -355,13 +360,15 @@ namespace PyroCrafter.World
                 : hand;
         }
 
-        private void ShowPrompt(PlayerAction action, string subject, bool canIgnite, bool canThrow, bool canDrop)
+        private void ShowPrompt(PlayerAction action, string subject, string tap, string status, bool canIgnite, bool canThrow, bool canDrop)
         {
             // Formats and publishes only on change to avoid per-frame string allocations.
-            if (action == _shownAction && subject == _shownSubject && canIgnite == _shownIgnite && canThrow == _shownThrow
+            if (action == _shownAction && subject == _shownSubject && tap == _shownTap && status == _shownStatus && canIgnite == _shownIgnite && canThrow == _shownThrow
                 && canDrop == _shownDrop) return;
             _shownAction = action;
             _shownSubject = subject;
+            _shownTap = tap;
+            _shownStatus = status;
             _shownIgnite = canIgnite;
             _shownThrow = canThrow;
             _shownDrop = canDrop;
@@ -376,6 +383,8 @@ namespace PyroCrafter.World
                 PlayerAction.Blocked => subject,
                 _ => string.Empty
             };
+            if (tap != null) prompt = texts.FormatInteract(tap) + InteractionPromptChanged.Separator + prompt;
+            if (status != null) prompt = status + InteractionPromptChanged.Separator + prompt;
             if (canIgnite) prompt = prompt + InteractionPromptChanged.Separator + texts.IgnitePrompt;
             if (canThrow) prompt = prompt + InteractionPromptChanged.Separator + texts.ThrowPrompt;
             if (canDrop) prompt = prompt + InteractionPromptChanged.Separator + texts.DropShortcutPrompt;
