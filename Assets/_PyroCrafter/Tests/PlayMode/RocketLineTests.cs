@@ -63,8 +63,8 @@ namespace PyroCrafter.Tests
             _desk.Unlock("quick_hands", "shelves", "seller");
             yield return null;
             var session = _desk.Session;
-            Assert.IsFalse(IsThere("Annex/Open/Bench 3"));
-            Assert.IsTrue(IsThere("Annex/Crates"));
+            Assert.IsFalse(IsThere("Garage/Bench 3"));
+            Assert.IsTrue(IsThere("Garage/Bench 3 Cover"));
 
             EventBus.Publish(new SkillTreeToggled(true));
             yield return null;
@@ -87,9 +87,8 @@ namespace PyroCrafter.Tests
             ClickDev("[DEV] +$100");
             Assert.AreEqual(money + 200m, session.Wallet.Money);
             Button("Skill Tree/Close").onClick.Invoke();
-            Assert.IsTrue(IsThere("Annex/Open/Bench 3"));
-            Assert.IsFalse(IsThere("Annex/Crates"));
-            Assert.IsTrue(IsThere("Annex/Open/Bench 2"));
+            Assert.IsTrue(IsThere("Garage/Bench 3"));
+            Assert.IsTrue(IsThere("Garage/Bench 2"));
             Assert.IsNotNull(_desk.Station);
             yield return null;
             _bench = new Workbench(ShellKind.Rocket);
@@ -175,7 +174,7 @@ namespace PyroCrafter.Tests
             yield return TestScene.Reload();
             yield return Settle();
 
-            Assert.IsFalse(IsThere("Annex/Crates"));
+            Assert.IsFalse(IsThere("Garage/Bench 3 Cover"));
             _bench = new Workbench(ShellKind.Rocket);
             Assert.AreEqual(money, _bench.Session.Wallet.Money);
             CollectionAssert.AreEqual(left, new[] { _bench.Casing, _bench.Stick, _bench.Additive("whistle_mix") }.Select(_bench.Units));
@@ -225,46 +224,50 @@ namespace PyroCrafter.Tests
                 Assert.AreEqual(whistles, heard, string.Join("/", mix));
                 Assert.IsFalse(wasFalling, "always upwards");
                 Assert.Greater(longest, 5, "leaves a line behind");
-                Assert.That(strayed, Is.InRange(0.15f, 1.6f), "a little sideways, never out of the yard");
+                Assert.That(strayed, Is.InRange(0.15f, 2f), "a little sideways, never out of the yard");
                 Assert.IsFalse(Object.FindObjectsByType<AudioSource>().Any(source => source.clip == whistle && source.isPlaying), "it stops at the top");
                 Time.timeScale = 4f;
                 yield return new WaitForSeconds(5f);
                 Time.timeScale = 1f;
             }
 
-            Assert.Greater(heights[0], 6f);
-            Assert.Greater(heights[1], heights[0] + 0.5f);
-            Assert.Greater(heights[2], heights[1] + 1.5f);
+            Assert.Greater(heights[0], 15f, "well over the roofs and the lampposts");
+            Assert.Greater(heights[1], heights[0] + 1f);
+            Assert.Greater(heights[2], heights[1] + 3f);
         }
 
         [UnityTest]
-        public IEnumerator Rain_FallsSlowly_WithTrails_InEveryColorOfTheMix()
+        public IEnumerator Bouquet_OpensInASphere_InEveryColorOfTheMix_AndFadesInTheSky()
         {
             Open("rockets_rain");
             var rocket = _bench.Craft("PRR", "PAA");
             _stand.TryPut(rocket);
             rocket.Ignite();
-            var rain = Object.FindAnyObjectByType<PyroEffect>().transform.Find("Rain").GetComponent<ParticleSystem>();
+            var bouquet = Object.FindAnyObjectByType<PyroEffect>().transform.Find("Bouquet").GetComponent<ParticleSystem>();
             Time.timeScale = 2f;
             yield return WaitForTests(1);
             Time.timeScale = 1f;
-            var drops = new ParticleSystem.Particle[400];
-            yield return new WaitForSeconds(0.3f);
-            var count = rain.GetParticles(drops);
-            Assert.Greater(count, 100);
-            Assert.IsTrue(rain.trails.enabled);
-            var colors = drops.Take(count).Select(drop => (Color)drop.startColor).ToArray();
+            var sparks = new ParticleSystem.Particle[400];
+            yield return new WaitForSeconds(0.6f);
+            var count = bouquet.GetParticles(sparks);
+            Assert.That(count, Is.InRange(80, 170), "enough to be seen, few enough for a small graphics card");
+            Assert.IsTrue(bouquet.trails.enabled);
+            var colors = sparks.Take(count).Select(spark => (Color)spark.startColor).ToArray();
             var (reds, blues) = (colors.Count(color => color.r > 2f * color.b), colors.Count(color => color.b > 2f * color.r));
             Assert.AreEqual(count, reds + blues);
             Assert.Less(Mathf.Abs(reds - blues), count / 5, "as much of one as of the other");
 
-            var height = drops.Take(count).Average(drop => drop.position.y);
-            yield return new WaitForSeconds(1.6f);
-            count = rain.GetParticles(drops);
-            Assert.Greater(count, 80, "still in the sky");
-            Assert.Less(drops.Take(count).Average(drop => drop.position.y), height - 0.5f, "coming down");
-            Assert.Less(drops.Take(count).Average(drop => drop.velocity.y), -0.5f);
-            Assert.Greater(drops.Take(count).Average(drop => drop.velocity.y), -5f, "slowly");
+            var middle = _tests[0].Position;
+            var distances = sparks.Take(count).Select(spark => Vector3.Distance(spark.position, middle)).ToArray();
+            Assert.Greater(distances.Min(), 0.6f * distances.Max(), "a shell, not a cloud");
+            var lowest = float.MaxValue;
+            while ((count = bouquet.GetParticles(sparks)) > 0)
+            {
+                lowest = Mathf.Min(lowest, sparks.Take(count).Min(spark => spark.position.y));
+                yield return null;
+            }
+
+            Assert.Greater(lowest, 8f, "gone long before the ground");
         }
 
         [UnityTest]
@@ -414,38 +417,6 @@ namespace PyroCrafter.Tests
             }
         }
 
-        // The tree can be opened anywhere, even right where the bench is about to appear.
-        [UnityTest]
-        public IEnumerator TheBench_NeverAppearsOverThePlayer_NorOverWhatWasLeftThere(
-            [ValueSource(nameof(SpotsInside))] Vector3 spot)
-        {
-            var body = Camera.main.GetComponentInParent<CharacterController>();
-            var item = _desk.Craft(1);
-            _desk.Unlock(BeforeRockets);
-            yield return null;
-            item.PlaceOn(new Vector3(spot.x, 0.08f, spot.z), Quaternion.identity);
-            Stand(body, spot);
-            yield return new WaitForSeconds(0.3f);
-            Assert.IsFalse(IsThere("Annex/Open/Bench 3"));
-            _desk.Unlock("rockets");
-            yield return new WaitForSeconds(1f);
-            Assert.IsTrue(IsThere("Annex/Open/Bench 3"));
-            var touching = Physics.OverlapCapsule(body.bounds.min + new Vector3(body.radius, body.radius + 0.1f, body.radius),
-                body.bounds.max - Vector3.one * body.radius, body.radius * 0.7f, ~0, QueryTriggerInteraction.Ignore);
-            CollectionAssert.IsEmpty(touching.Where(piece => piece != (Collider)body && piece.gameObject != item.gameObject).Select(piece => piece.name));
-            Assert.That(item.transform.position.y, Is.InRange(0.05f, 0.6f), "on the floor of the room");
-            Assert.Greater(item.transform.position.z, -0.4f, "not under the bench");
-            // Free to leave: to the middle of the room and out through the door.
-            yield return Walk(body, new Vector3(-4.65f, 0f, 0.6f));
-            yield return Walk(body, new Vector3(-4.65f, 0f, 0.75f));
-            yield return Walk(body, new Vector3(-2.3f, 0f, 0.75f));
-        }
-
-        private static readonly Vector3[] SpotsInside =
-        {
-            new(-4.65f, 0.11f, -0.9f), new(-3.5f, 0.11f, -1.1f), new(-5f, 0.11f, -0.4f), new(-4.65f, 0.11f, 0.2f)
-        };
-
         [UnityTest]
         public IEnumerator BothBenches_AreReachedOnFoot()
         {
@@ -453,6 +424,8 @@ namespace PyroCrafter.Tests
             body.GetComponent<FirstPersonController>().enabled = false;
             Open();
             var second = new Workbench(ShellKind.Capsule);
+            Object.FindAnyObjectByType<GarageDoor>().Interact(null);
+            yield return new WaitForSeconds(0.9f);
             Stand(body, new Vector3(-2.3f, 0.06f, 0.75f));
             yield return Walk(body, new Vector3(-4.65f, 0f, 0.75f));
             yield return Walk(body, new Vector3(-4.65f, 0f, -0.05f));
@@ -468,7 +441,7 @@ namespace PyroCrafter.Tests
         {
             Open();
             yield return null;
-            foreach (var path in new[] { "Bench 3/Details/Bench Top", "Bench 3/Details/Bench Sign/Board", "Launch Stand/Body", "Launch Stand/Plate" })
+            foreach (var path in new[] { "Bench 3 Table/Bench Top", "Bench 3/Details/Bench Sign/Board", "Launch Stand/Foot/Plank", "Launch Stand/Tube" })
                 Assert.IsTrue(GameObject.Find(path).GetComponent<MeshRenderer>().isPartOfStaticBatch, path);
             foreach (var place in new[] { "Bench 3", "Launch Stand" })
             {

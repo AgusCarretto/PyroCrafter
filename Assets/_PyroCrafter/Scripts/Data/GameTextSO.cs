@@ -175,6 +175,14 @@ namespace PyroCrafter.Data
         [Header("Signs")]
         [SerializeField, TextArea] private string standSign = "Pirotecnia";
         [SerializeField] private string launchStandSign = "Cañitas";
+        [SerializeField] private string garageSign = "Garage";
+        [SerializeField, TextArea, Tooltip("On what covers a bench that is not used yet. {0} = what is made there")] private string coveredBench =
+            "{0}\n<size=50%>Se desbloquea en el árbol</size>";
+
+        [Header("Garage door")]
+        [SerializeField] private string openDoorLabel = "Abrir la puerta";
+        [SerializeField] private string closeDoorLabel = "Cerrar la puerta";
+        [SerializeField, Tooltip("{0} = skill it needs")] private string garageLockedNotice = "Garage con candado: se abre con {0}  [Tab]";
         [SerializeField, TextArea] private string yardSign = "Zona de prueba\n<size=60%>Acá sí se enciende</size>";
 
         [Header("Supplies ({0} = material)")]
@@ -256,6 +264,9 @@ namespace PyroCrafter.Data
         public string PlaceOnStandLabel => placeOnStandLabel;
         public string StandTakenHint => standTakenHint;
         public string LaunchStandSign => launchStandSign;
+        public string GarageSign => garageSign;
+        public string OpenDoorLabel => openDoorLabel;
+        public string CloseDoorLabel => closeDoorLabel;
         public string NeedsFuseHint => needsFuseHint;
         public string NoMoreChambersHint => noMoreChambersHint;
         public string DiscardTrayLabel => discardTrayLabel;
@@ -343,6 +354,8 @@ namespace PyroCrafter.Data
         public string FormatBuy(int price) => string.Format(buyFor, FormatMoney(price));
         public string FormatLockedPack(string pack) => string.Format(lockedPackName, pack);
         public string FormatLockedSupply(SkillNodeSO skill) => string.Format(lockedSupplyHint, skill.DisplayName);
+        public string FormatGarageLocked(SkillNodeSO skill) => string.Format(garageLockedNotice, skill.DisplayName);
+        public string FormatCovered(string product) => string.Format(coveredBench, product);
         public string FormatUntested(FireworkRecipe recipe) => string.Format(untestedProduct, FormatProduct(recipe));
         public string FormatApproved(FireworkRecipe recipe) =>
             string.Format(recipe.Shell.IsFeminine ? approvedFeminineProduct : approvedProduct, FormatProduct(recipe));

@@ -17,7 +17,7 @@ namespace PyroCrafter.Editor
     /// </summary>
     public static partial class Phase1SceneBuilder
     {
-        // In the corner between the first desk and the way to the annex, where nobody walks.
+        // In the corner between the first desk and the way to the garage, where nobody walks.
         private static MakerAgent BuildMaker(Transform maker, Transform root, GameTextSO texts, GameSession session)
         {
             var config = LoadOrCreate<MakerConfigSO>($"{Root}/Data/Config/MakerConfig.asset");
@@ -30,14 +30,17 @@ namespace PyroCrafter.Editor
             var figure = Group("Figure", body);
             var person = BuildFigure(body, figure, "ShirtPlum", "Khaki", "HairBlack", "SkinTan");
             MakeStaff(body);
-            // A leather apron and goggles up on the forehead.
-            var leather = Mat("DarkWood");
-            Seen("Apron", figure, new Vector3(0f, 1.0f, 0.115f), new Vector3(0.34f, 0.6f, 0.05f), leather);
-            Seen("Pocket", figure, new Vector3(0f, 0.88f, 0.145f), new Vector3(0.22f, 0.13f, 0.012f), Mat("Cardboard"));
-            foreach (var x in new[] { -0.12f, 0.12f }) Beam("Strap", figure, new Vector3(x, 1.28f, 0.12f), new Vector3(x * 0.8f, 1.4f, 0.02f), 0.03f, leather);
-            Cylinder("Goggle Band", figure, new Vector3(0f, 1.645f, -0.012f), new Vector3(0.292f, 0.03f, 0.292f), Quaternion.identity, Mat("DarkMetal"));
-            foreach (var x in new[] { -0.06f, 0.06f })
-                Cylinder("Goggle", figure, new Vector3(x, 1.65f, 0.142f), new Vector3(0.085f, 0.035f, 0.085f), Quaternion.Euler(90f, 0f, 0f), Mat("Brass"));
+            // A leather apron, and goggles up on a headband.
+            Apron(figure, "Leather", "Cardboard");
+            var head = person.Head;
+            Turned("Headband", head, new Vector3(0f, 0.2f, -0.008f), ArtMeshes.Lathe("Headband", 18, false, (0.127f, 0f), (0.132f, 0.004f), (0.133f, 0.026f), (0.125f, 0.034f)), "ShirtRed");
+            foreach (var x in new[] { -0.043f, 0.043f })
+            {
+                Cylinder("Goggle", head, new Vector3(x, 0.225f, 0.122f), new Vector3(0.074f, 0.034f, 0.074f), Quaternion.Euler(78f, 0f, 0f), Mat("Brass"));
+                Cylinder("Goggle Glass", head, new Vector3(x, 0.2285f, 0.139f), new Vector3(0.056f, 0.004f, 0.056f), Quaternion.Euler(78f, 0f, 0f), Mat("WindowDark"));
+            }
+
+            Beam("Pencil", figure, new Vector3(0.07f, 1.2f, 0.143f), new Vector3(0.078f, 1.32f, 0.143f), 0.011f, Mat("Petals"));
 
             var (bar, fill) = StaffBar(agent, new Vector3(0f, 1.95f, 0f));
 
@@ -100,10 +103,10 @@ namespace PyroCrafter.Editor
             var rest = Waypoint("Rest Spot", hall, 0.55f, 2.08f, 180f);
             var desk = Waypoint("By Desk 1", hall, -0.9f, 1.2f);
             var byTheTray = Waypoint("By the Tray", desk, -2.1f, 1.25f);
-            var annexDoor = Waypoint("Annex Door", desk, -2.5f, 0.75f);
-            var annex = Waypoint("Annex", annexDoor, -3.6f, 0.75f);
-            var secondBench = Waypoint("By Bench 2", annex, -4.65f, 1.2f);
-            var thirdBench = Waypoint("By Bench 3", annex, -4.65f, -0.2f);
+            var garageDoor = Waypoint("Garage Door", desk, -2.5f, 0.75f);
+            var garage = Waypoint("Garage", garageDoor, -3.75f, 0.75f);
+            var secondBench = Waypoint("By Bench 2", garage, -4.65f, 1.2f);
+            var thirdBench = Waypoint("By Bench 3", garage, -4.65f, -0.2f);
             var door = Waypoint("Front Door", hall, 1.5f, 2.05f);
             var porch = Waypoint("Porch", door, 1.5f, 3.1f);
             var boxes = Waypoint("By the Boxes", porch, 1.9f, 3.5f);
@@ -117,14 +120,11 @@ namespace PyroCrafter.Editor
             agent.SetPositionAndRotation(rest.position, rest.rotation);
             var body = Group("Body", agent);
             var figure = Group("Figure", body);
-            var person = BuildFigure(body, figure, "ShirtMustard", "Denim", "HairBlond", "Skin");
+            var person = BuildFigure(body, figure, "ShirtNavy", "Khaki", "HairRed", "SkinLight");
             MakeStaff(body);
-            // A courier: cap, and a vest with two light stripes.
-            var vest = Mat("ShirtRed");
-            Seen("Vest", figure, new Vector3(0f, 1.12f, 0f), new Vector3(0.36f, 0.5f, 0.285f), vest);
-            foreach (var y in new[] { 0.98f, 1.16f }) Seen("Stripe", figure, new Vector3(0f, y, 0f), new Vector3(0.364f, 0.035f, 0.289f), Mat("Trim"));
-            Ball("Cap", figure, new Vector3(0f, 1.665f, -0.005f), new Vector3(0.3f, 0.17f, 0.31f), vest);
-            Seen("Visor", figure, new Vector3(0f, 1.65f, 0.17f), new Vector3(0.21f, 0.018f, 0.14f), vest);
+            // Easy to spot from across the garden.
+            Vest(figure, "HiVis", isReflective: true);
+            Cap(person.Head, "HiVis");
             var hands = Group("Hands", body);
             hands.localPosition = new Vector3(0f, 1.1f, 0.46f);
 
@@ -149,7 +149,7 @@ namespace PyroCrafter.Editor
             Assign(so, "byTheBoxes", boxes);
             Assign(so, "byTheTray", byTheTray);
             AssignAll(so, "byTheShelves", new[] { byLeftShelf, byRightShelf });
-            var benches = new[] { ("Workshop", desk), ("Annex/Open/Bench 2", secondBench), ("Annex/Open/Bench 3", thirdBench) };
+            var benches = new[] { ("Workshop", desk), ("Garage/Bench 2", secondBench), ("Garage/Bench 3", thirdBench) };
             so.FindProperty("benches").arraySize = benches.Length;
             for (var i = 0; i < benches.Length; i++)
             {

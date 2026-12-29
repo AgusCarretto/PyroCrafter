@@ -180,6 +180,39 @@ namespace PyroCrafter.Tests
         }
 
         [UnityTest]
+        public IEnumerator Thrown_HardAtTheGround_NeverGoesIntoIt()
+        {
+            var firework = Craft(1, Yard);
+            var size = firework.GetComponent<BoxCollider>().size;
+            for (var i = 0; i < 8; i++)
+            {
+                firework.Throw(Yard + Vector3.up * (0.6f + i * 0.13f), Quaternion.Euler(i * 40f, 0f, i * 25f), new Vector3(0f, -22f, 2f));
+                Assert.AreEqual(CollisionDetectionMode.ContinuousDynamic, firework.GetComponent<Rigidbody>().collisionDetectionMode);
+                for (var step = 0; step < 25; step++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    // Even lying flat, its middle is half its thickness over the ground.
+                    Assert.Greater(firework.GetComponent<Rigidbody>().position.y, size.x * 0.25f, $"throw {i}");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Fuse_BurnsDownToAnEmber_ThatGoesOutWithIt()
+        {
+            var firework = Craft(1, Yard);
+            var (cord, ember) = (firework.transform.Find("Fuse"), firework.transform.Find("Fuse Tip/Ember"));
+            Assert.IsFalse(ember.gameObject.activeSelf);
+            var tip = firework.FuseTip.localPosition;
+            firework.Ignite();
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(ember.gameObject.activeSelf);
+            Assert.That(cord.localScale.y, Is.InRange(0.4f, 0.7f), "half of it is gone");
+            Assert.Less(firework.FuseTip.localPosition.y, tip.y - 0.01f);
+            yield return WaitForTests(1);
+        }
+
+        [UnityTest]
         public IEnumerator LitFirework_CannotBeLitAgainNorPickedUp()
         {
             var firework = Craft(doses: 1, at: Yard);

@@ -34,6 +34,7 @@ namespace PyroCrafter.Save
         [SerializeField] private PlayerInteractor player;
         [SerializeField] private MakerAgent maker;
         [SerializeField] private LogisticsAgent logistics;
+        [SerializeField] private GarageDoor garageDoor;
 
         private static string _folder;
 
@@ -86,13 +87,18 @@ namespace PyroCrafter.Save
             foreach (var box in _loaded.boxes)
             {
                 var component = catalog.Find(box.componentId);
-                if (component != null && box.units > 0)
-                    delivery.Place(component, box.units, box.position, Quaternion.Euler(0f, box.yaw, 0f));
+                if (component == null || box.units <= 0) continue;
+                if (garageDoor.IsShutIn(box.position)) delivery.Place(component, box.units);
+                else delivery.Place(component, box.units, box.position, Quaternion.Euler(0f, box.yaw, 0f));
             }
 
             foreach (var firework in _loaded.fireworks)
                 if (catalog.ReadRecipe(firework.signature) is { } recipe)
-                    StationOf(recipe.Shell).RestoreFirework(recipe, firework.position, firework.rotation);
+                {
+                    if (garageDoor.IsShutIn(firework.position)) StationOf(recipe.Shell).RestoreOnDesk(recipe);
+                    else StationOf(recipe.Shell).RestoreFirework(recipe, firework.position, firework.rotation);
+                }
+
             foreach (var saved in _loaded.shelves)
                 if (catalog.ReadRecipe(saved.signature) is { } recipe)
                 {

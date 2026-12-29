@@ -303,7 +303,9 @@ namespace PyroCrafter.Tests
         {
             _desk.Unlock(Hiring);
             _desk.Unlock("more_shelves", "penny_cracker_2", "penny_cracker_3", "bombs", "rockets");
-            yield return null;
+            // They open it when they get there.
+            Object.FindAnyObjectByType<GarageDoor>().Interact(null);
+            yield return new WaitForSeconds(1.2f);
             Physics.SyncTransforms();
             var waypoints = GameObject.Find("Logistics/Hall").GetComponentsInChildren<Transform>();
             Assert.AreEqual(16, waypoints.Length);

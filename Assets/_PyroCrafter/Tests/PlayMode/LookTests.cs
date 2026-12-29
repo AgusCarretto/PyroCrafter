@@ -118,7 +118,7 @@ namespace PyroCrafter.Tests
         public IEnumerator FixedPieces_AreDrawnTogether_AndWhateverMovesIsNot()
         {
             yield return null;
-            foreach (var name in new[] { "Grass", "Wall Left", "Desk Top", "Counter Top", "Street" })
+            foreach (var name in new[] { "Grass", "Wall Right", "Desk Top", "Counter Top", "Street" })
                 Assert.IsTrue(GameObject.Find(name).GetComponent<MeshRenderer>().isPartOfStaticBatch, name);
 
             var moving = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(piece => piece.isPartOfStaticBatch

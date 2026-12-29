@@ -21,7 +21,7 @@ MonoBehaviour:
       count: 2
   fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
   steps:
-  - "Desbloque\xE1 Ca\xF1itas con [Tab]: aparece el Banco 3, frente al Banco 2"
+  - "Desbloque\xE1 Ca\xF1itas con [Tab]: se destapa el Banco 3 del garage"
   - "Pon\xE9 el tubo de vuelo y manten\xE9 para abrirlo"
   - "Carg\xE1 p\xF3lvora y colores. Con 1 dosis de silbido, silba al subir"
   - Con un separador y otra carga, termina en lluvia de color

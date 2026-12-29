@@ -17,7 +17,7 @@ using UnityEngine.UI;
 
 namespace PyroCrafter.Tests
 {
-    /// <summary>The second product line: the room it opens, its bench, its supplies and the light before each explosion.</summary>
+    /// <summary>The second product line: its bench in the garage, its supplies and the light before each explosion.</summary>
     public sealed class CapsuleLineTests
     {
         private static readonly string[] FirstLine = { "penny_cracker_2", "penny_cracker_3" };
@@ -57,8 +57,7 @@ namespace PyroCrafter.Tests
         {
             _desk.Unlock(FirstLine);
             _desk.Unlock("quick_hands", "shelves");
-            Assert.IsNotNull(GameObject.Find("Annex/Closed"));
-            Assert.IsNull(GameObject.Find("Annex/Open"));
+            Assert.IsNull(GameObject.Find("Garage/Bench 2"));
             Assert.AreEqual(1, Object.FindObjectsByType<AssemblyStation>().Length);
             var shop = Object.FindAnyObjectByType<ShopComputer>();
             _desk.Session.Wallet.AddMoney(55m);
@@ -74,8 +73,7 @@ namespace PyroCrafter.Tests
             Button("bombs").onClick.Invoke();
             Assert.AreEqual("Desbloqueado", Status("bombs"));
             Button("Skill Tree/Close").onClick.Invoke();
-            Assert.IsNull(GameObject.Find("Annex/Closed"));
-            Assert.IsNotNull(GameObject.Find("Annex/Open/Bench 2"));
+            Assert.IsNotNull(GameObject.Find("Garage/Bench 2"));
             Assert.IsNotNull(_desk.Station, "the first desk stays");
             yield return null;
             _bench = new Workbench(ShellKind.Capsule);
@@ -131,7 +129,6 @@ namespace PyroCrafter.Tests
             Object.FindAnyObjectByType<SaveService>().Save();
             yield return TestScene.Reload();
             yield return Settle();
-            Assert.IsNull(GameObject.Find("Annex/Closed"));
             _bench = new Workbench(ShellKind.Capsule);
             Assert.AreEqual((AssemblyStep.Open, 2), (_bench.Station.Step, _bench.Station.DoseCount));
             Assert.AreEqual((AssemblyStep.Open, 2), (_desk.Station.Step, _desk.Station.DoseCount));
@@ -332,6 +329,8 @@ namespace PyroCrafter.Tests
             var walker = body.GetComponent<FirstPersonController>();
             walker.enabled = false;
             Open();
+            Object.FindAnyObjectByType<GarageDoor>().Interact(null);
+            yield return new WaitForSeconds(0.9f);
             Stand(body, new Vector3(-2.3f, 0.06f, 0.75f));
             yield return Walk(body, new Vector3(-4.65f, 0f, 0.75f));
             yield return Walk(body, new Vector3(-4.65f, 0f, 1.25f));
@@ -339,47 +338,6 @@ namespace PyroCrafter.Tests
             Assert.Less(Vector3.Distance(eyes.position, _bench.Station.transform.position), 2f, "at the bench");
             yield return Walk(body, new Vector3(-4.65f, 0f, 0.75f));
             yield return Walk(body, new Vector3(-2.3f, 0f, 0.75f));
-        }
-
-        // The tree can be opened anywhere, even right where the room is about to appear.
-        [UnityTest]
-        public IEnumerator Opening_NeverTrapsThePlayer_NorWhatWasLeftThere(
-            [ValueSource(nameof(SpotsOutside))] Vector3 spot)
-        {
-            var body = Camera.main.GetComponentInParent<CharacterController>();
-            var item = _desk.Craft(1);
-            _desk.Unlock(FirstLine);
-            item.PlaceOn(new Vector3(spot.x, 0.02f, spot.z), Quaternion.identity);
-            Stand(body, spot);
-            yield return new WaitForSeconds(0.3f);
-            _desk.Unlock("bombs");
-            yield return new WaitForSeconds(1f);
-            Assert.IsNotNull(GameObject.Find("Annex/Open"));
-            var touching = Physics.OverlapCapsule(body.bounds.min + new Vector3(body.radius, body.radius + 0.1f, body.radius),
-                body.bounds.max - Vector3.one * body.radius, body.radius * 0.7f, ~0, QueryTriggerInteraction.Ignore);
-            CollectionAssert.IsEmpty(touching.Where(piece => piece != (Collider)body && piece.gameObject != item.gameObject).Select(piece => piece.name));
-            Assert.Greater(body.transform.position.y, -0.1f);
-            Assert.Greater(item.transform.position.y, spot.x < -2.9f ? 0.05f : -0.05f, "not lost under the floor");
-            yield return Walk(body, body.transform.position + (body.transform.position.x > -2.9f ? Vector3.right : Vector3.back) * 0.5f);
-        }
-
-        private static readonly Vector3[] SpotsOutside =
-        {
-            new(-2.6f, 0.06f, -1f), new(-3.4f, 0.06f, 0.75f), new(-4.65f, 0.06f, 2.5f), new(-6.27f, 0.06f, 0.5f),
-            new(-4.65f, 0.06f, -1.5f), new(-4.65f, 0.06f, 2f), new(-5.8f, 0.06f, -1.1f)
-        };
-
-        [UnityTest]
-        public IEnumerator FixedPiecesOfTheRoom_AreDrawnTogether_AndItsLampHasNoShadows()
-        {
-            Open();
-            yield return null;
-            foreach (var path in new[] { "Annex/Open/Room/Annex Floor", "Annex/Open/Room/Bench Top", "Annex/Open/Details/Skirting" })
-                Assert.IsTrue(GameObject.Find(path).GetComponent<MeshRenderer>().isPartOfStaticBatch, path);
-            foreach (var lamp in GameObject.Find("Annex").GetComponentsInChildren<Light>(true))
-                Assert.AreEqual(LightShadows.None, lamp.shadows);
-            foreach (var label in GameObject.Find("Annex").GetComponentsInChildren<TMP_Text>(true).Where(label => label.textWrappingMode == TextWrappingModes.NoWrap))
-                Assert.LessOrEqual(label.preferredWidth, label.rectTransform.rect.width, $"'{label.text}' does not fit");
         }
 
         [UnityTest]

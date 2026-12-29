@@ -141,6 +141,11 @@ MonoBehaviour:
   trayLabel: Listos
   standSign: Pirotecnia
   launchStandSign: "Ca\xF1itas"
+  garageSign: Garage
+  coveredBench: "{0}\n<size=50%>Se desbloquea en el \xE1rbol</size>"
+  openDoorLabel: Abrir la puerta
+  closeDoorLabel: Cerrar la puerta
+  garageLockedNotice: 'Garage con candado: se abre con {0}  [Tab]'
   yardSign: "Zona de prueba\n<size=60%>Ac\xE1 s\xED se enciende</size>"
   supplyName: '{0} ({1}/{2})'
   outOfStockHint: "Sin {0}: ped\xED en la PC"

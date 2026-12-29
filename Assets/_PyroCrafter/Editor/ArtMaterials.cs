@@ -37,6 +37,8 @@ namespace PyroCrafter.Editor
             public float Relief = 1f;
             public Blend Blend = Blend.Opaque;
             public float Alpha = 1f;
+            /// <summary>Shines a little by itself, and more when a script asks for it.</summary>
+            public bool IsLamp;
             public bool IsSoft;
             public bool IsRagged;
 
@@ -59,6 +61,15 @@ namespace PyroCrafter.Editor
             ["Blanket"] = new Look("#E08A4B") { Surface = "Fabric", Tile = 0.45f, Relief = 0.8f, Smoothness = 0.04f },
             ["Rug"] = new Look("#B9504A") { Surface = "Fabric", Tile = 0.6f, Relief = 1.2f, Smoothness = 0.03f },
 
+            // The garage
+            ["Siding"] = new Look("#EFE6D2") { Surface = "Siding", Tile = 1.2f, Relief = 1f, Smoothness = 0.12f },
+            ["GarageFloor"] = new Look("#A9A8A6") { Surface = "Concrete", Tile = 1.8f, Relief = 0.7f, Smoothness = 0.34f },
+            ["RollDoor"] = new Look("#8FB2BE") { Metallic = 0.15f, Smoothness = 0.36f },
+            ["Pegboard"] = new Look("#C9A678") { Surface = "Pegboard", Tile = 0.3f, Relief = 0.8f, Smoothness = 0.12f },
+            ["Canvas"] = new Look("#6E93A8") { Surface = "Fabric", Tile = 0.5f, Relief = 0.6f, Smoothness = 0.08f },
+            ["LightRed"] = new Look("#FF4A3A") { Shader = Unlit, Glow = 2.2f },
+            ["LightGreen"] = new Look("#4BFF7A") { Shader = Unlit, Glow = 1.8f },
+
             // The street and the garden
             ["Grass"] = new Look("#8ABF6A") { Surface = "Grass", Tile = 1.6f, Relief = 0.8f, Smoothness = 0.05f },
             ["Path"] = new Look("#DCCBA8") { Surface = "Tiles", Tile = 0.9f, Smoothness = 0.12f },
@@ -77,6 +88,14 @@ namespace PyroCrafter.Editor
             ["NeighborBlue"] = new Look("#9FC3D6") { Surface = "Plaster", Tile = 2f, Relief = 0.5f },
             ["NeighborPink"] = new Look("#E7B2A0") { Surface = "Plaster", Tile = 2f, Relief = 0.5f },
             ["NeighborGreen"] = new Look("#B9CFA0") { Surface = "Plaster", Tile = 2f, Relief = 0.5f },
+            ["NeighborCream"] = new Look("#EBD9B4") { Surface = "Plaster", Tile = 2f, Relief = 0.5f },
+            ["NeighborWhite"] = new Look("#EDE9E0") { Surface = "Siding", Tile = 1.4f, Relief = 0.8f },
+            ["NeighborBrick"] = new Look("#C98263") { Surface = "Bricks", Tile = 1f, Relief = 0.9f, Smoothness = 0.1f },
+            ["RoofBrown"] = new Look("#9A6A52") { Surface = "Shingles", Tile = 1.1f, Relief = 1.2f, Smoothness = 0.15f },
+            ["Hills"] = new Look("#7F9F86") { Smoothness = 0f },
+            ["CarRed"] = new Look("#C9483E") { Smoothness = 0.72f },
+            ["CarBlue"] = new Look("#5B86A8") { Smoothness = 0.72f },
+            ["LampPool"] = new Look("#FFB060") { Shader = Particle, Blend = Blend.Additive, IsSoft = true, Alpha = 0.42f },
             ["RoofDark"] = new Look("#6B5B63") { Surface = "Shingles", Tile = 1.1f, Relief = 1.2f, Smoothness = 0.15f },
             ["WindowDark"] = new Look("#4E6474") { Smoothness = 0.85f },
             ["WindowLit"] = new Look("#FFC46B") { Shader = Unlit, Glow = 1.6f },
@@ -102,6 +121,22 @@ namespace PyroCrafter.Editor
             ["Capsule"] = new Look("#5A66B4") { Smoothness = 0.75f },
             ["JarGold"] = new Look("#E3B04A") { Smoothness = 0.7f },
 
+            // The fireworks. Those with a print go around once.
+            ["CrackerPaper"] = new Look("#E2463B") { Surface = "PaperWrap", Relief = 0.7f, Smoothness = 0.24f },
+            ["KraftFold"] = new Look("#D3A772") { Surface = "Crimp", Relief = 1.2f, Smoothness = 0.08f },
+            ["PrintCream"] = new Look("#FBF1DC") { Surface = "BandPrint", Relief = 0.2f, Smoothness = 0.3f },
+            ["PrintGold"] = new Look("#F4BE45") { Surface = "BandPrint", Relief = 0.2f, Smoothness = 0.42f },
+            ["PrintTeal"] = new Look("#6CC8BE") { Surface = "BandPrint", Relief = 0.2f, Smoothness = 0.36f },
+            ["Cord"] = new Look("#6CC46A") { Surface = "Cord", Relief = 1.5f, Smoothness = 0.1f },
+            ["EmberCore"] = new Look("#FF8A3A") { Shader = Unlit, Glow = 5f },
+            ["BombPlastic"] = new Look("#5561B0") { Smoothness = 0.6f },
+            ["BombRim"] = new Look("#353C6B") { Smoothness = 0.5f },
+            ["ColorRing"] = new Look("#FAF6EC") { Smoothness = 0.55f },
+            ["Lens"] = new Look("#E4EEF6") { Smoothness = 0.92f, IsLamp = true },
+            ["RocketPaper"] = new Look("#FFFFFF") { Surface = "SpiralPrint", Relief = 0.3f, Smoothness = 0.38f },
+            ["NosePaint"] = new Look("#DE4338") { Smoothness = 0.52f },
+            ["PaleWood"] = new Look("#E5C595") { Smoothness = 0.14f },
+
             // People
             ["Skin"] = new Look("#E9B48C") { Smoothness = 0.18f },
             ["SkinTan"] = new Look("#C98F66") { Smoothness = 0.18f },
@@ -116,6 +151,18 @@ namespace PyroCrafter.Editor
             ["ShirtMint"] = new Look("#6FBF9C") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
             ["ShirtPlum"] = new Look("#8F6BB0") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
             ["ShirtMustard"] = new Look("#E0A93E") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["ShirtTeal"] = new Look("#3F8F94") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["ShirtNavy"] = new Look("#3D4A75") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["ShirtPink"] = new Look("#E08FA0") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["ShirtCream"] = new Look("#F1E6CF") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["Olive"] = new Look("#6E7448") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
+            ["Leather"] = new Look("#8A5736") { Smoothness = 0.35f },
+            ["HiVis"] = new Look("#FF7A2E") { Smoothness = 0.25f },
+            ["Reflective"] = new Look("#F3F5E6") { Smoothness = 0.7f },
+            ["SkinLight"] = new Look("#F3C9A8") { Smoothness = 0.18f },
+            ["HairRed"] = new Look("#A9502C") { Smoothness = 0.25f },
+            ["HairGrey"] = new Look("#A7A4A2") { Smoothness = 0.25f },
+            ["Mouth"] = new Look("#8A3F38") { Smoothness = 0.2f },
             ["Shoes"] = new Look("#43383A") { Smoothness = 0.35f },
             ["StandRed"] = new Look("#D2574A") { Surface = "WoodGrain", Tile = 0.7f, Relief = 0.6f, Smoothness = 0.22f },
             ["Apron"] = new Look("#3E9A70") { Surface = "Fabric", Tile = 0.3f, Relief = 0.5f, Smoothness = 0.05f },
@@ -182,6 +229,13 @@ namespace PyroCrafter.Editor
                 material.SetTextureScale("_BumpMap", scale);
                 material.SetFloat("_BumpScale", look.Relief);
                 material.EnableKeyword("_NORMALMAP");
+            }
+
+            if (look.IsLamp)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", color * 0.08f);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
 
             if (look.IsSoft) material.SetTexture("_BaseMap", ArtTextures.SoftSpot(look.IsRagged ? "Scorch" : "Glow", look.IsRagged));

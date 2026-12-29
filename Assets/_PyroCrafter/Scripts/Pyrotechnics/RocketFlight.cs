@@ -6,7 +6,7 @@ using Random = UnityEngine.Random;
 namespace PyroCrafter.Pyrotechnics
 {
     /// <summary>
-    /// What only rockets have in a <see cref="PyroEffect"/>: the climb, the star at the top and the rain that falls from it.
+    /// What only rockets have in a <see cref="PyroEffect"/>: the climb, the stars at the top and the great bouquet of those with two loads.
     /// The effect decides when each thing happens; this only knows how it moves and looks.
     /// </summary>
     public sealed class RocketFlight : MonoBehaviour
@@ -19,7 +19,7 @@ namespace PyroCrafter.Pyrotechnics
             [Min(0.1f)] public float seconds;
             [Min(0)] public int stars;
             [Tooltip("Slowest and fastest star, in m/s.")] public Vector2 starSpeed;
-            [Min(0), Tooltip("The ones that hang in the sky and come down slowly.")] public int rain;
+            [Min(0), Tooltip("The ones that open in a sphere, hang in the sky and fade up there.")] public int bouquet;
             [Min(0f), Tooltip("Until the last one is gone.")] public float lingerSeconds;
         }
 
@@ -27,24 +27,25 @@ namespace PyroCrafter.Pyrotechnics
 
         [SerializeField, Tooltip("Line left behind on the way up.")] private TrailRenderer trail;
         [SerializeField] private ParticleSystem exhaust;
+        [SerializeField, Tooltip("A thin thread, behind the trail.")] private ParticleSystem smoke;
         [SerializeField] private ParticleSystem stars;
-        [SerializeField] private ParticleSystem rain;
+        [SerializeField] private ParticleSystem bouquet;
 
         [SerializeField, Min(0f), Tooltip("It burns in place for a moment before it goes up.")] private float launchDelay = 0.35f;
         [SerializeField, Min(0f), Tooltip("How far it strays sideways by the top, in metres. Always towards the middle of the yard.")]
-        private float drift = 1.1f;
-        [SerializeField, Min(0f), Tooltip("Little swerves on the way, in metres.")] private float wobble = 0.09f;
+        private float drift = 1.4f;
+        [SerializeField, Min(0f), Tooltip("Little swerves on the way, in metres.")] private float wobble = 0.14f;
 
         [Header("Versions")]
         [SerializeField] private Version plain = new()
-            { height = 7.5f, seconds = 1.25f, stars = 70, starSpeed = new Vector2(2.2f, 4.2f), lingerSeconds = 2f };
+            { height = 18f, seconds = 1.55f, stars = 80, starSpeed = new Vector2(3.5f, 6.5f), lingerSeconds = 2f };
         [SerializeField] private Version whistling = new()
-            { height = 8.5f, seconds = 1.65f, stars = 95, starSpeed = new Vector2(2.6f, 5.2f), lingerSeconds = 2.2f };
+            { height = 21f, seconds = 1.95f, stars = 105, starSpeed = new Vector2(4f, 7.5f), lingerSeconds = 2.2f };
         [SerializeField] private Version raining = new()
-            { height = 11f, seconds = 1.9f, stars = 110, starSpeed = new Vector2(3.5f, 6.5f), rain = 170, lingerSeconds = 4.6f };
+            { height = 27f, seconds = 2.25f, stars = 60, starSpeed = new Vector2(2f, 5.5f), bouquet = 130, lingerSeconds = 2.6f };
 
         private ParticleSystemRenderer _starsRenderer;
-        private ParticleSystemRenderer _rainRenderer;
+        private ParticleSystemRenderer _bouquetRenderer;
         private MaterialPropertyBlock _strength;
         private FireworkItem _rocket;
         private Version _version;
@@ -62,7 +63,7 @@ namespace PyroCrafter.Pyrotechnics
         private void Awake()
         {
             _starsRenderer = stars.GetComponent<ParticleSystemRenderer>();
-            _rainRenderer = rain.GetComponent<ParticleSystemRenderer>();
+            _bouquetRenderer = bouquet.GetComponent<ParticleSystemRenderer>();
             _strength = new MaterialPropertyBlock();
         }
 
@@ -88,6 +89,7 @@ namespace PyroCrafter.Pyrotechnics
             // Left over from its previous flight, somewhere else.
             trail.Clear();
             trail.emitting = true;
+            smoke.Play();
         }
 
         /// <returns>False once it is at the top.</returns>
@@ -110,7 +112,7 @@ namespace PyroCrafter.Pyrotechnics
                    + new Vector3(swerve, 0f, Mathf.Cos(_phase + progress * 9f) * wobble * progress);
         }
 
-        /// <summary>The star at the top, in the colours of the recipe, and the rain if it has any.</summary>
+        /// <summary>The stars at the top, in the colours of the recipe, and the bouquet if it has one.</summary>
         public void Open()
         {
             StopEngine();
@@ -120,7 +122,7 @@ namespace PyroCrafter.Pyrotechnics
             // More powder, more stars, up to what the system can hold.
             var fullness = Mathf.Lerp(0.85f, 1.25f, (recipe.TotalDoses - 1f) / (recipe.Chambers.Count * recipe.Shell.MaxDoses));
             Emit(stars, _starsRenderer, recipe, Mathf.RoundToInt(_version.stars * fullness));
-            if (_version.rain > 0) Emit(rain, _rainRenderer, recipe, Mathf.RoundToInt(_version.rain * fullness));
+            if (_version.bouquet > 0) Emit(bouquet, _bouquetRenderer, recipe, Mathf.RoundToInt(_version.bouquet * fullness));
             _rocket = null;
         }
 
@@ -128,6 +130,7 @@ namespace PyroCrafter.Pyrotechnics
         public void StopEngine()
         {
             exhaust.Stop();
+            smoke.Stop();
             trail.emitting = false;
         }
 

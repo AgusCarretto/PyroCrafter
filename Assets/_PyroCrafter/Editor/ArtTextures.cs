@@ -115,6 +115,14 @@ namespace PyroCrafter.Editor
             "Cardboard" => Cardboard,
             "Fabric" => Fabric,
             "Shingles" => Shingles,
+            "Siding" => Siding,
+            "Bricks" => Bricks,
+            "Pegboard" => Pegboard,
+            "PaperWrap" => PaperWrap,
+            "Crimp" => Crimp,
+            "BandPrint" => BandPrint,
+            "SpiralPrint" => SpiralPrint,
+            "Cord" => Cord,
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
         };
 
@@ -221,6 +229,89 @@ namespace PyroCrafter.Editor
             var lip = Mathf.Clamp01(y / 0.06f);
             return new Texel(Mathf.Lerp(0.55f, Mathf.Lerp(0.8f, 1f, Hash(column, row, 91)), gap * lip) * Mathf.Lerp(0.9f, 1f, slope),
                 gap * lip * (0.4f + slope * 0.6f));
+        }
+
+        // Boards that overlap, each one a little out from under the one above.
+        private static Texel Siding(float u, float v)
+        {
+            const int boards = 6;
+            var board = Mathf.FloorToInt(v * boards);
+            var y = v * boards - board;
+            var grain = Grain(u, v, 140 + board * 5);
+            var lip = Mathf.Clamp01(y / 0.07f);
+            return new Texel(Mathf.Lerp(0.62f, Mathf.Lerp(0.94f, 1f, grain), lip) * Mathf.Lerp(0.95f, 1f, Hash(board, 4, 141)), lip * (1f - y * 0.55f) * 0.9f + grain * 0.08f);
+        }
+
+        private static Texel Bricks(float u, float v)
+        {
+            const int rows = 10, columns = 4;
+            var row = Mathf.FloorToInt(v * rows);
+            var shifted = Mathf.Repeat(u + row % 2 * 0.5f / columns, 1f) * columns;
+            var column = Mathf.FloorToInt(shifted);
+            float x = shifted - column, y = v * rows - row;
+            var edge = Mathf.Min(Mathf.Min(x, 1f - x) * rows / columns, Mathf.Min(y, 1f - y));
+            var brick = Mathf.SmoothStep(0f, 1f, (edge - 0.05f) / 0.07f);
+            var grit = Noise(u, v, 96, 96, 161);
+            var tone = Mathf.Lerp(0.78f, 1f, Hash(column, row, 160)) * Mathf.Lerp(0.93f, 1f, grit);
+            return new Texel(Color.Lerp(new Color(0.94f, 0.96f, 1f) * 0.9f, new Color(tone, tone, tone), brick), brick * 0.8f + grit * 0.1f);
+        }
+
+        // Six holes across a tile.
+        private static Texel Pegboard(float u, float v)
+        {
+            float x = Mathf.Repeat(u * 6f, 1f) - 0.5f, y = Mathf.Repeat(v * 6f, 1f) - 0.5f;
+            var solid = Mathf.SmoothStep(0f, 1f, (Mathf.Sqrt(x * x + y * y) - 0.12f) / 0.06f);
+            return new Texel(Mathf.Lerp(0.3f, Mathf.Lerp(0.93f, 1f, Fbm(u, v, 8, 151)), solid), solid);
+        }
+
+        // The next ones go around a tube once: u around it and v from the bottom to the top.
+
+        // The edge of the sheet runs up the tube in a spiral.
+        private static Texel PaperWrap(float u, float v)
+        {
+            var turn = Mathf.Repeat(u + v * 1f, 1f);
+            var edge = Mathf.Clamp01(Mathf.Min(turn, 1f - turn) / 0.012f);
+            var fibres = Noise(u, v, 24, 96, 171);
+            return new Texel(Mathf.Lerp(0.72f, Mathf.Lerp(0.93f, 1f, fibres), edge), Mathf.Lerp(0f, 0.55f + turn * 0.25f, edge) + fibres * 0.05f);
+        }
+
+        // Cardboard folded over itself: eighteen pleats.
+        private static Texel Crimp(float u, float v)
+        {
+            var fold = Mathf.Repeat(u * 18f, 1f);
+            var crease = Mathf.Clamp01(fold / 0.18f);
+            return new Texel(Mathf.Lerp(0.66f, 1f, crease) * Mathf.Lerp(0.92f, 1f, Noise(u, v, 48, 48, 175)), crease * (1f - fold * 0.5f));
+        }
+
+        // Two thin lines and a row of diamonds between them.
+        private static Texel BandPrint(float u, float v)
+        {
+            var ink = new Color(0.5f, 0.16f, 0.16f);
+            var line = Mathf.Min(Mathf.Abs(v - 0.13f), Mathf.Abs(v - 0.87f));
+            var diamond = Mathf.Abs(Mathf.Repeat(u * 9f, 1f) - 0.5f) / 0.34f + Mathf.Abs(v - 0.5f) / 0.23f;
+            var printed = Mathf.Max(1f - Mathf.SmoothStep(0f, 1f, (line - 0.035f) / 0.02f), 1f - Mathf.SmoothStep(0f, 1f, (diamond - 0.92f) / 0.1f));
+            return new Texel(Color.Lerp(Color.white, ink, printed), 0.5f);
+        }
+
+        // Three wide stripes that climb around it, with a thin one next to each.
+        private static Texel SpiralPrint(float u, float v)
+        {
+            var turn = Mathf.Repeat(u * 2f + v * 3f, 1f);
+            var blue = new Color(0.2f, 0.38f, 0.7f);
+            var cream = new Color(0.98f, 0.95f, 0.88f);
+            var gold = new Color(0.95f, 0.72f, 0.26f);
+            var color = Color.Lerp(blue, cream, Step(turn, 0.6f) * (1f - Step(turn, 0.985f)));
+            color = Color.Lerp(color, gold, Step(turn, 0.75f) * (1f - Step(turn, 0.83f)));
+            return new Texel(color, 0.5f + Noise(u, v, 32, 64, 181) * 0.06f);
+
+            static float Step(float value, float from) => Mathf.SmoothStep(0f, 1f, (value - from) / 0.015f);
+        }
+
+        // Two threads twisted together.
+        private static Texel Cord(float u, float v)
+        {
+            var twist = Mathf.Abs(Mathf.Sin((u * 2f + v * 7f) * Mathf.PI));
+            return new Texel(Mathf.Lerp(0.55f, 1f, Mathf.Sqrt(twist)), Mathf.Sqrt(twist));
         }
 
         private static Texel[,] Draw(Func<float, float, Texel> pattern)

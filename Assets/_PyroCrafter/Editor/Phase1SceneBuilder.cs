@@ -80,17 +80,20 @@ namespace PyroCrafter.Editor
 
             var litWindows = Group("Lit Windows", root).gameObject;
             var standLights = Group("Stand Lights", root).gameObject;
-            var annex = Group("Annex", root);
-            var annexOpen = Group("Open", annex);
-            var annexLamp = NightLamp("AnnexLamp", CreateAnnexLamp, annexOpen, new Vector3(BenchX, 0f, 0.6f));
-            var cycle = BuildDayNightCycle(Group("Day and Night", root), litWindows, standLights, annexLamp);
+            var garage = Group("Garage", root);
+            var garageLamps = new[] { BenchX, FourthBenchX }.Select(x => NightLamp("GarageLamp", CreateGarageLamp, garage, new Vector3(x, 0f, 0.5f)));
+            var cycle = BuildDayNightCycle(Group("Day and Night", root), garageLamps.Append(litWindows).Append(standLights).ToArray());
             BuildTerrain(Group("Neighborhood", root), texts);
             BuildBackdrop(Group("Backdrop", root), litWindows.transform);
             BuildRoom(Group("Bedroom", root), texts, cycle);
             var sounds = systems.GetComponentInChildren<AudioService>();
             var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
-            guides.Add(BuildAnnex(annex, annexOpen, texts, session, testZone, sounds));
-            guides.Add(BuildThirdBench(annex, annexOpen, texts, session, testZone, sounds));
+            guides.Add(BuildGarage(garage, texts, session, testZone, sounds));
+            guides.Add(BuildThirdBench(garage, texts, session, testZone, sounds));
+            Unlockable(garage, "Bombs", session, garage.Find("Bench 2"), null);
+            Unlockable(garage, "Rockets", session, garage.Find("Bench 3"), BuildCover("Bench 3 Cover", garage.Find("Bench 3 Table"), texts, "Cañitas"));
+            BuildCover("Bench 4 Cover", garage.Find("Bench 4 Table"), texts, "Volcanes");
+            var door = BuildGarageDoor(Group("Door", garage), texts, session);
             var launchStand = BuildLaunchStand(Group("Launch Stand", root), texts);
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
@@ -98,13 +101,13 @@ namespace PyroCrafter.Editor
             BakeNavMesh(Group("Sidewalk NavMesh", root));
             var maker = BuildMaker(Group("Maker", root), root, texts, session);
             var logistics = BuildLogistics(Group("Logistics", root), root, texts, session, delivery, maker.Tray);
-            var player = BuildPlayer(root, texts, session, sounds);
-            BuildExpansion(annex, session, player);
-            BuildThirdBenchExpansion(annex, session, player);
-            BuildSaving(systems, texts, session, cycle, delivery, launchStand, root, maker, logistics);
+            Set(door, "carrier", so => so.objectReferenceValue = logistics.transform.Find("Body"));
+            BuildPlayer(root, texts, session, sounds);
+            BuildSaving(systems, texts, session, cycle, delivery, launchStand, root, maker, logistics, door);
             BuildHud(root, texts, guides, shopConfig);
             foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Launch Stand",
-                         "Annex/Closed", "Annex/Crates", "Annex/Open/Room", "Annex/Open/Details", "Annex/Open/Bench 3/Details" })
+                         "Garage/Room", "Garage/Details", "Garage/Bench 2 Table", "Garage/Bench 3 Table", "Garage/Bench 4 Table",
+                         "Garage/Bench 2/Details", "Garage/Bench 3/Details" })
                 MarkFixed(root.Find(group));
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -522,7 +525,7 @@ namespace PyroCrafter.Editor
 
             Box("Floor", parent, new Vector3(0f, 0f, 0f), new Vector3(6f, 0.1f, 5f), Mat("Floor"));
             Box("Roof", parent, new Vector3(0f, WallHeight + 0.1f, 0f), new Vector3(6.6f, 0.2f, 5.6f), Mat("Trim"));
-            // The left one belongs to the annex, which opens it.
+            // The left one belongs to the garage, which has its door in it.
             Box("Wall Right", parent, new Vector3(3f, WallHeight / 2f, 0f), new Vector3(WallThickness, WallHeight, 5f), walls);
             // The window sits over the desk so the future stand is visible while crafting.
             WallAlong("Wall Front", parent, alongX: true, 2.5f, -3f, 3f, WallHeight, walls,
@@ -600,8 +603,8 @@ namespace PyroCrafter.Editor
                 so.FindProperty("productName").stringValue = "fosforito";
                 so.FindProperty("value").intValue = 3;
                 so.FindProperty("maxDoses").intValue = 3;
-                Assign(so, "fireworkPrefab", LoadOrCreatePrefab("PennyCracker", () => CreatePennyCracker(texts)));
             });
+            UseFirework(shell, "PennyCracker", () => CreatePennyCracker(texts));
             var separator = LoadOrCreate<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset", so =>
             {
                 so.FindProperty("id").stringValue = "separator";
@@ -610,7 +613,7 @@ namespace PyroCrafter.Editor
                 Assign(so, "requiredSkill", AssetDatabase.LoadAssetAtPath<SkillNodeSO>($"{Root}/Data/Skills/PennyCracker2.asset"));
             });
             if (shell.Separator == null) Set(shell, "separator", so => so.objectReferenceValue = separator);
-            AddChamberLooksIfMissing(shell.FireworkPrefab);
+
 
             var guide = Guide("ClassicPennyCracker", 1);
             var doubleGuide = Guide("DoublePennyCracker", 1, 2);
@@ -623,7 +626,7 @@ namespace PyroCrafter.Editor
             const float supplyZ = 2.24f;
             var sheetSize = new Vector3(0.11f, 0.006f, 0.09f);
             var sheet = CarryableBody("Cardboard", parent, sheetSize);
-            Decoration(Box("Visual", sheet.transform, Vector3.zero, sheetSize, Mat("Tube")));
+            Decoration(Box("Visual", sheet.transform, Vector3.zero, sheetSize, Mat("CrackerPaper")));
             // A small pile, with the sheet to take on top.
             Seen("Cardboard Pile", parent, new Vector3(-1.62f, DeskTop + 0.0015f, supplyZ), new Vector3(0.125f, 0.004f, 0.105f), Mat("Cardboard"));
             Part(sheet, shell, texts, session, sounds, new Vector3(-1.62f, DeskTop, supplyZ), sheetSize.y);
@@ -699,30 +702,6 @@ namespace PyroCrafter.Editor
             WorldText("Name", details, new Vector3(0f, -0.004f, -0.0415f), Quaternion.identity, new Vector2(0.064f, 0.05f), label, 0.13f, Ink);
         }
 
-        // One white band per chamber, so they can be told apart on the desk. Opened in place to keep the prefab's own changes.
-        private static void AddChamberLooksIfMissing(GameObject prefab)
-        {
-            var path = AssetDatabase.GetAssetPath(prefab);
-            if (prefab.transform.Find("Double Band") != null) return;
-
-            using var scope = new PrefabUtility.EditPrefabContentsScope(path);
-            var item = scope.prefabContentsRoot.transform;
-            var looks = new[] { item.Find("Band").gameObject, Bands("Double Band", 0.018f, -0.018f), Bands("Triple Band", 0.027f, 0f, -0.027f) };
-            var so = new SerializedObject(item.GetComponent<FireworkItem>());
-            so.FindProperty("chamberLooks").arraySize = looks.Length;
-            for (var i = 0; i < looks.Length; i++) Assign(so, $"chamberLooks.Array.data[{i}]", looks[i]);
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            GameObject Bands(string name, params float[] heights)
-            {
-                var group = Group(name, item);
-                foreach (var height in heights)
-                    Cylinder("Band", group, new Vector3(0f, height, 0f), new Vector3(0.037f, 0.014f, 0.037f), Quaternion.identity, Mat("Paper"));
-                group.gameObject.SetActive(false);
-                return group.gameObject;
-            }
-        }
-
         private static void WriteStepsIfMissing(RecipeGuideSO guide, params string[] steps)
         {
             var so = new SerializedObject(guide);
@@ -731,6 +710,16 @@ namespace PyroCrafter.Editor
 
             list.arraySize = steps.Length;
             for (var i = 0; i < steps.Length; i++) list.GetArrayElementAtIndex(i).stringValue = steps[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // For what stopped being true. Anything written by hand since then stays.
+        private static void ReplaceStep(RecipeGuideSO guide, string old, string fresh)
+        {
+            var so = new SerializedObject(guide);
+            var list = so.FindProperty("steps");
+            for (var i = 0; i < list.arraySize; i++)
+                if (list.GetArrayElementAtIndex(i).stringValue == old) list.GetArrayElementAtIndex(i).stringValue = fresh;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -791,51 +780,6 @@ namespace PyroCrafter.Editor
             view.FindProperty("moundPerDose").floatValue = pieces.MoundPerDose;
             view.ApplyModifiedPropertiesWithoutUndo();
             return station;
-        }
-
-        private static StationShape ShapeTube(Transform work)
-        {
-            var red = Mat("Tube");
-            var dark = Mat("Powder");
-            var tubeSize = new Vector3(0.035f, 0.09f, 0.035f);
-            var mouth = new Vector3(0f, tubeSize.y, 0f);
-
-            var flat = Group("Flat Cardboard", work);
-            Decoration(Box("Sheet", flat, new Vector3(0f, 0.003f, 0f), new Vector3(0.11f, 0.006f, 0.09f), red));
-
-            var open = Tube("Open Tube");
-            Cylinder("Mouth", open, mouth, new Vector3(0.029f, 0.001f, 0.029f), Quaternion.identity, dark);
-            var powder = Decoration(GameObject.CreatePrimitive(PrimitiveType.Sphere)).transform;
-            powder.name = "Powder";
-            powder.SetParent(open, false);
-            powder.localPosition = mouth;
-            powder.localScale = new Vector3(0.031f, 0.01f, 0.031f);
-            powder.GetComponent<MeshRenderer>().sharedMaterial = dark;
-
-            var disc = Group("Separator", open);
-            Cylinder("Disc", disc, mouth, new Vector3(0.033f, 0.004f, 0.033f), Quaternion.identity, Mat("Paper"));
-            var rings = new GameObject[2];
-            for (var i = 0; i < rings.Length; i++)
-            {
-                rings[i] = Group($"Chamber Ring {i + 1}", open).gameObject;
-                Cylinder("Ring", rings[i].transform, new Vector3(0f, tubeSize.y * (i + 1) / 3f, 0f), new Vector3(0.037f, 0.008f, 0.037f),
-                    Quaternion.identity, Mat("Paper"));
-            }
-
-            var closed = Tube("Sealed Tube");
-            Cylinder("Cap", closed, mouth, new Vector3(0.037f, 0.012f, 0.037f), Quaternion.identity, Mat("Paper"));
-            return new StationShape
-            {
-                Flat = flat, Open = open, Closed = closed, Powder = powder.GetComponent<MeshRenderer>(), Separator = disc, Rings = rings, MoundPerDose = 0.009f
-            };
-
-            Transform Tube(string name)
-            {
-                var tube = Group(name, work);
-                Cylinder("Body", tube, mouth / 2f, tubeSize, Quaternion.identity, red);
-                MakeAimable(tube, tubeSize);
-                return tube;
-            }
         }
 
         // Lets the player aim at the piece itself, not only at the mat under it.
@@ -1030,7 +974,7 @@ namespace PyroCrafter.Editor
         }
 
         private static void BuildSaving(Transform parent, GameTextSO texts, GameSession session, DayNightCycleManager cycle,
-            DeliveryPoint delivery, LaunchStand launchStand, Transform root, MakerAgent maker, LogisticsAgent logistics)
+            DeliveryPoint delivery, LaunchStand launchStand, Transform root, MakerAgent maker, LogisticsAgent logistics, GarageDoor garageDoor)
         {
             // Always rewritten: a material missing from it could not be loaded back.
             var catalog = LoadOrCreate<ComponentCatalogSO>($"{Root}/Data/Config/ComponentCatalog.asset");
@@ -1053,12 +997,13 @@ namespace PyroCrafter.Editor
             Assign(so, "session", session);
             Assign(so, "cycle", cycle);
             Assign(so, "delivery", delivery);
-            AssignAll(so, "stations", new[] { "Workshop", "Annex" }.SelectMany(group => root.Find(group).GetComponentsInChildren<AssemblyStation>(true)).ToArray());
+            AssignAll(so, "stations", new[] { "Workshop", "Garage" }.SelectMany(group => root.Find(group).GetComponentsInChildren<AssemblyStation>(true)).ToArray());
             Assign(so, "launchStand", launchStand);
             Assign(so, "shelves", root.GetComponentInChildren<StandShelves>());
             Assign(so, "player", root.GetComponentInChildren<PlayerInteractor>());
             Assign(so, "maker", maker);
             Assign(so, "logistics", logistics);
+            Assign(so, "garageDoor", garageDoor);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -1173,14 +1118,11 @@ namespace PyroCrafter.Editor
             seller.localPosition = new Vector3(-0.5f, 0f, -0.72f);
             var body = Group("Body", seller);
             var figure = Group("Figure", body);
-            var seller3d = BuildFigure(body, figure, "Paper", "Denim", "HairBrown", "Skin");
+            var seller3d = BuildFigure(body, figure, "ShirtCream", "Denim", "HairBrown", "Skin");
             // The apron and the cap say who works here.
-            var apron = Mat("Apron");
-            Seen("Apron", figure, new Vector3(0f, 1.0f, 0.115f), new Vector3(0.34f, 0.56f, 0.05f), apron);
-            Seen("Pocket", figure, new Vector3(0f, 0.9f, 0.145f), new Vector3(0.2f, 0.12f, 0.012f), Mat("Trim"));
-            foreach (var x in new[] { -0.12f, 0.12f }) Beam("Strap", figure, new Vector3(x, 1.26f, 0.12f), new Vector3(x * 0.8f, 1.4f, 0.02f), 0.03f, apron);
-            Ball("Cap", figure, new Vector3(0f, 1.665f, -0.005f), new Vector3(0.3f, 0.17f, 0.31f), apron);
-            Seen("Visor", figure, new Vector3(0f, 1.65f, 0.17f), new Vector3(0.21f, 0.018f, 0.14f), apron);
+            Apron(figure, "Apron", "Trim");
+            Cap(seller3d.Head, "Apron");
+            Turned("Bow Tie", figure, new Vector3(0f, 1.385f, 0.092f), ArtMeshes.Frustum(new Vector3(0.09f, 0.045f, 0.02f), new Vector2(0.09f, 0.02f)), "StandRed");
             var arm = seller3d.Arms[1];
 
             var bar = Group("Service Bar", seller);
@@ -1201,68 +1143,10 @@ namespace PyroCrafter.Editor
             Assign(so, "body", body.gameObject);
             Assign(so, "figure", figure);
             Assign(so, "arm", arm);
+            Assign(so, "head", seller3d.Head);
             Assign(so, "progressBar", bar.gameObject);
             Assign(so, "progressFill", fill);
             so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        /// <summary>The parts of a figure that are moved or dressed after building it.</summary>
-        private sealed class Figure
-        {
-            // Left and right, turning from the hip and from the shoulder.
-            public Transform[] Legs, Arms;
-            public List<Renderer> Shirt = new(), Trousers = new(), Hair = new(), Skin = new();
-        }
-
-        private static Figure BuildFigure(Transform body, Transform visual, string shirt, string trousers, string hair, string skin)
-        {
-            body.gameObject.layer = GameLayers.Npc;
-            var shape = body.gameObject.AddComponent<CapsuleCollider>();
-            shape.center = new Vector3(0f, 0.86f, 0f);
-            shape.height = 1.72f;
-            shape.radius = 0.24f;
-
-            var figure = new Figure { Legs = new Transform[2], Arms = new Transform[2] };
-            for (var i = 0; i < 2; i++)
-            {
-                var side = i == 0 ? -1f : 1f;
-                var leg = Group("Leg", visual);
-                leg.localPosition = new Vector3(side * 0.095f, 0.84f, 0f);
-                figure.Trousers.Add(Limb("Trouser", leg, new Vector3(0f, -0.38f, 0f), new Vector3(0.165f, 0.84f, 0.175f), trousers));
-                Seen("Shoe", leg, new Vector3(0f, -0.79f, 0.045f), new Vector3(0.125f, 0.1f, 0.26f), Mat("Shoes"));
-                figure.Legs[i] = leg;
-
-                var arm = Group("Arm", visual);
-                arm.localPosition = new Vector3(side * 0.245f, 1.33f, 0f);
-                figure.Shirt.Add(Limb("Sleeve", arm, new Vector3(side * 0.012f, -0.1f, 0f), new Vector3(0.13f, 0.3f, 0.135f), shirt));
-                figure.Skin.Add(Limb("Forearm", arm, new Vector3(side * 0.018f, -0.33f, 0f), new Vector3(0.085f, 0.36f, 0.09f), skin));
-                figure.Skin.Add(Round("Hand", arm, new Vector3(side * 0.018f, -0.52f, 0.01f), new Vector3(0.095f, 0.115f, 0.1f), skin));
-                figure.Arms[i] = arm;
-            }
-
-            figure.Shirt.Add(Limb("Torso", visual, new Vector3(0f, 1.1f, 0f), new Vector3(0.42f, 0.64f, 0.27f), shirt));
-            figure.Trousers.Add(Round("Hips", visual, new Vector3(0f, 0.86f, 0f), new Vector3(0.37f, 0.24f, 0.26f), trousers));
-            figure.Skin.Add(Limb("Neck", visual, new Vector3(0f, 1.42f, 0f), new Vector3(0.12f, 0.18f, 0.12f), skin));
-            figure.Skin.Add(Round("Head", visual, new Vector3(0f, 1.57f, 0f), new Vector3(0.26f, 0.3f, 0.27f), skin));
-            figure.Hair.Add(Round("Hair", visual, new Vector3(0f, 1.625f, -0.02f), new Vector3(0.285f, 0.23f, 0.285f), hair));
-            figure.Skin.Add(Round("Nose", visual, new Vector3(0f, 1.555f, 0.135f), new Vector3(0.036f, 0.046f, 0.04f), skin));
-            foreach (var x in new[] { -0.055f, 0.055f }) Round("Eye", visual, new Vector3(x, 1.58f, 0.124f), new Vector3(0.028f, 0.036f, 0.018f), "Eyes");
-            return figure;
-
-            Renderer Round(string name, Transform parent, Vector3 position, Vector3 size, string material) =>
-                Ball(name, parent, position, size, Mat(material));
-
-            static Renderer Limb(string name, Transform parent, Vector3 position, Vector3 size, string material)
-            {
-                var limb = Decoration(GameObject.CreatePrimitive(PrimitiveType.Capsule));
-                limb.name = name;
-                limb.transform.SetParent(parent, false);
-                limb.transform.localPosition = position;
-                // Unity's capsule is 2 units tall.
-                limb.transform.localScale = new Vector3(size.x, size.y / 2f, size.z);
-                limb.GetComponent<MeshRenderer>().sharedMaterial = Mat(material);
-                return limb.GetComponent<MeshRenderer>();
-            }
         }
 
         private static Renderer Ball(string name, Transform parent, Vector3 position, Vector3 size, Material material)
@@ -1282,7 +1166,26 @@ namespace PyroCrafter.Editor
             pedestrian.gameObject.layer = GameLayers.Npc;
             var body = Group("Body", pedestrian);
             var visual = Group("Figure", body);
-            var figure = BuildFigure(body, visual, "Fabric", "Denim", "HairBrown", "Skin");
+            var figure = BuildFigure(body, visual, "Fabric", "Denim", "HairBrown", "Skin", style: null);
+            var styles = new List<GameObject>();
+            foreach (var style in new[] { HairStyle.Short, HairStyle.Long, HairStyle.Bun, HairStyle.Curly })
+            {
+                styles.Add(Hair(figure.Head, style, "HairBrown"));
+                figure.Hair.AddRange(styles[^1].GetComponentsInChildren<Renderer>());
+            }
+
+            var cap = Cap(figure.Head, "ShirtNavy");
+            // Only the sides show under a cap.
+            styles.Add(cap);
+            figure.Hair.Add(HairBack(cap.transform, false, "HairBrown"));
+            var jacket = Vest(visual, "ShirtNavy", isReflective: false);
+            var scarf = Scarf(visual, "ShirtRed");
+            var backpack = Backpack(visual, "ShirtTeal");
+            var bag = ShoulderBag(visual, "ShirtMustard");
+            var accents = new List<Renderer> { cap.transform.Find("Crown").GetComponent<Renderer>(), cap.transform.Find("Visor").GetComponent<Renderer>() };
+            foreach (var piece in new[] { jacket, scarf }) accents.AddRange(piece.GetComponentsInChildren<Renderer>());
+            foreach (var name in new[] { "Bag", "Pocket" }) accents.Add(backpack.transform.Find(name).GetComponent<Renderer>());
+            accents.Add(bag.transform.Find("Bag").GetComponent<Renderer>());
 
             var walk = new SerializedObject(body.gameObject.AddComponent<FigureWalk>());
             Assign(walk, "figure", visual);
@@ -1294,16 +1197,30 @@ namespace PyroCrafter.Editor
             var clothes = new SerializedObject(look);
             var outfits = new (List<Renderer> Renderers, string[] Options)[]
             {
-                (figure.Shirt, new[] { "Fabric", "ShirtRed", "ShirtMint", "ShirtPlum", "ShirtMustard" }),
-                (figure.Trousers, new[] { "Denim", "Khaki", "Powder" }),
-                (figure.Hair, new[] { "HairBrown", "HairBlack", "HairBlond" }),
-                (figure.Skin, new[] { "Skin", "SkinTan", "SkinDark" })
+                (figure.Shirt, new[] { "Fabric", "ShirtRed", "ShirtMint", "ShirtPlum", "ShirtMustard", "ShirtPink", "ShirtCream", "ShirtTeal" }),
+                (figure.Trousers, new[] { "Denim", "Khaki", "Powder", "Olive" }),
+                (figure.Hair, new[] { "HairBrown", "HairBlack", "HairBlond", "HairRed", "HairGrey" }),
+                (figure.Skin, new[] { "Skin", "SkinTan", "SkinDark", "SkinLight" }),
+                (figure.Shoes, new[] { "Shoes", "Trim", "Leather", "ShirtRed" }),
+                (accents, new[] { "ShirtNavy", "ShirtTeal", "StandRed", "ShirtMustard", "Olive" })
             };
             clothes.FindProperty("parts").arraySize = outfits.Length;
             for (var i = 0; i < outfits.Length; i++)
             {
                 AssignAll(clothes, $"parts.Array.data[{i}].renderers", outfits[i].Renderers);
                 AssignAll(clothes, $"parts.Array.data[{i}].options", outfits[i].Options.Select(Mat).ToArray());
+            }
+
+            // One of each group, or none.
+            var extras = new (float Chance, GameObject[] Options)[]
+            {
+                (1f, styles.ToArray()), (0.55f, new[] { backpack, bag }), (0.45f, new[] { jacket, scarf }), (0.3f, new[] { Glasses(figure.Head) })
+            };
+            clothes.FindProperty("extras").arraySize = extras.Length;
+            for (var i = 0; i < extras.Length; i++)
+            {
+                clothes.FindProperty($"extras.Array.data[{i}].chance").floatValue = extras[i].Chance;
+                AssignAll(clothes, $"extras.Array.data[{i}].options", extras[i].Options);
             }
 
             clothes.ApplyModifiedPropertiesWithoutUndo();
@@ -1367,24 +1284,6 @@ namespace PyroCrafter.Editor
             surface.navMeshData = saved;
             surface.AddData();
             Object.DestroyImmediate(baked);
-        }
-
-        private static GameObject CreatePennyCracker(GameTextSO texts)
-        {
-            var size = new Vector3(0.035f, 0.09f, 0.035f);
-            var item = CarryableBody("PennyCracker", null, size);
-            Cylinder("Tube", item.transform, Vector3.zero, size, Quaternion.identity, Mat("Tube"));
-            Cylinder("Band", item.transform, Vector3.zero, new Vector3(0.037f, 0.03f, 0.037f), Quaternion.identity, Mat("Paper"));
-            Cylinder("Fuse", item.transform, new Vector3(0.004f, 0.06f, 0f), new Vector3(0.006f, 0.035f, 0.006f),
-                Quaternion.Euler(0f, 0f, -14f), Mat("Fuse"));
-            var tip = Group("Fuse Tip", item.transform);
-            tip.localPosition = new Vector3(0.008f, 0.077f, 0f);
-
-            var so = new SerializedObject(item.AddComponent<FireworkItem>());
-            Assign(so, "texts", texts);
-            Assign(so, "fuseTip", tip);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return item;
         }
 
         private static CharacterController BuildPlayer(Transform root, GameTextSO texts, GameSession session, AudioService sounds)

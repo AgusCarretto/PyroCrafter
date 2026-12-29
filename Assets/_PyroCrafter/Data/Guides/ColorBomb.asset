@@ -23,7 +23,7 @@ MonoBehaviour:
       count: 1
   fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
   steps:
-  - "Desbloque\xE1 Bombas con [Tab]: se abre el Banco 2"
+  - "Desbloque\xE1 Bombas con [Tab]: destraba la puerta del garage"
   - "Pon\xE9 la c\xE1psula y manten\xE9 para abrirla"
   - "Carg\xE1 p\xF3lvora y colores: se mezclan, y sin p\xF3lvora no explota"
   - Con un separador, otra etapa con su propio color

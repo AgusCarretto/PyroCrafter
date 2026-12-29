@@ -24,7 +24,7 @@ namespace PyroCrafter.Editor
             var dark = Mat("DarkWood");
             Seen("Ceiling", parent, new Vector3(0f, 2.785f, 0f), new Vector3(5.84f, 0.03f, 4.84f), Mat("Ceiling"));
 
-            // Between the doors. On the left wall it goes with the annex.
+            // Between the doors. On the left wall it goes with the garage.
             const float skirting = floorTop + 0.05f;
             Seen("Skirting", parent, new Vector3(2.91f, skirting, 0f), new Vector3(0.025f, 0.1f, 4.84f), trim);
             foreach (var (from, to, z) in new[] { (-2.9f, 0.95f, 2.41f), (2.15f, 2.9f, 2.41f), (-2.9f, -2.15f, -2.41f), (-0.95f, 2.9f, -2.41f) })
@@ -56,7 +56,7 @@ namespace PyroCrafter.Editor
             DressPoster(Group("Poster", parent));
         }
 
-        private static void DressWindow(Transform window, float center)
+        private static void DressWindow(Transform window, float center, bool hasCurtains = true)
         {
             const float width = 1.6f, bottom = 1.05f, top = 2.1f, middle = (bottom + top) / 2f;
             var trim = Mat("Trim");
@@ -70,11 +70,13 @@ namespace PyroCrafter.Editor
             // Solid, like any window.
             Quiet(Box("Glass", window, new Vector3(0f, middle, 0f), new Vector3(width, top - bottom, 0.014f), Mat("Glass")));
 
-            var rod = Beam("Rod", window, new Vector3(-1.12f, 2.28f, -0.14f), new Vector3(1.12f, 2.28f, -0.14f), 0.022f, Mat("Brass"));
-            rod.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            foreach (var side in new[] { -1f, 1f })
-            for (var fold = 0; fold < 3; fold++)
-                Seen("Curtain", window, new Vector3(side * (0.86f + fold * 0.1f), 1.63f, -0.13f - fold % 2 * 0.02f), new Vector3(0.11f, 1.3f, 0.04f), Mat("Blanket"));
+            if (hasCurtains)
+            {
+                Quiet(Beam("Rod", window, new Vector3(-1.12f, 2.28f, -0.14f), new Vector3(1.12f, 2.28f, -0.14f), 0.022f, Mat("Brass")));
+                foreach (var side in new[] { -1f, 1f })
+                for (var fold = 0; fold < 3; fold++)
+                    Seen("Curtain", window, new Vector3(side * (0.86f + fold * 0.1f), 1.63f, -0.13f - fold % 2 * 0.02f), new Vector3(0.11f, 1.3f, 0.04f), Mat("Blanket"));
+            }
 
             // Outside, under the sill.
             var box = Group("Flower Box", window);
@@ -220,8 +222,10 @@ namespace PyroCrafter.Editor
             // Flat stones instead of a hard edge along the path to the door.
             foreach (var x in new[] { 0.86f, 2.24f })
                 Seen("Path Edge", parent, new Vector3(x, 0.025f, 5.3f), new Vector3(0.1f, 0.06f, 5.4f), curb);
-            foreach (var (x, z, scale) in new[] { (-2.7f, 3.0f, 1f), (-5.4f, 4.6f, 1.25f), (5.2f, 5.6f, 1.2f), (-7.6f, 6.6f, 0.9f), (8.6f, 3.6f, 1.1f) })
+            foreach (var (x, z, scale) in new[] { (-2.7f, 3.0f, 1f), (-5.4f, 4.6f, 1.25f), (5.2f, 5.6f, 1.2f), (-10.4f, 6.4f, 1.1f), (8.6f, 3.6f, 1.1f) })
                 Bush(parent, new Vector3(x, 0f, z), scale);
+            Seen("Driveway", parent, new Vector3(RollDoorX, 0.006f, 5.5f), new Vector3(2.5f, 0.03f, 5.1f), Mat("Concrete"));
+            Mailbox(parent, new Vector3(2.8f, 0f, 7.6f), 0f);
         }
 
         // The yard is the only place where fireworks may be lit, so it must be plain to see where it starts.
@@ -290,72 +294,6 @@ namespace PyroCrafter.Editor
                 .Append((new Vector3(2f, 0.09f, 0.045f), new Vector3(0f, 1.22f, 0f)))
                 .Append((new Vector3(0.1f, 1.7f, 0.1f), new Vector3(-1f, 0.85f, 0f))).ToArray()), Mat("Fence"));
             panel.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        }
-
-        /// <summary>The rest of the neighbourhood, past the limits of the game. It fades into the fog.</summary>
-        private static void BuildBackdrop(Transform parent, Transform litWindows)
-        {
-            Underneath(Quiet(Seen("Far Grass", parent, new Vector3(0f, -0.07f, 0f), new Vector3(160f, 0.1f, 160f), Mat("Grass"))), 3);
-
-            var walls = new[] { "NeighborBlue", "NeighborPink", "Wall", "NeighborGreen" };
-            for (var i = 0; i < 5; i++)
-                Neighbor(parent, litWindows, new Vector3((i - 2) * 11f + 1f, 0f, 24.5f + i % 2 * 0.8f), 180f, Mat(walls[i % 4]), Mat(i % 2 == 0 ? "RoofDark" : "Roof"), i);
-            foreach (var side in new[] { -1f, 1f })
-                Neighbor(parent, litWindows, new Vector3(side * 21f, 0f, 1f), 0f, Mat(side < 0f ? "NeighborGreen" : "NeighborPink"), Mat("RoofDark"), side < 0f ? 5 : 6);
-
-            foreach (var (x, z, scale) in new[]
-                     {
-                         (-15.8f, 6f, 1f), (16f, 5f, 1.15f), (-16f, -7f, 1.25f), (16.5f, -9f, 1f), (-12f, -24f, 1.3f), (-3f, -25f, 1.05f), (6f, -24.5f, 1.35f),
-                         (14f, -25f, 1.1f), (-15.5f, 20.6f, 0.95f), (-4.6f, 20.8f, 0.9f), (7f, 20.6f, 1f), (18f, 20.8f, 0.9f), (-28f, 5f, 1.2f), (29f, 4f, 1.2f)
-                     })
-                Tree(parent, new Vector3(x, 0f, z), scale);
-        }
-
-        private static void Neighbor(Transform parent, Transform litWindows, Vector3 position, float yaw, Material wall, Material roof, int index)
-        {
-            var house = Group("Neighbor", parent);
-            house.localPosition = position;
-            house.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            Seen("Walls", house, new Vector3(0f, 1.5f, 0f), new Vector3(7f, 3f, 5.4f), wall);
-            GableRoof(house, new Vector3(0f, 3f, 0f), new Vector3(7f, 1.5f, 5.4f), wall, roof);
-            Seen("Door", house, new Vector3(0.2f, 1.05f, 2.71f), new Vector3(0.95f, 2.1f, 0.06f), Mat(index % 2 == 0 ? "Door" : "DarkWood"));
-            foreach (var x in new[] { -2.1f, 2.2f })
-            {
-                Seen("Frame", house, new Vector3(x, 1.65f, 2.71f), new Vector3(1.4f, 1.2f, 0.06f), Mat("Trim"));
-                Seen("Window", house, new Vector3(x, 1.65f, 2.72f), new Vector3(1.24f, 1.04f, 0.06f), Mat("WindowDark"));
-                // Also at the side, which is all that is seen of the ones next door.
-                var end = Mathf.Sign(x);
-                Seen("Side Frame", house, new Vector3(end * 3.51f, 1.65f, 0.3f), new Vector3(0.06f, 1.2f, 1.4f), Mat("Trim"));
-                Seen("Side Window", house, new Vector3(end * 3.52f, 1.65f, 0.3f), new Vector3(0.06f, 1.04f, 1.24f), Mat("WindowDark"));
-                // Someone is not home, and someone is already asleep.
-                if ((index + (x > 0f ? 1 : 0)) % 3 == 0) continue;
-                var lit = Quiet(Seen("Lit Window", litWindows, house.TransformPoint(new Vector3(x, 1.65f, 2.755f)), new Vector3(1.2f, 1f, 0.01f), Mat("WindowLit")));
-                lit.transform.rotation = house.rotation;
-            }
-        }
-
-        private static void Tree(Transform parent, Vector3 position, float scale)
-        {
-            var tree = Group("Tree", parent);
-            tree.localPosition = position;
-            tree.localScale = Vector3.one * scale;
-            Solid("Trunk", tree, Vector3.zero, ArtMeshes.Cone(0.2f, 0.11f, 2.4f, 8), Mat("DarkWood"));
-            foreach (var (point, size, material) in new[]
-                     {
-                         (new Vector3(0f, 2.9f, 0f), 2.3f, "Leaves"), (new Vector3(0.7f, 2.5f, 0.3f), 1.5f, "LeavesLight"),
-                         (new Vector3(-0.65f, 2.6f, -0.25f), 1.6f, "Leaves"), (new Vector3(0.1f, 3.6f, -0.1f), 1.5f, "LeavesLight")
-                     })
-                Ball("Leaves", tree, point, new Vector3(size, size * 0.85f, size), Mat(material));
-        }
-
-        private static void Bush(Transform parent, Vector3 position, float scale)
-        {
-            var bush = Group("Bush", parent);
-            bush.localPosition = position;
-            bush.localScale = Vector3.one * scale;
-            Ball("Leaves", bush, new Vector3(0f, 0.24f, 0f), new Vector3(0.8f, 0.66f, 0.7f), Mat("Leaves"));
-            Ball("Leaves", bush, new Vector3(0.32f, 0.17f, 0.12f), new Vector3(0.54f, 0.46f, 0.5f), Mat("LeavesLight"));
-            Ball("Leaves", bush, new Vector3(-0.3f, 0.16f, -0.06f), new Vector3(0.5f, 0.44f, 0.52f), Mat("LeavesLight"));
         }
 
         private static void DressStand(Transform parent, Transform stand, Transform nightLights, GameTextSO texts)

@@ -25,8 +25,11 @@ namespace PyroCrafter.Pyrotechnics
         // How fast an overloaded fuse stutters, in changes per second.
         private const float StutterRate = 14f;
 
-        // Much higher than this it could hardly be heard from the ground.
-        private const float MaxSoundHeight = 3f;
+        // Of the lens of a capsule at its brightest. Above 1, the bloom notices it.
+        private const float LensGlow = 5f;
+
+        // Much higher than these, it could hardly be heard from the ground, nor light it.
+        private const float MaxSoundHeight = 3f, MaxLightHeight = 9f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -79,7 +82,7 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("Of the hiss of those that do not whistle.")] private float climbPitch = 1.5f;
         [SerializeField, Min(0f), Tooltip("The light is far from everything up there, so it needs more of both.")] private float skyFlashIntensity = 60f;
         [SerializeField, Min(0f)] private float skyFlashRange = 16f;
-        [SerializeField, Min(0f), Tooltip("Metres across.")] private float skyGlowSize = 5f;
+        [SerializeField, Min(0f), Tooltip("Metres across.")] private float skyGlowSize = 11f;
         [SerializeField, Min(0f), Tooltip("Against the one on the ground. As big as this, it would look like a solid ball.")] private float skyGlowStrength = 0.3f;
 
         [Header("Outcomes")]
@@ -124,7 +127,8 @@ namespace PyroCrafter.Pyrotechnics
         private float _fuseSeconds;
         private float _flashPeak;
         private float _flashRange;
-        private float _soundCeiling;
+        private float _ground;
+        private Vector3 _flashPlace;
         private float _linger;
         private float _elapsed;
         private bool _isStuttering;
@@ -141,6 +145,7 @@ namespace PyroCrafter.Pyrotechnics
             _tint = new MaterialPropertyBlock();
             _flashColor = flash.color;
             _flashRange = flash.range;
+            _flashPlace = flash.transform.localPosition;
             _tipRate = tipSparks.emission.rateOverTime.constant;
             _fuseRate = fuseSparks.emission.rateOverTime.constant;
         }
@@ -164,11 +169,12 @@ namespace PyroCrafter.Pyrotechnics
             _phase = Phase.Fuse;
             _elapsed = 0f;
             _linger = lingerSeconds;
-            _soundCeiling = firework.transform.position.y + MaxSoundHeight;
+            _ground = firework.transform.position.y;
 
             flash.enabled = false;
             flash.color = _flashColor;
             flash.range = _flashRange;
+            flash.transform.localPosition = _flashPlace;
             _flashPeak = 0f;
             SetFuseRate(_fuseRate);
             transform.position = firework.FuseTip.position;
@@ -231,12 +237,14 @@ namespace PyroCrafter.Pyrotechnics
             if (_elapsed >= _fuseSeconds)
             {
                 fuseSparks.Stop();
+                _firework.EndFuse();
                 if (HasTipLight) StartTipLight();
                 else if (_firework.Recipe is { Shell: { Flies: true }, Validity: MixValidity.Valid }) StartLaunch();
                 else Burst();
                 return;
             }
 
+            _firework.BurnFuse(_elapsed / _firework.Recipe.Fuse.BurnSeconds);
             FollowFuse();
             if (!_isStuttering) return;
 
@@ -274,6 +282,7 @@ namespace PyroCrafter.Pyrotechnics
             {
                 tipGlow.Stop();
                 tipSparks.Stop();
+                _firework.LightLens(Color.black);
                 Burst();
                 return;
             }
@@ -284,6 +293,8 @@ namespace PyroCrafter.Pyrotechnics
             var emission = tipSparks.emission;
             emission.rateOverTime = _tipRate * Mathf.Lerp(0.4f, 1f, grown) * flicker;
             _hiss.pitch = _hissPitch * Mathf.Lerp(1.1f, 1.6f, grown) * flicker;
+
+            _firework.LightLens(_tipColor * (LensGlow * Mathf.Lerp(0.25f, 1f, grown) * flicker));
 
             FadeFlash();
             var light = tipIntensity * grown * flicker;
@@ -335,6 +346,7 @@ namespace PyroCrafter.Pyrotechnics
 
             _flashPeak = skyFlashIntensity;
             flash.range = skyFlashRange;
+            flash.transform.position = AtMost(MaxLightHeight);
             flash.color = color / color.maxColorComponent;
             flash.intensity = _flashPeak;
             flash.enabled = true;
@@ -454,7 +466,10 @@ namespace PyroCrafter.Pyrotechnics
             _hiss.transform.position = SoundPoint;
         }
 
-        private Vector3 SoundPoint => new(transform.position.x, Mathf.Min(transform.position.y, _soundCeiling), transform.position.z);
+        private Vector3 SoundPoint => AtMost(MaxSoundHeight);
+
+        // Under the firework, no higher than this from where it was lit.
+        private Vector3 AtMost(float height) => new(transform.position.x, Mathf.Min(transform.position.y, _ground + height), transform.position.z);
 
         private void SetFuseRate(float rate)
         {

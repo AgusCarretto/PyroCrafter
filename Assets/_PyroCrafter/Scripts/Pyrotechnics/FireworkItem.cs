@@ -15,12 +15,19 @@ namespace PyroCrafter.Pyrotechnics
         private const float ThrowSpin = 6f;
         // Cosine of how much a rocket may lean and still count as standing.
         private const float MinUpright = 0.9f;
+        // What is left of a cord that burnt down, so the last ember still has something to sit on.
+        private const float CordStub = 0.1f;
+        private const float EmberPulse = 0.3f, EmberRate = 23f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         [SerializeField] private GameTextSO texts;
         [SerializeField, Tooltip("Where the lighter touches and the sparks come out.")] private Transform fuseTip;
+        [SerializeField, Tooltip("Burns down from its end. Its origin is where it goes in.")] private Transform cord;
+        [SerializeField, Tooltip("At the tip, seen only while the fuse burns.")] private Transform ember;
+        [SerializeField, Tooltip("Lights up before each explosion. Optional.")] private Renderer lens;
         [SerializeField, Tooltip("What tells apart one, two and three chambers, in that order. " +
-            "In a capsule, each one has a band per chamber, from the first to go off to the last.")]
+            "Where colours show, each one starts with a band per chamber, from the first to go off to the last.")]
         private GameObject[] chamberLooks = { };
 
         [SerializeField, Tooltip("Seen only when it whistles. Optional.")] private GameObject whistleLook;
@@ -28,6 +35,9 @@ namespace PyroCrafter.Pyrotechnics
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
         private TestZone _testZone;
+        private Vector3 _wholeCord;
+        private Vector3 _emberSize;
+        private MaterialPropertyBlock _lensLight;
 
         public FireworkRecipe Recipe { get; private set; }
         public ProductStatus Status { get; private set; }
@@ -65,7 +75,7 @@ namespace PyroCrafter.Pyrotechnics
         {
             var bands = chamberLooks[Mathf.Min(Recipe.Chambers.Count, chamberLooks.Length) - 1].GetComponentsInChildren<MeshRenderer>();
             var tint = new MaterialPropertyBlock();
-            for (var i = 0; i < bands.Length; i++)
+            for (var i = 0; i < Recipe.Chambers.Count; i++)
             {
                 var chamber = Recipe.Chambers[i];
                 if (!chamber.HasPigment) continue;
@@ -84,15 +94,42 @@ namespace PyroCrafter.Pyrotechnics
             }
 
             IsLit = true;
+            _wholeCord = fuseTip.localPosition - cord.localPosition;
+            _emberSize = ember.localScale;
+            ember.gameObject.SetActive(true);
             if (!IsHeld) gameObject.layer = RestingLayer;
             // Nobody can knock it over while its fuse burns: it would take off sideways.
             if (Recipe.Shell.Flies) Body.isKinematic = true;
             _testZone.StartTest(this);
         }
 
+        /// <summary>The cord gets shorter, with a live ember at its end.</summary>
+        /// <param name="share">How much of it is gone, from 0 to 1.</param>
+        public void BurnFuse(float share)
+        {
+            var left = Mathf.Lerp(1f, CordStub, share);
+            cord.localScale = new Vector3(1f, left, 1f);
+            fuseTip.localPosition = cord.localPosition + _wholeCord * left;
+            ember.localScale = _emberSize * (1f + EmberPulse * Mathf.Sin(Time.time * EmberRate));
+        }
+
+        /// <summary>The fire is inside now.</summary>
+        public void EndFuse() => ember.gameObject.SetActive(false);
+
+        /// <summary>For those that have a lens. Black puts it out.</summary>
+        public void LightLens(Color light)
+        {
+            if (lens == null) return;
+            _lensLight ??= new MaterialPropertyBlock();
+            _lensLight.SetColor(EmissionColor, light);
+            lens.SetPropertyBlock(_lensLight);
+        }
+
         public void Throw(Vector3 position, Quaternion rotation, Vector3 velocity)
         {
             Drop(position, rotation);
+            // As thin as it is, at this speed it would go into the ground before anything noticed.
+            Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             Push(velocity, Random.insideUnitSphere * ThrowSpin);
         }
 

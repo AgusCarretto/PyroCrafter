@@ -41,9 +41,16 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Un pigmento es un `ChemicalSO` con `isPigment`: ocupa lugar como una dosis, pero no explota. Una cámara solo con pigmentos es `Empty`.
 - `ChemicalDose.MixColor` mezcla los pigmentos en proporción. Ese color sale en la punta, la explosión, las bandas y el montículo.
 - `PyroEffect`: antes de cada cámara de una cápsula, la fase `TipLight` ilumina la punta. Con 3 cámaras también crepita.
-- `WorkshopExpansion` abre la sala con la habilidad `bombs`. No se guarda: se deduce del árbol. En la escena queda activa y se oculta
-  en `Start`, porque Unity no agrupa en el static batching lo que está inactivo al cargar.
-- Se puede desbloquear desde cualquier lado: al abrirse, corre al jugador y a lo que haya quedado en el piso donde aparece.
+- La punta es una lente (`FireworkItem.LightLens`) que se enciende con el color de la cámara que viene.
+
+## Garage
+
+- Está construido desde el inicio, con sus mesas. Nada aparece ni se mueve al desbloquear: solo se destraba o se destapa.
+- `GarageDoor`: con candado hasta la habilidad `bombs`; después se abre y se cierra con `E`. No se guarda: arranca cerrada.
+  Solo es sólida cerrada, y espera a que el jugador salga del marco. Al Logístico le abre sola y se cierra detrás de él.
+- `WorkbenchUnlock` muestra el banco y saca la lona cuando se desbloquea su habilidad. Se deduce del árbol, no se guarda. En la escena
+  el banco queda activo y se oculta en `Start`, porque Unity no agrupa en el static batching lo que está inactivo al cargar.
+- Una partida vieja pudo dejar cosas donde ahora está el garage con candado (`IsShutIn`): al cargar vuelven a la mesa o a la puerta.
 
 ## Tercera línea: cañitas y Banco 3
 
@@ -53,10 +60,11 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El silbido es un `ChemicalSO` con `isWhistle`: ocupa lugar, no explota ni da color, y alcanza con una dosis por cañita.
 - No se enciende ni se lanza en la mano (`ShellSO.Flies`): va en el `LaunchStand` del patio o parada en el piso de `TestZone`.
   El soporte es solo un lugar donde apoyarla: quien decide si se puede prender es `FireworkItem`.
-- `PyroEffect` maneja las fases (`Launch`, `Flight`) y `RocketFlight`, cómo sube y se ve. Altura, duración y partículas de cada versión están ahí.
+- `PyroEffect` maneja las fases (`Launch`, `Flight`) y `RocketFlight`, cómo sube y se ve. Altura (18, 21 y 27 m), duración y partículas de cada
+  versión están ahí. El sonido y el destello se quedan más abajo (`AtMost`): desde el cielo no llegarían al patio.
 - Con una cámara mala, cualquiera sea, falla en el piso y nunca despega. Si despega, ya cuenta: siempre se abre sobre el patio.
-- La lluvia es opaca y fina a propósito: transparente, pintaría medio cielo varias veces por frame.
-- El Banco 3 está en la misma ampliación, contra la pared del fondo, con su propio `WorkshopExpansion` (habilidad `rockets`).
+- El bouquet de la de lluvia es opaco y fino a propósito, y se apaga en altura: transparente, pintaría medio cielo varias veces por frame.
+- El Banco 3 está en el garage, contra la pared del fondo (habilidad `rockets`).
 
 ## Encendido y prueba
 
@@ -130,6 +138,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - No reserva nada: rehace el plan en cada frame con lo que hay de verdad. Si el jugador se lleva algo antes, busca otra cosa.
 - Solo toma cajas de la zona de entrega, y si entran enteras o si queda la mitad o menos de ese insumo (`refillBelow`). Lo que sobra vuelve a la puerta.
 - Camina por un árbol de puntos (`WaypointRoute`), no por el NavMesh, que sigue siendo solo de los clientes. No tiene ningún punto en la vereda.
+  Al garage entra por la puerta.
 - En pausa, termina de entregar lo que lleva y descansa.
 - Ninguno de los dos es sólido: no pueden encerrar al jugador ni empujar cosas. La mirada sí los encuentra.
 - `ITapOrHold`: con `E`, un toque hace una cosa (`Tap`) y mantener, otra (`Interact`). Soltar antes de completar siempre cuenta como toque.
@@ -213,6 +222,11 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   y `ArtMaterials` tiene la tabla de materiales. `SceneDressing` arma la decoración y `HudBuilder` la interfaz, con su paleta.
 - Lo ya creado no se pisa: los PNG se dibujan solo si faltan, y un material se reescribe solo al subir `ArtMaterials.Version`.
   Un prefab se rehace solo si le falta la pieza que se le pasa como `newestPart` a `LoadOrCreatePrefab`.
+- Cada área dibuja lo suyo: `GarageBuilder`, `NeighborhoodBuilder` (casas, árboles, autos), `FigureBuilder` (personas) y `FireworkBuilder`
+  (los productos, terminados y en su banco). Lo torneado sale de `ArtMeshes.Lathe`. Las mallas se guardan por nombre: al cambiar
+  un perfil hay que cambiarle el nombre o borrar la vieja de `Shapes.asset`.
+- El barrio es estático y no tiene luces: los faroles pintan su mancha en el piso, y las ventanas prendidas son una sola malla.
+- `FigureLook` viste distinto a cada cliente (ropa, pelo, accesorios y altura); `FigureWalk` lo mueve, con respiración en reposo.
 - La decoración nunca lleva collider en `Interactable` ni mueve lo funcional: el NavMesh y las posiciones no dependen de ella.
 - El cielo es el shader `GradientSky`: sus colores, las estrellas y la niebla salen de `DayNightConfigSO` (día, atardecer y noche).
 - `YardAftermath` deja la bruma y las marcas del piso, con un límite fijo. Son del patio, no de cada `PyroEffect`.

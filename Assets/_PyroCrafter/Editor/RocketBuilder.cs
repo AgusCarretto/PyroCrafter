@@ -11,13 +11,10 @@ using UnityEngine.Rendering;
 namespace PyroCrafter.Editor
 {
     /// <summary>
-    /// The third product line: its materials, its firework, the bench against the back wall of the annex, and the stand it flies from.
+    /// The third product line: its materials, its firework, the bench against the back wall of the garage, and the stand it flies from.
     /// </summary>
     public static partial class Phase1SceneBuilder
     {
-        // From the foot of the stick to the tip of the nose. The shelves of the stand leave 31 cm.
-        private const float RocketHeight = 0.25f;
-        private const float RocketTubeWidth = 0.03f, RocketTubeHeight = 0.095f, RocketNoseHeight = 0.03f;
 
         private static ShellSO CreateRocketTube(GameTextSO texts)
         {
@@ -39,7 +36,7 @@ namespace PyroCrafter.Editor
                 so.FindProperty("isWhistle").boolValue = true;
                 so.FindProperty("symbol").stringValue = "S";
             });
-            return LoadOrCreate<ShellSO>($"{Root}/Data/Shells/RocketTube.asset", so =>
+            var rocket = LoadOrCreate<ShellSO>($"{Root}/Data/Shells/RocketTube.asset", so =>
             {
                 so.FindProperty("id").stringValue = "rocket_tube";
                 so.FindProperty("displayName").stringValue = "tubo de vuelo";
@@ -54,111 +51,91 @@ namespace PyroCrafter.Editor
                 so.FindProperty("isThrowable").boolValue = false;
                 Assign(so, "separator", AssetDatabase.LoadAssetAtPath<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset"));
                 Assign(so, "stick", stick);
-                Assign(so, "fireworkPrefab", LoadOrCreatePrefab("SkyRocket", () => CreateSkyRocket(texts)));
             });
+            UseFirework(rocket, "SkyRocket", () => CreateSkyRocket(texts));
+            return rocket;
         }
 
-        private static GameObject CreateSkyRocket(GameTextSO texts)
-        {
-            // Wide enough to stand on the ground, where it can also be lit.
-            var item = CarryableBody("SkyRocket", null, new Vector3(0.044f, RocketHeight, 0.044f));
-            RocketBody(item.transform, RocketHeight / 2f, withStick: true);
-            var tail = RocketHeight / 2f - RocketNoseHeight - RocketTubeHeight;
-            Cylinder("Fuse", item.transform, new Vector3(-0.006f, tail - 0.014f, 0f), new Vector3(0.006f, 0.034f, 0.006f), Quaternion.Euler(0f, 0f, -14f), Mat("Fuse"));
-            var tip = Group("Fuse Tip", item.transform);
-            tip.localPosition = new Vector3(-0.01f, tail - 0.03f, 0f);
-
-            // From the nose down, which is the order they were loaded in.
-            var looks = new[] { Bands("Band", 0f), Bands("Double Band", 0.012f, -0.012f) };
-            var whistle = Group("Whistle", item.transform);
-            Cylinder("Ring", whistle, new Vector3(0f, tail + 0.008f, 0f), new Vector3(0.034f, 0.014f, 0.034f), Quaternion.identity, Mat("Brass"));
-
-            var so = new SerializedObject(item.AddComponent<FireworkItem>());
-            Assign(so, "texts", texts);
-            Assign(so, "fuseTip", tip);
-            AssignAll(so, "chamberLooks", looks);
-            Assign(so, "whistleLook", whistle.gameObject);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return item;
-
-            GameObject Bands(string name, params float[] heights)
-            {
-                var group = Group(name, item.transform);
-                foreach (var height in heights)
-                    Cylinder("Stage", group, new Vector3(0f, tail + RocketTubeHeight * 0.58f + height, 0f), new Vector3(0.033f, 0.013f, 0.033f), Quaternion.identity, Mat("Paper"));
-                return group.gameObject;
-            }
-        }
-
-        // Hanging from the tip of its nose, so the same drawing works for the finished one and for the bench.
-        private static void RocketBody(Transform parent, float top, bool withStick)
-        {
-            var tube = top - RocketNoseHeight - RocketTubeHeight / 2f;
-            Cylinder("Tube", parent, new Vector3(0f, tube, 0f), new Vector3(RocketTubeWidth, RocketTubeHeight, RocketTubeWidth), Quaternion.identity, Mat("JarBlue"));
-            Solid("Nose", parent, new Vector3(0f, top - RocketNoseHeight, 0f), ArtMeshes.Cone(RocketTubeWidth * 0.56f, 0.002f, RocketNoseHeight), Mat("Tube"));
-            if (!withStick) return;
-            const float length = RocketHeight - RocketNoseHeight - 0.02f;
-            Cylinder("Stick", parent, new Vector3(0.018f, top - RocketHeight + length / 2f, 0f), new Vector3(0.007f, length, 0.007f), Quaternion.identity, Mat("Wood"));
-        }
-
-        // Opened in place, to keep whatever was tuned by hand in the prefab.
+        // Opened in place, to keep whatever was tuned by hand in the rest of the prefab.
         private static void AddFlightIfMissing(GameObject prefab)
         {
-            if (prefab.transform.Find("Rain") != null) return;
+            if (prefab.transform.Find("Bouquet") != null) return;
             using var scope = new PrefabUtility.EditPrefabContentsScope(AssetDatabase.GetAssetPath(prefab));
             var item = scope.prefabContentsRoot.transform;
+            // Those of the first version, which flew much lower.
+            foreach (var old in new[] { "Trail", "Exhaust", "Stars", "Rain" })
+                if (item.Find(old) is { } piece) Object.DestroyImmediate(piece.gameObject);
+            if (item.TryGetComponent<RocketFlight>(out var oldFlight)) Object.DestroyImmediate(oldFlight);
+
             var ember = Mat("Ember");
             var spark = Mat("Spark");
-
             var trail = Group("Trail", item).gameObject.AddComponent<TrailRenderer>();
             trail.sharedMaterial = ember;
-            trail.time = 0.5f;
-            trail.minVertexDistance = 0.08f;
-            trail.widthCurve = AnimationCurve.Linear(0f, 0.06f, 1f, 0f);
+            trail.time = 0.34f;
+            trail.minVertexDistance = 0.15f;
+            trail.widthCurve = AnimationCurve.Linear(0f, 0.11f, 1f, 0.02f);
             trail.shadowCastingMode = ShadowCastingMode.Off;
             trail.emitting = false;
 
-            var exhaust = Particles("Exhaust", item, ember, 150, new Vector2(0.25f, 0.6f), new Vector2(0.5f, 1.7f), new Vector2(0.012f, 0.03f), 0.5f);
+            var exhaust = Particles("Exhaust", item, ember, 150, new Vector2(0.25f, 0.65f), new Vector2(0.5f, 1.9f), new Vector2(0.016f, 0.045f), 0.5f);
             var burn = exhaust.main;
             burn.loop = true;
             var rate = exhaust.emission;
-            rate.rateOverTime = 170f;
+            rate.rateOverTime = 190f;
             var downwards = exhaust.shape;
             downwards.shapeType = ParticleSystemShapeType.Cone;
-            downwards.angle = 20f;
+            downwards.angle = 16f;
             downwards.radius = 0.008f;
             downwards.rotation = new Vector3(90f, 0f, 0f);
             Stretch(exhaust);
 
-            // They are seen from ten metres away, so each one is much bigger than on the ground.
-            var stars = Particles("Stars", item, spark, 150, new Vector2(0.7f, 1.4f), new Vector2(2f, 5f), new Vector2(0.05f, 0.1f), 0.3f);
-            Stretch(stars);
-            Brake(stars, 0.5f);
+            // A thin thread that stays behind for a moment. See-through, so there is little of it.
+            var smoke = Particles("Flight Smoke", item, Mat("Smoke"), 90, new Vector2(0.9f, 1.5f), new Vector2(0.02f, 0.12f), new Vector2(0.4f, 0.6f), -0.01f);
+            var puffs = smoke.main;
+            puffs.loop = true;
+            puffs.startColor = new Color(1f, 1f, 1f, 0.16f);
+            var thread = smoke.emission;
+            // By distance, or at this speed it would be a dotted line.
+            thread.rateOverDistance = 3.2f;
+            var spread = smoke.sizeOverLifetime;
+            spread.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 1.5f));
+            Fade(smoke, 0.12f);
 
-            // Opens up, hangs for a moment and comes down slowly. Opaque and thin: it covers half the sky, and see-through it would cost a lot.
-            var rain = Particles("Rain", item, spark, 230, new Vector2(2.4f, 4.2f), new Vector2(2.5f, 6f), new Vector2(0.045f, 0.07f), 0.22f);
-            var shrink = rain.sizeOverLifetime;
-            shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.75f, 0.8f), new Keyframe(1f, 0f)));
-            Brake(rain, 0.9f);
-            var tails = rain.trails;
+            // They are seen from twenty metres away, so each one is much bigger than on the ground.
+            var stars = Particles("Stars", item, spark, 160, new Vector2(0.8f, 1.5f), new Vector2(4f, 8f), new Vector2(0.1f, 0.19f), 0.22f);
+            Stretch(stars);
+            Brake(stars, 1f);
+
+            // A sphere: all at about the same speed and from its surface, hanging for a moment and gone long before the ground.
+            // Opaque and thin on purpose: see-through, it would paint the sky several times over.
+            var bouquet = Particles("Bouquet", item, spark, 170, new Vector2(1.5f, 2.1f), new Vector2(9f, 10.5f), new Vector2(0.13f, 0.18f), 0.1f);
+            var ball = bouquet.shape;
+            ball.radius = 0.3f;
+            ball.radiusThickness = 0f;
+            var shrink = bouquet.sizeOverLifetime;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.6f, 0.85f), new Keyframe(1f, 0f)));
+            Brake(bouquet, 1.7f);
+            var tails = bouquet.trails;
             tails.enabled = true;
-            tails.lifetime = 0.17f;
-            tails.minVertexDistance = 0.08f;
-            tails.dieWithParticles = false;
+            tails.lifetime = 0.2f;
+            tails.minVertexDistance = 0.15f;
+            tails.dieWithParticles = true;
             tails.inheritParticleColor = true;
             // Never down to nothing: narrower than a pixel, it would break into dots.
-            tails.widthOverTrail = new ParticleSystem.MinMaxCurve(0.8f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
-            rain.GetComponent<ParticleSystemRenderer>().trailMaterial = spark;
+            tails.widthOverTrail = new ParticleSystem.MinMaxCurve(0.7f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            bouquet.GetComponent<ParticleSystemRenderer>().trailMaterial = spark;
 
             var flight = item.gameObject.AddComponent<RocketFlight>();
             var so = new SerializedObject(flight);
             Assign(so, "trail", trail);
             Assign(so, "exhaust", exhaust);
+            Assign(so, "smoke", smoke);
             Assign(so, "stars", stars);
-            Assign(so, "rain", rain);
+            Assign(so, "bouquet", bouquet);
             so.ApplyModifiedPropertiesWithoutUndo();
             var effect = new SerializedObject(item.GetComponent<PyroEffect>());
             Assign(effect, "flight", flight);
+            effect.FindProperty("skyGlowSize").floatValue = 11f;
             effect.ApplyModifiedPropertiesWithoutUndo();
 
             static void Brake(ParticleSystem system, float drag)
@@ -173,16 +150,65 @@ namespace PyroCrafter.Editor
             }
         }
 
+        /// <returns>The stand, on a corner of the test pad: a tube held up by two crossed planks, with the stick inside it.</returns>
+        private static LaunchStand BuildLaunchStand(Transform root, GameTextSO texts)
+        {
+            // The stick goes this deep into the tube, and the fuse hangs next to it.
+            const float top = 0.46f, depth = 0.118f, padTop = 0.03f, plank = 0.038f;
+            root.localPosition = new Vector3(1.3f, padTop, -12.2f);
+            var wood = Mat("Wood");
+            var metal = Mat("DarkMetal");
+            var foot = Group("Foot", root);
+            foot.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            // One over the other, notched where they cross.
+            Aimable(Box("Plank", foot, new Vector3(0f, plank / 2f, 0f), new Vector3(0.62f, plank, 0.085f), wood));
+            Aimable(Box("Plank", foot, new Vector3(0f, plank / 2f + 0.004f, 0f), new Vector3(0.085f, plank, 0.62f), wood));
+            Seen("Block", root, new Vector3(0f, plank + 0.03f, 0f), new Vector3(0.1f, 0.06f, 0.1f), Mat("DarkWood"));
+            for (var i = 0; i < 4; i++)
+            {
+                var way = Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward;
+                Beam("Brace", root, way * 0.2f + Vector3.up * plank, way * 0.022f + Vector3.up * 0.25f, 0.014f, metal);
+                Cylinder("Bolt", root, way * 0.2f + Vector3.up * (plank + 0.005f), new Vector3(0.026f, 0.006f, 0.026f), Quaternion.identity, Mat("Tray"));
+            }
+
+            Turned("Tube", root, Vector3.zero, ArtMeshes.Lathe("Launch Tube", 16, false,
+                (0.0125f, plank), (0.0125f, top - 0.012f), (0.0145f, top - 0.01f), (0.0145f, top), (0.009f, top), (0.009f, top - 0.05f)), "Plastic");
+            foreach (var y in new[] { 0.115f, 0.25f })
+                Cylinder("Clamp", root, new Vector3(0f, y, 0f), new Vector3(0.036f, 0.02f, 0.036f), Quaternion.identity, metal);
+            // Easier to aim at than something this thin, and hardly in the way.
+            var aim = Group("Aim", root).gameObject;
+            var around = aim.AddComponent<BoxCollider>();
+            around.center = new Vector3(0f, 0.25f, 0f);
+            around.size = new Vector3(0.13f, 0.42f, 0.13f);
+            Aimable(aim);
+
+            // Small, on one of the planks and towards the house, which is where one comes from.
+            var sign = Group("Sign", root);
+            sign.localPosition = new Vector3(0f, 0.075f, 0.17f);
+            sign.localRotation = Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(24f, 0f, 0f);
+            Seen("Board", sign, Vector3.zero, new Vector3(0.17f, 0.07f, 0.01f), Mat("DarkWood"));
+            Seen("Face", sign, new Vector3(0f, 0f, -0.004f), new Vector3(0.156f, 0.056f, 0.006f), Mat("Paper"));
+            WorldText("Text", sign, new Vector3(0f, 0f, -0.0085f), Quaternion.identity, new Vector2(0.15f, 0.05f), texts.LaunchStandSign, 0.34f, Ink)
+                .fontStyle = FontStyles.Bold;
+
+            // The stick is at one side of the rocket, and it is what goes in the middle of the tube.
+            var spot = Group("Spot", root);
+            spot.localPosition = new Vector3(-0.0148f, top - depth, 0f);
+            var stand = root.gameObject.AddComponent<LaunchStand>();
+            var so = new SerializedObject(stand);
+            Assign(so, "texts", texts);
+            Assign(so, "spot", spot);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return stand;
+
+            static void Aimable(GameObject piece) => piece.layer = GameLayers.Interactable;
+        }
+
         /// <returns>The guide of what is made there.</returns>
-        private static RecipeGuideSO BuildThirdBench(Transform annex, Transform room, GameTextSO texts, GameSession session, TestZone testZone, AudioService sounds)
+        private static RecipeGuideSO BuildThirdBench(Transform garage, GameTextSO texts, GameSession session, TestZone testZone, AudioService sounds)
         {
             var rocket = CreateRocketTube(texts);
-            BuildCrates(Group("Crates", annex));
-
-            // Turned around, against the back wall: whoever works there has the other bench behind.
-            var bench = Group("Bench 3", room);
-            bench.localPosition = new Vector3(BenchX, 0f, 1f);
-            bench.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var bench = BenchAt("Bench 3", garage, BenchX, isTurned: true);
             DressThirdBench(Group("Details", bench), texts);
 
             const float supplyZ = 2.24f, spacing = 0.235f;
@@ -191,7 +217,7 @@ namespace PyroCrafter.Editor
 
             var tubeSize = new Vector3(RocketTubeHeight, RocketTubeWidth, RocketTubeWidth);
             var tube = CarryableBody("Rocket Tube", bench, tubeSize);
-            Cylinder("Visual", tube.transform, Vector3.zero, new Vector3(RocketTubeWidth, RocketTubeHeight, RocketTubeWidth), lying, Mat("JarBlue"));
+            Turned("Visual", tube.transform, new Vector3(RocketTubeHeight / 2f, 0f, 0f), RocketPaper(), "RocketPaper").transform.localRotation = lying;
             Supply(tube, rocket, tubeSize.y);
 
             var stickSize = new Vector3(0.19f, 0.02f, 0.03f);
@@ -200,7 +226,7 @@ namespace PyroCrafter.Editor
             var stick = new Vector3(stickSize.x, 0.0075f, 0.0075f);
             Solid("Visual", sticks.transform, Vector3.zero, ArtMeshes.Combine("Guide Sticks", (stick, new Vector3(0f, -0.006f, -0.01f)),
                 (stick, new Vector3(0.004f, -0.006f, 0f)), (stick, new Vector3(-0.003f, -0.006f, 0.01f)),
-                (stick, new Vector3(-0.002f, 0.002f, -0.005f)), (stick, new Vector3(0.005f, 0.002f, 0.005f))), Mat("Wood"));
+                (stick, new Vector3(-0.002f, 0.002f, -0.005f)), (stick, new Vector3(0.005f, 0.002f, 0.005f))), Mat("PaleWood"));
             Supply(sticks, rocket.Stick, stickSize.y);
 
             Jar("BlackPowder", "Powder");
@@ -247,82 +273,25 @@ namespace PyroCrafter.Editor
 
         private static void DressThirdBench(Transform parent, GameTextSO texts)
         {
-            Box("Bench Top", parent, new Vector3(0f, DeskTop - 0.03f, 2.02f), new Vector3(2.16f, 0.06f, 0.75f), Mat("Plastic"));
-            foreach (var x in new[] { -1.01f, 1.01f })
-                Box("Bench Leg", parent, new Vector3(x, (DeskTop - 0.01f) / 2f, 2.02f), new Vector3(0.06f, DeskTop - 0.07f, 0.68f), Mat("DarkMetal"));
-            Seen("Bench Edge", parent, new Vector3(0f, DeskTop - 0.03f, 1.64f), new Vector3(2.18f, 0.064f, 0.02f), Mat("WarningPaint"));
-            Seen("Bench Apron", parent, new Vector3(0f, DeskTop - 0.13f, 2.32f), new Vector3(1.96f, 0.13f, 0.03f), Mat("DarkMetal"));
-            Seen("Work Mat", parent, new Vector3(0f, DeskTop + 0.001f, 1.87f), new Vector3(1.1f, 0.003f, 0.42f), Mat("Powder"));
-            Seen("Floor Mat", parent, new Vector3(0f, 0.056f, 1.1f), new Vector3(1.6f, 0.012f, 0.6f), Mat("Mat"));
-
-            var sign = Group("Bench Sign", parent);
-            sign.localPosition = new Vector3(0f, 1.7f, 2.41f);
-            Seen("Board", sign, Vector3.zero, new Vector3(1f, 0.34f, 0.03f), Mat("DarkWood"));
-            Seen("Face", sign, new Vector3(0f, 0f, -0.012f), new Vector3(0.94f, 0.28f, 0.02f), Mat("Petals"));
-            WorldText("Text", sign, new Vector3(0f, 0f, -0.024f), Quaternion.identity, new Vector2(0.9f, 0.26f), texts.ThirdBenchSign, 1.8f, Ink)
-                .fontStyle = FontStyles.Bold;
+            WorkMats(parent);
+            BenchSign(parent, 1.7f, 2.425f, texts.ThirdBenchSign);
 
             // Three finished ones on the wall, at each side of the sign: tranquil, whistling and rain.
             for (var i = 0; i < 6; i++)
             {
                 var sample = Group("Sample", parent);
-                sample.localPosition = new Vector3((i < 3 ? -0.92f : 0.64f) + i % 3 * 0.14f, 1.56f, 2.39f);
+                sample.localPosition = new Vector3((i < 3 ? -0.92f : 0.64f) + i % 3 * 0.14f, 1.5f, 2.39f);
                 sample.localScale = Vector3.one * 1.15f;
-                RocketBody(sample, RocketHeight, withStick: true);
+                RocketTubeAndNose(sample, RocketTail);
+                RocketStick(sample);
+                RocketStages(sample, RocketTail, i % 3 == 2 ? 2 : 1);
+                if (i % 3 == 1) RocketWhistle(sample, RocketTail);
             }
 
             Seen("Rail", parent, new Vector3(-0.78f, 1.61f, 2.415f), new Vector3(0.46f, 0.03f, 0.02f), Mat("DarkMetal"));
             Seen("Rail", parent, new Vector3(0.78f, 1.61f, 2.415f), new Vector3(0.46f, 0.03f, 0.02f), Mat("DarkMetal"));
         }
 
-        // Where the bench will be. They are gone once it is there.
-        private static void BuildCrates(Transform parent)
-        {
-            const float insideLeft = AnnexLeft + WallThickness / 2f, floorTop = 0.05f;
-            foreach (var (x, y, z, size) in new[] { (0.36f, 0.2f, 0.36f, 0.4f), (0.34f, 0.55f, 0.35f, 0.3f), (0.84f, 0.17f, 0.32f, 0.34f) })
-            {
-                var at = new Vector3(insideLeft + x, floorTop + y, AnnexBack + z);
-                Box("Crate", parent, at, new Vector3(size * 1.15f, size, size), Mat("Cardboard"));
-                Seen("Tape", parent, at, new Vector3(0.06f, size + 0.004f, size + 0.004f), Mat("Tape"));
-            }
-        }
-
-        // Upright in a ring, with the nose next to it while it is open. The stick lifts it off the bench.
-        private static StationShape ShapeRocket(Transform work)
-        {
-            const float rim = RocketTubeHeight + 0.004f;
-            var blue = Mat("JarBlue");
-            var flat = Group("Closed Tube", work);
-            Cylinder("Tube", flat, new Vector3(0f, RocketTubeWidth / 2f, 0f), new Vector3(RocketTubeWidth, RocketTubeHeight, RocketTubeWidth), Quaternion.Euler(0f, 0f, 90f), blue);
-
-            var open = Held("Open Tube", rim);
-            Cylinder("Body", open, new Vector3(0f, 0.004f + RocketTubeHeight / 2f, 0f), new Vector3(RocketTubeWidth, RocketTubeHeight, RocketTubeWidth), Quaternion.identity, blue);
-            Cylinder("Mouth", open, new Vector3(0f, rim, 0f), new Vector3(0.026f, 0.001f, 0.026f), Quaternion.identity, Mat("Powder"));
-            Solid("Nose", open, new Vector3(-0.07f, 0f, 0.02f), ArtMeshes.Cone(RocketTubeWidth * 0.56f, 0.002f, RocketNoseHeight), Mat("Tube"));
-            var powder = Ball("Powder", open, new Vector3(0f, rim, 0f), new Vector3(0.027f, 0.01f, 0.027f), Mat("Powder"));
-            var disc = Group("Separator", open);
-            Cylinder("Disc", disc, new Vector3(0f, rim, 0f), new Vector3(0.029f, 0.004f, 0.029f), Quaternion.identity, Mat("Paper"));
-            var ring = Group("Chamber Ring 1", open).gameObject;
-            Cylinder("Ring", ring.transform, new Vector3(0f, rim * 0.5f, 0f), new Vector3(0.033f, 0.008f, 0.033f), Quaternion.identity, Mat("Paper"));
-
-            const float sealedHeight = 0.004f + RocketTubeHeight + RocketNoseHeight;
-            var closed = Held("Sealed Tube", sealedHeight);
-            RocketBody(closed, sealedHeight, withStick: false);
-            var guided = Held("Rocket", RocketHeight);
-            RocketBody(guided, RocketHeight, withStick: true);
-            return new StationShape
-            {
-                Flat = flat, Open = open, Closed = closed, Guided = guided, Powder = powder, Separator = disc, Rings = new[] { ring }, MoundPerDose = 0.005f
-            };
-
-            Transform Held(string name, float height)
-            {
-                var piece = Group(name, work);
-                Cylinder("Holder", piece, new Vector3(0f, 0.005f, 0f), new Vector3(0.05f, 0.01f, 0.05f), Quaternion.identity, Mat("DarkMetal"));
-                MakeAimable(piece, new Vector3(RocketTubeWidth, height, RocketTubeWidth));
-                return piece;
-            }
-        }
 
         private static RecipeGuideSO CreateRocketGuide(ShellSO rocket)
         {
@@ -340,61 +309,14 @@ namespace PyroCrafter.Editor
                     so.FindProperty($"{dose}.count").intValue = mix[i].Item2;
                 }
             });
-            WriteStepsIfMissing(guide, "Desbloqueá Cañitas con [Tab]: aparece el Banco 3, frente al Banco 2", "Poné el tubo de vuelo y mantené para abrirlo",
+            ReplaceStep(guide, "Desbloqueá Cañitas con [Tab]: aparece el Banco 3, frente al Banco 2", "Desbloqueá Cañitas con [Tab]: se destapa el Banco 3 del garage");
+            WriteStepsIfMissing(guide, "Desbloqueá Cañitas con [Tab]: se destapa el Banco 3 del garage", "Poné el tubo de vuelo y mantené para abrirlo",
                 "Cargá pólvora y colores. Con 1 dosis de silbido, silba al subir", "Con un separador y otra carga, termina en lluvia de color",
                 "Mantené para cerrarlo, colocá la varilla guía y después la mecha",
                 "Al patio: ponela en el soporte, o parada en el piso, y encendela. En la mano no se puede");
             return guide;
         }
 
-        private static void BuildThirdBenchExpansion(Transform annex, GameSession session, CharacterController player)
-        {
-            // With the width of the player around it, up to the back wall.
-            var footprint = new Bounds();
-            footprint.SetMinMax(new Vector3(BenchX - 1.5f, -1f, AnnexBack), new Vector3(BenchX + 1.5f, AnnexHeight, -0.25f));
-            Expansion(annex, "Rockets", annex.Find("Crates").gameObject, annex.Find("Open/Bench 3").gameObject, session, player, footprint, annex.Find("Open/Arrival"));
-        }
 
-        /// <returns>The stand, on a corner of the test pad.</returns>
-        private static LaunchStand BuildLaunchStand(Transform root, GameTextSO texts)
-        {
-            const float top = 0.47f, padTop = 0.03f;
-            root.localPosition = new Vector3(1.3f, padTop, -12.2f);
-            var metal = Mat("DarkMetal");
-            Aimable(Box("Platform", root, new Vector3(0f, 0.03f, 0f), new Vector3(0.62f, 0.06f, 0.62f), metal));
-            Quiet(Seen("Platform Edge", root, new Vector3(0f, 0.055f, 0f), new Vector3(0.64f, 0.02f, 0.64f), Mat("WarningPaint")));
-            Aimable(Box("Body", root, new Vector3(0f, (0.06f + top) / 2f, 0f), new Vector3(0.24f, top - 0.06f, 0.24f), Mat("StandRed")));
-            Seen("Plate", root, new Vector3(0f, top - 0.012f, 0f), new Vector3(0.27f, 0.024f, 0.27f), metal);
-            foreach (var x in new[] { -0.2f, 0.2f })
-            foreach (var z in new[] { -0.2f, 0.2f })
-                Beam("Brace", root, new Vector3(x * 1.3f, 0.06f, z * 1.3f), new Vector3(x * 0.55f, top - 0.1f, z * 0.55f), 0.022f, metal);
-
-            // The rail that keeps it straight, behind it as seen from the house. No colliders: they would get in the way of the aim.
-            foreach (var x in new[] { -0.045f, 0.045f })
-                Seen("Rail", root, new Vector3(x, top + 0.24f, -0.06f), new Vector3(0.016f, 0.48f, 0.016f), Mat("WarningPaint"));
-            foreach (var y in new[] { 0.1f, 0.44f })
-                Seen("Clamp", root, new Vector3(0f, top + y, -0.06f), new Vector3(0.12f, 0.022f, 0.022f), Mat("Tray"));
-
-            // Towards the house, which is where it is seen from, and leaning back to be read standing next to it.
-            // It shines by itself: at night the lantern is behind it.
-            var sign = Group("Sign", root);
-            sign.localPosition = new Vector3(0f, 0.17f, 0.33f);
-            sign.localRotation = Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(32f, 0f, 0f);
-            Seen("Board", sign, Vector3.zero, new Vector3(0.54f, 0.21f, 0.02f), Mat("WarningPaint"));
-            Seen("Face", sign, new Vector3(0f, 0f, -0.006f), new Vector3(0.5f, 0.17f, 0.02f), Mat("WindowLit"));
-            WorldText("Text", sign, new Vector3(0f, 0f, -0.018f), Quaternion.identity, new Vector2(0.48f, 0.16f), texts.LaunchStandSign, 1.1f, Ink)
-                .fontStyle = FontStyles.Bold;
-
-            var spot = Group("Spot", root);
-            spot.localPosition = new Vector3(0f, top, 0f);
-            var stand = root.gameObject.AddComponent<LaunchStand>();
-            var so = new SerializedObject(stand);
-            Assign(so, "texts", texts);
-            Assign(so, "spot", spot);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return stand;
-
-            static void Aimable(GameObject piece) => piece.layer = GameLayers.Interactable;
-        }
     }
 }
