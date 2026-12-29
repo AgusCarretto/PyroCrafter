@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,6 +10,7 @@ namespace PyroCrafter.Editor
     /// What every material looks like, in one table. A look is written once per version and marked on the material,
     /// so whatever is tuned by hand afterwards survives a rebuild.
     /// </summary>
+    [NoAutoStaticsCleanup] // Only a table that never changes.
     internal static class ArtMaterials
     {
         private const string Folder = "Assets/_PyroCrafter/Art/Materials";

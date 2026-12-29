@@ -229,7 +229,7 @@ namespace PyroCrafter.Editor
         private static void DressYard(Transform parent, GameTextSO texts)
         {
             const float front = -2.75f, side = 9.94f, back = -19.94f;
-            Quiet(Seen("Yard Ground", parent, new Vector3(0f, -0.047f, (front + back) / 2f), new Vector3(side * 2f, 0.1f, front - back), Mat("Dirt")));
+            Underneath(Quiet(Seen("Yard Ground", parent, new Vector3(0f, -0.047f, (front + back) / 2f), new Vector3(side * 2f, 0.1f, front - back), Mat("Dirt"))), 1);
 
             for (var i = 0; i < 10; i++)
             {
@@ -296,7 +296,7 @@ namespace PyroCrafter.Editor
         /// <summary>The rest of the neighbourhood, past the limits of the game. It fades into the fog.</summary>
         private static void BuildBackdrop(Transform parent, Transform litWindows)
         {
-            Quiet(Seen("Far Grass", parent, new Vector3(0f, -0.07f, 0f), new Vector3(160f, 0.1f, 160f), Mat("Grass")));
+            Underneath(Quiet(Seen("Far Grass", parent, new Vector3(0f, -0.07f, 0f), new Vector3(160f, 0.1f, 160f), Mat("Grass"))), 3);
 
             var walls = new[] { "NeighborBlue", "NeighborPink", "Wall", "NeighborGreen" };
             for (var i = 0; i < 5; i++)

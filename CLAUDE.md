@@ -173,6 +173,12 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Layers y tags solo desde `GameLayers`.
 - Luces puntuales de alcance corto y sin sombras. Medir la GPU antes de sumar luces o efectos:
   en una placa integrada, una sola lámpara con sombras cuesta varios milisegundos.
+- Lo que no se mueve ni cambia va en los grupos que `MarkFixed` marca como estáticos (static batching está activo).
+  Los estantes, las personas, los insumos y los textos quedan afuera.
+- Un piso grande se crea con `Underneath`: si se dibuja antes que lo que lo tapa, la placa pinta la pantalla dos veces.
+- `PC_RPAsset` no genera las texturas de color ni de profundidad de la cámara. Un shader que las lea tiene que volver a activarlas.
+- Niveles de calidad: `PC` es el normal e `Integrated`, el liviano (sin SSAO, MSAA 2x y sombras más simples).
+  No commitear `m_CurrentQuality` en `Integrated`. En Play los índices cambian: elegir el nivel por nombre.
 
 ## UI y textos
 

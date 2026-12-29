@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
@@ -10,6 +11,7 @@ namespace PyroCrafter.Editor
     /// Solid shapes at their real size: edges that catch the light, and textures measured in metres, so a plank looks the same
     /// on a shelf and on a floor. All of them live in a single asset and are shared by every object of the same size.
     /// </summary>
+    [NoAutoStaticsCleanup] // Forget() does it, at the start of every rebuild.
     internal static class ArtMeshes
     {
         private const string Path = "Assets/_PyroCrafter/Art/Meshes/Shapes.asset";

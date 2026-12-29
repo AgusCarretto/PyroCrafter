@@ -1,10 +1,13 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using PyroCrafter.Core;
+using PyroCrafter.Economy;
 using PyroCrafter.NPC;
 using PyroCrafter.Pyrotechnics;
 using PyroCrafter.UI;
+using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using TMPro;
 using UnityEngine;
@@ -109,6 +112,50 @@ namespace PyroCrafter.Tests
                 .Concat(new[] { "Clock", "Wallet", "Progress" }.SelectMany(name => GameObject.Find(name).GetComponentsInChildren<TMP_Text>()));
             foreach (var label in labels)
                 Assert.LessOrEqual(label.preferredWidth, label.rectTransform.rect.width, $"'{label.text}' does not fit");
+        }
+
+        [UnityTest]
+        public IEnumerator FixedPieces_AreDrawnTogether_AndWhateverMovesIsNot()
+        {
+            yield return null;
+            foreach (var name in new[] { "Grass", "Wall Left", "Desk Top", "Counter Top", "Street" })
+                Assert.IsTrue(GameObject.Find(name).GetComponent<MeshRenderer>().isPartOfStaticBatch, name);
+
+            var moving = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(piece => piece.isPartOfStaticBatch
+                && (piece.GetComponentInParent<Rigidbody>(true) || piece.GetComponentInParent<AssemblyStation>(true)
+                    || piece.GetComponentInParent<StandShelf>(true) || piece.GetComponentInParent<PedestrianAgent>(true)
+                    || piece.GetComponentInParent<SellerAgent>(true) || piece.GetComponentInParent<PlayerInteractor>(true)));
+            CollectionAssert.IsEmpty(moving.Select(piece => piece.name));
+        }
+
+        // Otherwise the graphics card paints the whole lawn first, and then everything that covers it.
+        [UnityTest]
+        public IEnumerator Ground_IsDrawnAfterWhatStandsOnIt()
+        {
+            yield return null;
+            var ground = new[] { "Yard Ground", "Grass", "Far Grass" }.Select(name => GameObject.Find(name).GetComponent<MeshRenderer>()).ToArray();
+            var highest = Object.FindObjectsByType<MeshRenderer>().Except(ground).Max(piece => piece.sortingOrder);
+            foreach (var layer in ground)
+            {
+                Assert.Greater(layer.sortingOrder, highest, layer.name);
+                highest = layer.sortingOrder;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Hud_IsNotRedrawn_WhileNothingChanges()
+        {
+            Object.FindAnyObjectByType<DayNightCycleManager>().enabled = false;
+            yield return new WaitForSeconds(0.5f);
+            var redrawn = new List<string>();
+            foreach (var graphic in GameObject.Find("HUD").GetComponentsInChildren<UnityEngine.UI.Graphic>())
+            {
+                graphic.RegisterDirtyVerticesCallback(() => redrawn.Add(graphic.name));
+                graphic.RegisterDirtyLayoutCallback(() => redrawn.Add(graphic.name));
+            }
+
+            for (var i = 0; i < 30; i++) yield return null;
+            CollectionAssert.IsEmpty(redrawn.Distinct());
         }
 
         private static int Marks(YardAftermath aftermath) => aftermath.GetComponentsInChildren<MeshRenderer>().Length;

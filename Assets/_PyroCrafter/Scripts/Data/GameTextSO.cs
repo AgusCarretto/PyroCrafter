@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace PyroCrafter.Data
 {
     /// <summary>All player-facing text, in one place so it can be edited or localized without touching code.</summary>
     [CreateAssetMenu(menuName = "PyroCrafter/Game Text", fileName = "GameText")]
+    [NoAutoStaticsCleanup] // Its only static is a number format that never changes.
     public sealed class GameTextSO : ScriptableObject
     {
         [Header("Interaction prompts ({0} = item or action)")]

@@ -93,6 +93,7 @@ namespace PyroCrafter.Editor
             BuildPlayer(root, texts, session, sounds);
             BuildSaving(systems, texts, session, cycle, delivery, root);
             BuildHud(root, texts, guides, shopConfig);
+            foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand" }) MarkFixed(root.Find(group));
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -465,7 +466,7 @@ namespace PyroCrafter.Editor
         // +Z is the street, -Z the backyard. Ground level is y = 0.
         private static void BuildTerrain(Transform parent, GameTextSO texts)
         {
-            Box("Grass", parent, new Vector3(0f, -0.1f, 0f), new Vector3(30f, 0.2f, 44f), Mat("Grass"));
+            Underneath(Box("Grass", parent, new Vector3(0f, -0.1f, 0f), new Vector3(30f, 0.2f, 44f), Mat("Grass")), 2);
             Box("Front Path", parent, new Vector3(1.55f, 0.01f, 5.3f), new Vector3(1.3f, 0.04f, 5.5f), Mat("Path"));
             Box("Sidewalk", parent, new Vector3(0f, 0.03f, 9.5f), new Vector3(30f, 0.1f, 3f), Mat("Sidewalk"));
             Box("Street", parent, new Vector3(0f, 0.005f, 14f), new Vector3(30f, 0.03f, 6f), Mat("Street"));
@@ -1423,6 +1424,22 @@ namespace PyroCrafter.Editor
         {
             Object.DestroyImmediate(visual.GetComponent<Collider>());
             return visual;
+        }
+
+        // Drawn together, in far fewer calls. Shelves, people and texts are left out because they change during the game.
+        private static void MarkFixed(Transform group)
+        {
+            foreach (var piece in group.GetComponentsInChildren<MeshRenderer>(true))
+                if (!piece.GetComponent<TMP_Text>() && !piece.GetComponentInParent<StandShelves>(true) && !piece.GetComponentInParent<SellerAgent>(true))
+                    GameObjectUtility.SetStaticEditorFlags(piece.gameObject, StaticEditorFlags.BatchingStatic);
+        }
+
+        // Large grounds are drawn after what covers them, from top to bottom. By distance they would go first,
+        // and most of what they paint would be painted over.
+        private static GameObject Underneath(GameObject ground, int depth)
+        {
+            ground.GetComponent<MeshRenderer>().sortingOrder = depth;
+            return ground;
         }
 
         // Unscaled root with scaled visual children, so the item keeps its size when parented to the hand.
