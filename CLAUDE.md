@@ -154,6 +154,18 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 - Dentro de `PyroCrafter.*`, escribir `UnityEditor.Editor` completo: `Editor` choca con el namespace.
 
+## Aspecto
+
+- Todo es procedural y lo hace el builder, sin assets externos: `ArtTextures` y `ArtShapes` dibujan los PNG, `ArtMeshes` las piezas
+  y `ArtMaterials` tiene la tabla de materiales. `SceneDressing` arma la decoración y `HudBuilder` la interfaz, con su paleta.
+- Lo ya creado no se pisa: los PNG se dibujan solo si faltan, y un material se reescribe solo al subir `ArtMaterials.Version`.
+  Un prefab se rehace solo si le falta la pieza que se le pasa como `newestPart` a `LoadOrCreatePrefab`.
+- La decoración nunca lleva collider en `Interactable` ni mueve lo funcional: el NavMesh y las posiciones no dependen de ella.
+- El cielo es el shader `GradientSky`: sus colores, las estrellas y la niebla salen de `DayNightConfigSO` (día, atardecer y noche).
+- `YardAftermath` deja la bruma y las marcas del piso, con un límite fijo. Son del patio, no de cada `PyroEffect`.
+- Los avisos de teclas van entre corchetes (`[F] Encender`), separados con `InteractionPromptChanged.Separator`: `PromptView` arma una
+  etiqueta por tecla.
+
 ## Rendimiento
 
 - `UnityEngine.Pool.ObjectPool<T>` para partículas, proyectiles, chispas y `AudioSource` (pitch 0.9–1.1).

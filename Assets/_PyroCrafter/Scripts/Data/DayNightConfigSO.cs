@@ -17,20 +17,24 @@ namespace PyroCrafter.Data
             public Color ambientSky;
             public Color ambientEquator;
             public Color ambientGround;
-            public Color skyTint;
-            [Range(0f, 5f), Tooltip("Less atmosphere gives a darker, deeper sky.")] public float skyAtmosphere;
-            [Min(0f)] public float skyExposure;
+            public Color skyTop;
+            public Color skyHorizon;
+            [Range(0f, 1f)] public float stars;
             [Range(0f, 1f)] public float reflections;
+            public Color fogColor;
+            [Range(0f, 0.1f), Tooltip("How soon things fade into the distance.")] public float fogDensity;
 
             public static Surroundings Lerp(in Surroundings from, in Surroundings to, float amount) => new()
             {
                 ambientSky = Color.Lerp(from.ambientSky, to.ambientSky, amount),
                 ambientEquator = Color.Lerp(from.ambientEquator, to.ambientEquator, amount),
                 ambientGround = Color.Lerp(from.ambientGround, to.ambientGround, amount),
-                skyTint = Color.Lerp(from.skyTint, to.skyTint, amount),
-                skyAtmosphere = Mathf.Lerp(from.skyAtmosphere, to.skyAtmosphere, amount),
-                skyExposure = Mathf.Lerp(from.skyExposure, to.skyExposure, amount),
-                reflections = Mathf.Lerp(from.reflections, to.reflections, amount)
+                skyTop = Color.Lerp(from.skyTop, to.skyTop, amount),
+                skyHorizon = Color.Lerp(from.skyHorizon, to.skyHorizon, amount),
+                stars = Mathf.Lerp(from.stars, to.stars, amount),
+                reflections = Mathf.Lerp(from.reflections, to.reflections, amount),
+                fogColor = Color.Lerp(from.fogColor, to.fogColor, amount),
+                fogDensity = Mathf.Lerp(from.fogDensity, to.fogDensity, amount)
             };
         }
 
@@ -55,34 +59,49 @@ namespace PyroCrafter.Data
         private float twilightHours = 2f;
 
         [Header("Sun and moon (one light plays both)")]
-        [SerializeField] private Color sunColor = new(1f, 0.95f, 0.84f);
-        [SerializeField, Tooltip("What the sun turns into at dawn and dusk.")] private Color twilightColor = new(1f, 0.55f, 0.28f);
-        [SerializeField] private Color moonColor = new(0.55f, 0.68f, 1f);
-        [SerializeField, Min(0f)] private float sunIntensity = 1.6f;
-        [SerializeField, Min(0f)] private float moonIntensity = 0.35f;
+        [SerializeField] private Color sunColor = new(1f, 0.93f, 0.8f);
+        [SerializeField, Tooltip("What the sun turns into at dawn and dusk.")] private Color twilightColor = new(1f, 0.46f, 0.2f);
+        [SerializeField] private Color moonColor = new(0.5f, 0.64f, 1f);
+        [SerializeField, Min(0f)] private float sunIntensity = 1.9f;
+        [SerializeField, Min(0f)] private float moonIntensity = 0.45f;
         [SerializeField, Range(10f, 90f), Tooltip("Height at noon, in degrees.")] private float sunPeak = 70f;
         [SerializeField, Range(10f, 90f), Tooltip("Height in the middle of the night, in degrees.")] private float moonPeak = 60f;
 
         [Header("Surroundings")]
         [SerializeField] private Surroundings day = new()
         {
-            ambientSky = new Color(0.62f, 0.72f, 0.88f),
-            ambientEquator = new Color(0.58f, 0.56f, 0.55f),
-            ambientGround = new Color(0.34f, 0.32f, 0.30f),
-            skyTint = new Color(0.5f, 0.5f, 0.5f),
-            skyAtmosphere = 1f,
-            skyExposure = 1.3f,
-            reflections = 1f
+            ambientSky = new Color(0.78f, 0.86f, 0.97f),
+            ambientEquator = new Color(0.8f, 0.76f, 0.7f),
+            ambientGround = new Color(0.5f, 0.45f, 0.4f),
+            skyTop = new Color(0.27f, 0.55f, 0.9f),
+            skyHorizon = new Color(0.78f, 0.89f, 0.97f),
+            reflections = 1f,
+            fogColor = new Color(0.74f, 0.82f, 0.9f),
+            fogDensity = 0.007f
+        };
+        [SerializeField, Tooltip("Half way between day and night, at dawn too.")] private Surroundings dusk = new()
+        {
+            ambientSky = new Color(0.52f, 0.42f, 0.55f),
+            ambientEquator = new Color(0.62f, 0.4f, 0.33f),
+            ambientGround = new Color(0.26f, 0.2f, 0.22f),
+            skyTop = new Color(0.33f, 0.29f, 0.5f),
+            skyHorizon = new Color(1f, 0.56f, 0.3f),
+            stars = 0.1f,
+            reflections = 0.55f,
+            fogColor = new Color(0.86f, 0.52f, 0.36f),
+            fogDensity = 0.013f
         };
         [SerializeField] private Surroundings night = new()
         {
-            ambientSky = new Color(0.24f, 0.31f, 0.52f),
-            ambientEquator = new Color(0.17f, 0.21f, 0.36f),
-            ambientGround = new Color(0.10f, 0.11f, 0.18f),
-            skyTint = new Color(0.25f, 0.35f, 0.7f),
-            skyAtmosphere = 0.5f,
-            skyExposure = 0.25f,
-            reflections = 0.15f
+            ambientSky = new Color(0.2f, 0.28f, 0.54f),
+            ambientEquator = new Color(0.14f, 0.19f, 0.38f),
+            ambientGround = new Color(0.08f, 0.1f, 0.19f),
+            skyTop = new Color(0.05f, 0.07f, 0.17f),
+            skyHorizon = new Color(0.13f, 0.18f, 0.34f),
+            stars = 1f,
+            reflections = 0.15f,
+            fogColor = new Color(0.07f, 0.1f, 0.2f),
+            fogDensity = 0.016f
         };
 
         public float StartHour => startHour;
@@ -120,7 +139,11 @@ namespace PyroCrafter.Data
         public float LightIntensity(float hour) =>
             Mathf.Max(MinLightIntensity, (IsDay(hour) ? sunIntensity : moonIntensity) * Visibility(hour));
 
-        public Surroundings SurroundingsAt(float hour) => Surroundings.Lerp(day, night, NightAmount(hour));
+        public Surroundings SurroundingsAt(float hour)
+        {
+            var amount = NightAmount(hour) * 2f;
+            return amount < 1f ? Surroundings.Lerp(day, dusk, amount) : Surroundings.Lerp(dusk, night, amount - 1f);
+        }
 
         private float Visibility(float hour) => PhasePresence(hour) * 2f - 1f;
 

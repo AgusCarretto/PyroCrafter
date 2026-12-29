@@ -38,7 +38,11 @@ namespace PyroCrafter.World
 
             transform.SetParent(holdAnchor, false);
             transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            OnGrabbed();
         }
+
+        /// <summary>For the look of it: the item is already in the hand.</summary>
+        protected virtual void OnGrabbed() { }
 
         public void PlaceOn(Vector3 surfacePoint, Quaternion rotation)
         {

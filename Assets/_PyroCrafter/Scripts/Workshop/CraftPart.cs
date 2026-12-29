@@ -16,6 +16,8 @@ namespace PyroCrafter.Workshop
     {
         private const float PourTilt = 115f;
         private const float PourSeconds = 0.13f;
+        private const float FeelSeconds = 0.3f;
+        private static readonly Vector3 GrabTilt = new(6f, 0f, -14f);
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Color EmptyColor = new(0.45f, 0.45f, 0.45f);
 
@@ -36,6 +38,7 @@ namespace PyroCrafter.Workshop
         private Vector3 _supplyPosition;
         private Quaternion _supplyRotation;
         private Quaternion _visualRotation;
+        private Vector3 _visualScale;
 
         public CraftComponentSO Component => component;
         /// <summary>None left, or not unlocked yet.</summary>
@@ -57,6 +60,7 @@ namespace PyroCrafter.Workshop
             _supplyPosition = transform.position;
             _supplyRotation = transform.rotation;
             _visualRotation = visual.localRotation;
+            _visualScale = visual.localScale;
         }
 
         private void OnEnable()
@@ -92,6 +96,8 @@ namespace PyroCrafter.Workshop
                     break;
                 case RefillResult.Refilled:
                     sounds.PlayOnce(SoundId.Refill, transform.position);
+                    Settle();
+                    visual.DOPunchScale(_visualScale * 0.22f, FeelSeconds, 6).SetLink(gameObject);
                     break;
             }
 
@@ -111,11 +117,27 @@ namespace PyroCrafter.Workshop
         /// <summary>The next piece takes the place of the one just used.</summary>
         public void ReturnToSupply() => Drop(_supplyPosition, _supplyRotation);
 
+        protected override void OnGrabbed()
+        {
+            Settle();
+            visual.DOPunchRotation(GrabTilt, FeelSeconds, 5).SetLink(gameObject);
+        }
+
+        // A new animation always starts from the rest pose, whatever the last one was up to.
+        private void Settle()
+        {
+            visual.DOKill();
+            visual.localPosition = Vector3.zero;
+            visual.localRotation = _visualRotation;
+            visual.localScale = _visualScale;
+        }
+
         /// <summary>Tips the jar over a point and brings it back to the hand. Purely visual.</summary>
         public void Pour(Vector3 over)
         {
             // A quick second tap restarts from wherever the jar is; the rest pose never drifts.
             visual.DOKill();
+            visual.localScale = _visualScale;
             DOTween.Sequence()
                 .Append(visual.DOMove(over, PourSeconds))
                 .Join(visual.DOLocalRotateQuaternion(_visualRotation * Quaternion.Euler(0f, 0f, PourTilt), PourSeconds))

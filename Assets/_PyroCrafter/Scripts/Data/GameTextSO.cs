@@ -11,11 +11,11 @@ namespace PyroCrafter.Data
     public sealed class GameTextSO : ScriptableObject
     {
         [Header("Interaction prompts ({0} = item or action)")]
-        [SerializeField] private string grabPrompt = "[E] Agarrar {0}";
-        [SerializeField] private string placePrompt = "[E] Apoyar {0}";
-        [SerializeField] private string dropPrompt = "[E] Soltar {0}";
-        [SerializeField] private string interactPrompt = "[E] {0}";
-        [SerializeField] private string holdPrompt = "[Mantené E] {0}";
+        [SerializeField] private string grabPrompt = "[E / Clic] Agarrar {0}";
+        [SerializeField] private string placePrompt = "[E / Clic] Apoyar {0}";
+        [SerializeField] private string dropPrompt = "[E / Clic] Soltar {0}";
+        [SerializeField] private string interactPrompt = "[E / Clic] {0}";
+        [SerializeField] private string holdPrompt = "[Mantené E / Clic] {0}";
         [SerializeField, Tooltip("Added after the main prompt when the lighter can be used.")]
         private string ignitePrompt = "[F] Encender";
         [SerializeField, Tooltip("Added after the main prompt when the held item can be thrown.")]
@@ -80,6 +80,9 @@ namespace PyroCrafter.Data
         [SerializeField] private string skillTreeRoot = "Tu emprendimiento";
         [SerializeField, Tooltip("Products, shop and staff, in that order.")] private string[] branchNames =
             { "Productos / Taller", "Eficiencia / Tienda", "Empleados" };
+        [SerializeField, Tooltip("While no skill is being pointed at.")] private string skillDetailHint =
+            "Pasá el mouse por una habilidad para ver qué hace y cuánto cuesta";
+        [SerializeField, Tooltip("{0} = price, {1} = what is missing")] private string skillCost = "Cuesta {0}  ·  {1}";
         [SerializeField] private string closeSkillTreeLabel = "Cerrar  [Tab]";
         [SerializeField] private string skillUnlocked = "Desbloqueado";
         [SerializeField] private string skillComingSoon = "Próximamente";
@@ -102,6 +105,7 @@ namespace PyroCrafter.Data
 
         [Header("Stand")]
         [SerializeField] private string customerAlert = "¡Hay gente en el puesto!";
+        [SerializeField, Tooltip("{0} = money")] private string saleToast = "¡Vendido!  +{0}";
         [SerializeField] private string sellLabel = "Vender";
         [SerializeField] private string chargeLabel = "Cobrar lo del estante";
         [SerializeField] private string displayLabel = "Exhibir en el estante";
@@ -109,6 +113,10 @@ namespace PyroCrafter.Data
         [SerializeField] private string shelfHint = "Para exhibir fosforitos aprobados";
         [SerializeField] private string needsFireworkHint = "Traé un fosforito aprobado para vender";
         [SerializeField] private string notApprovedNotice = "Primero probalo y aprobalo en el patio";
+
+        [Header("Signs")]
+        [SerializeField, TextArea] private string standSign = "Pirotecnia";
+        [SerializeField, TextArea] private string yardSign = "Zona de prueba\n<size=60%>Acá sí se enciende</size>";
 
         [Header("Supplies ({0} = material)")]
         [SerializeField, Tooltip("{1} = units left, {2} = capacity")] private string supplyName = "{0} ({1}/{2})";
@@ -153,7 +161,7 @@ namespace PyroCrafter.Data
         [SerializeField] private string oneChamber = "1 cámara";
         [SerializeField, Tooltip("{0} = chambers")] private string manyChambers = "{0} cámaras";
         [SerializeField, TextArea(4, 10)] private string bookTips =
-            "<size=130%><b>Probar y progresar</b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. " +
+            "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. " +
             "Si lo prendés en la mano, lanzalo con clic derecho antes de que reviente.\n" +
             "Cada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprobás una receta, 5 veces más XP. " +
             "Vender también suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab].";
@@ -190,6 +198,7 @@ namespace PyroCrafter.Data
         public string SkillTreeTitle => skillTreeTitle;
         public string SkillTreeRoot => skillTreeRoot;
         public string CloseSkillTreeLabel => closeSkillTreeLabel;
+        public string SkillDetailHint => skillDetailHint;
         public string BookTips => bookTips;
         public string SkipToNightLabel => skipToNightLabel;
         public string SleepLabel => sleepLabel;
@@ -201,6 +210,8 @@ namespace PyroCrafter.Data
         public string ShelfHint => shelfHint;
         public string NeedsFireworkHint => needsFireworkHint;
         public string NotApprovedNotice => notApprovedNotice;
+        public string StandSign => standSign;
+        public string YardSign => yardSign;
         public string RefillLabel => refillLabel;
         public string AlreadyFullHint => alreadyFullHint;
         public string OpenShopLabel => openShopLabel;
@@ -222,6 +233,7 @@ namespace PyroCrafter.Data
         public string NoApprovedRecipes => noApprovedRecipes;
         public string ResignationLetter => resignationLetter;
 
+        public string FormatSale(int price) => string.Format(saleToast, FormatMoney(price));
         public string FormatGrab(string itemName) => string.Format(grabPrompt, itemName);
         public string FormatPlace(string itemName) => string.Format(placePrompt, itemName);
         public string FormatDrop(string itemName) => string.Format(dropPrompt, itemName);
@@ -259,6 +271,13 @@ namespace PyroCrafter.Data
             SkillStatus.TooExpensive => string.Format(skillTooExpensive, FormatPoints(skill.Cost)),
             _ => string.Format(skillPrice, FormatPoints(skill.Cost))
         };
+
+        /// <summary>With the price even when something else is missing first.</summary>
+        public string FormatSkillDetail(SkillNodeSO skill, SkillStatus status)
+        {
+            var text = FormatSkillStatus(skill, status);
+            return status == SkillStatus.NeedsParent ? string.Format(skillCost, FormatPoints(skill.Cost), text) : text;
+        }
 
         private string FormatPoints(int points) => points == 1 ? onePoint : string.Format(manyPoints, points);
 

@@ -8,10 +8,11 @@ namespace PyroCrafter.World
     /// <summary>Keeps the game clock running and makes the world look like the hour it shows.</summary>
     public sealed class DayNightCycleManager : MonoBehaviour
     {
-        // Properties of Unity's procedural skybox, which the scene uses.
-        private static readonly int SkyTint = Shader.PropertyToID("_SkyTint");
-        private static readonly int SkyAtmosphere = Shader.PropertyToID("_AtmosphereThickness");
-        private static readonly int SkyExposure = Shader.PropertyToID("_Exposure");
+        // Properties of the GradientSky shader.
+        private static readonly int SkyTop = Shader.PropertyToID("_Top");
+        private static readonly int SkyHorizon = Shader.PropertyToID("_Horizon");
+        private static readonly int SkyGround = Shader.PropertyToID("_Ground");
+        private static readonly int SkyStars = Shader.PropertyToID("_Stars");
 
         [SerializeField] private DayNightConfigSO config;
         [SerializeField, Tooltip("One directional light: the sun by day and the moon by night.")] private Light sunAndMoon;
@@ -69,11 +70,15 @@ namespace PyroCrafter.World
             RenderSettings.ambientEquatorColor = surroundings.ambientEquator;
             RenderSettings.ambientGroundColor = surroundings.ambientGround;
             RenderSettings.reflectionIntensity = surroundings.reflections;
+            RenderSettings.fogColor = surroundings.fogColor;
+            RenderSettings.fogDensity = surroundings.fogDensity;
             if (_sky != null)
             {
-                _sky.SetColor(SkyTint, surroundings.skyTint);
-                _sky.SetFloat(SkyAtmosphere, surroundings.skyAtmosphere);
-                _sky.SetFloat(SkyExposure, surroundings.skyExposure);
+                _sky.SetColor(SkyTop, surroundings.skyTop);
+                _sky.SetColor(SkyHorizon, surroundings.skyHorizon);
+                // What is far away ends up in the fog, so the edge of the world does not show.
+                _sky.SetColor(SkyGround, surroundings.fogColor);
+                _sky.SetFloat(SkyStars, surroundings.stars);
             }
 
             var isDay = config.IsDay(hour);

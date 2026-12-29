@@ -22,6 +22,7 @@ namespace PyroCrafter.UI
         [SerializeField] private TMP_Text titleLabel;
         [SerializeField] private TMP_Text guidesLabel;
         [SerializeField] private TMP_Text approvedLabel;
+        [SerializeField] private Color headerColor = new(1f, 0.71f, 0.22f);
 
         private readonly List<FireworkRecipe> _approved = new();
 
@@ -85,7 +86,7 @@ namespace PyroCrafter.UI
             return text.ToString();
         }
 
-        private static StringBuilder StartSection(string header) =>
-            new StringBuilder("<size=130%><b>").Append(header).Append("</b></size>");
+        private StringBuilder StartSection(string header) => new StringBuilder("<size=130%><b><color=#")
+            .Append(ColorUtility.ToHtmlStringRGB(headerColor)).Append('>').Append(header).Append("</color></b></size>");
     }
 }

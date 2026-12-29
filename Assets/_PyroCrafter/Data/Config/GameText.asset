@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3cdf9e6596b96f248b97a94fbe9072dd, type: 3}
   m_Name: GameText
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.GameTextSO
-  grabPrompt: '[E] Agarrar {0}'
-  placePrompt: '[E] Apoyar {0}'
-  dropPrompt: '[E] Soltar {0}'
-  interactPrompt: '[E] {0}'
-  holdPrompt: "[Manten\xE9 E] {0}"
+  grabPrompt: '[E / Clic] Agarrar {0}'
+  placePrompt: '[E / Clic] Apoyar {0}'
+  dropPrompt: '[E / Clic] Soltar {0}'
+  interactPrompt: '[E / Clic] {0}'
+  holdPrompt: "[Manten\xE9 E / Clic] {0}"
   ignitePrompt: '[F] Encender'
   throwPrompt: '[Clic der.] Lanzar'
   dropShortcutPrompt: '[G] Soltar'
@@ -67,6 +67,8 @@ MonoBehaviour:
   - Productos / Taller
   - Eficiencia / Tienda
   - Empleados
+  skillDetailHint: "Pas\xE1 el mouse por una habilidad para ver qu\xE9 hace y cu\xE1nto cuesta"
+  skillCost: "Cuesta {0}  \xB7  {1}"
   closeSkillTreeLabel: 'Cerrar  [Tab]'
   skillUnlocked: Desbloqueado
   skillComingSoon: "Pr\xF3ximamente"
@@ -83,6 +85,7 @@ MonoBehaviour:
   dayClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De d\xEDa"
   nightClock: "D\xEDa {0}  \xB7  {1:00}:{2:00}  \xB7  De noche"
   customerAlert: "\xA1Hay gente en el puesto!"
+  saleToast: "\xA1Vendido!  +{0}"
   sellLabel: Vender
   chargeLabel: Cobrar lo del estante
   displayLabel: Exhibir en el estante
@@ -90,6 +93,8 @@ MonoBehaviour:
   shelfHint: Para exhibir fosforitos aprobados
   needsFireworkHint: "Tra\xE9 un fosforito aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
+  standSign: Pirotecnia
+  yardSign: "Zona de prueba\n<size=60%>Ac\xE1 s\xED se enciende</size>"
   supplyName: '{0} ({1}/{2})'
   outOfStockHint: "Sin {0}: ped\xED en la PC"
   refillLabel: Recargar
@@ -124,7 +129,7 @@ MonoBehaviour:
   approvedMixedGroup: '{0} ({1})'
   oneChamber: "1 c\xE1mara"
   manyChambers: "{0} c\xE1maras"
-  bookTips: "<size=130%><b>Probar y progresar</b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."
+  bookTips: "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."
   recipeDose: '{0} dosis de {1}'
   overloadNote: "Carga segura: hasta {0} dosis. Entran m\xE1s, pero queda sobrecargado."
   resignationLetter: 'Renuncio.

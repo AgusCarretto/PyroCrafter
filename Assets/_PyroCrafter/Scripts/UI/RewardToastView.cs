@@ -19,15 +19,22 @@ namespace PyroCrafter.UI
         private const float ShowSeconds = 0.3f;
         private const float HideSeconds = 0.2f;
         private const float HiddenScale = 0.6f;
+        private const float RaysSeconds = 0.7f;
+        // The icon and the margins.
+        private const float Padding = 104f;
 
         [SerializeField] private GameTextSO texts;
         [SerializeField] private CanvasGroup panel;
-        [SerializeField] private Image background;
+        [SerializeField] private Image outline;
+        [SerializeField] private Image icon;
+        [SerializeField, Tooltip("A ring that opens up from the message when it is a milestone.")] private Image wave;
         [SerializeField] private TMP_Text label;
-        [SerializeField] private Color approvalColor = new(1f, 0.72f, 0.25f, 0.97f);
-        [SerializeField] private Color levelUpColor = new(0.42f, 0.8f, 0.55f, 0.97f);
-        [SerializeField] private Color milestoneTextColor = new(0.17f, 0.19f, 0.28f);
-        [SerializeField] private Color repeatColor = new(0f, 0f, 0f, 0.55f);
+        [SerializeField] private Sprite approvalIcon;
+        [SerializeField] private Sprite levelUpIcon;
+        [SerializeField] private Sprite repeatIcon;
+        [SerializeField] private Color approvalColor = new(0.42f, 0.84f, 0.56f);
+        [SerializeField] private Color levelUpColor = new(1f, 0.71f, 0.22f);
+        [SerializeField] private Color repeatColor = new(0.96f, 0.92f, 0.84f);
         [SerializeField, Min(0.1f)] private float milestoneSeconds = 2.4f;
         [SerializeField, Min(0.1f)] private float repeatSeconds = 1.6f;
         [SerializeField, Range(0.1f, 1f), Tooltip("Size of a repeated shot next to a milestone.")] private float repeatScale = 0.72f;
@@ -71,13 +78,16 @@ namespace PyroCrafter.UI
             var (text, style) = _pending.Dequeue();
             var isMilestone = style != Style.Repeat;
             label.text = text;
-            label.color = isMilestone ? milestoneTextColor : Color.white;
-            background.color = style switch
+            var (color, sprite) = style switch
             {
-                Style.Approval => approvalColor,
-                Style.LevelUp => levelUpColor,
-                _ => repeatColor
+                Style.Approval => (approvalColor, approvalIcon),
+                Style.LevelUp => (levelUpColor, levelUpIcon),
+                _ => (repeatColor, repeatIcon)
             };
+            label.color = icon.color = color;
+            icon.sprite = sprite;
+            outline.color = new Color(color.r, color.g, color.b, isMilestone ? 0.9f : 0.15f);
+            PanelFit.Fit((RectTransform)panel.transform, label, Padding);
 
             panel.alpha = 0f;
             var scale = isMilestone ? 1f : repeatScale;
@@ -85,7 +95,15 @@ namespace PyroCrafter.UI
             var sequence = DOTween.Sequence()
                 .Append(panel.DOFade(1f, ShowSeconds))
                 .Join(panel.transform.DOScale(scale, ShowSeconds).SetEase(Ease.OutBack));
-            if (isMilestone) sequence.Append(panel.transform.DOPunchScale(Vector3.one * 0.08f, ShowSeconds, 4));
+            wave.enabled = isMilestone;
+            if (isMilestone)
+            {
+                sequence.Append(panel.transform.DOPunchScale(Vector3.one * 0.08f, ShowSeconds, 4))
+                    .Join(icon.transform.DOPunchRotation(Vector3.forward * 40f, RaysSeconds, 6))
+                    .Join(wave.transform.DOScale(new Vector3(1.18f, 1.9f, 1f), RaysSeconds).From(Vector3.one).SetEase(Ease.OutCubic))
+                    .Join(wave.DOColor(new Color(color.r, color.g, color.b, 0f), RaysSeconds).From(color));
+            }
+
             sequence.AppendInterval(isMilestone ? milestoneSeconds : repeatSeconds)
                 .Append(panel.DOFade(0f, HideSeconds))
                 .OnComplete(ShowNext)

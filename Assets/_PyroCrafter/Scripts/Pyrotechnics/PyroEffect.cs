@@ -14,7 +14,10 @@ namespace PyroCrafter.Pyrotechnics
     public sealed class PyroEffect : MonoBehaviour
     {
         private const float HissVolume = 0.35f;
-        private const float FlashSeconds = 0.15f;
+        // Shorter than the pause between two chambers, so each one flashes on its own.
+        private const float FlashSeconds = 0.3f;
+        // Metres across, for a single measure.
+        private const float GlowSize = 1.5f;
         // How fast an overloaded fuse stutters, in changes per second.
         private const float StutterRate = 14f;
 
@@ -30,6 +33,7 @@ namespace PyroCrafter.Pyrotechnics
             [Range(0f, 1f)] public float volume;
             [Min(0)] public int sparks;
             [Tooltip("Slowest and fastest spark, in m/s. A wide range looks ragged.")] public Vector2 sparkSpeed;
+            [Min(0), Tooltip("The ones that go up and rain down, leaving a trail.")] public int fallingSparks;
             [Min(0)] public int smokePuffs;
             [Tooltip("Smallest and largest puff, in metres.")] public Vector2 smokeSize;
             [Min(0f)] public float flashIntensity;
@@ -38,6 +42,8 @@ namespace PyroCrafter.Pyrotechnics
 
         [SerializeField] private ParticleSystem fuseSparks;
         [SerializeField] private ParticleSystem burstSparks;
+        [SerializeField] private ParticleSystem fallingSparks;
+        [SerializeField, Tooltip("Soft halo around the explosion.")] private ParticleSystem glow;
         [SerializeField] private ParticleSystem fireball;
         [SerializeField] private ParticleSystem smoke;
         [SerializeField] private Light flash;
@@ -53,18 +59,18 @@ namespace PyroCrafter.Pyrotechnics
         [Header("Outcomes")]
         [SerializeField] private Outcome valid = new()
         {
-            sound = SoundId.Pop, volume = 0.7f, sparks = 34, sparkSpeed = new Vector2(1.6f, 2.8f),
-            smokePuffs = 6, smokeSize = new Vector2(0.05f, 0.11f), flashIntensity = 12f, fuseShare = 1f
+            sound = SoundId.Pop, volume = 0.7f, sparks = 34, sparkSpeed = new Vector2(1.6f, 3.4f), fallingSparks = 16,
+            smokePuffs = 7, smokeSize = new Vector2(0.16f, 0.34f), flashIntensity = 5.5f, fuseShare = 1f
         };
         [SerializeField, Tooltip("Burns the whole fuse, so nothing gives it away before it fails.")] private Outcome empty = new()
         {
             sound = SoundId.DryClick, volume = 0.8f, sparks = 0, sparkSpeed = Vector2.zero,
-            smokePuffs = 4, smokeSize = new Vector2(0.025f, 0.045f), flashIntensity = 0f, fuseShare = 1f
+            smokePuffs = 4, smokeSize = new Vector2(0.07f, 0.13f), flashIntensity = 0f, fuseShare = 1f
         };
         [SerializeField] private Outcome overloaded = new()
         {
-            sound = SoundId.HarshBurst, volume = 0.6f, sparks = 40, sparkSpeed = new Vector2(0.3f, 4.2f),
-            smokePuffs = 9, smokeSize = new Vector2(0.06f, 0.16f), flashIntensity = 16f, fuseShare = 0.4f
+            sound = SoundId.HarshBurst, volume = 0.6f, sparks = 40, sparkSpeed = new Vector2(0.3f, 4.6f), fallingSparks = 22,
+            smokePuffs = 11, smokeSize = new Vector2(0.2f, 0.5f), flashIntensity = 7f, fuseShare = 0.4f
         };
 
         private FireworkItem _firework;
@@ -74,6 +80,8 @@ namespace PyroCrafter.Pyrotechnics
         private AudioSource _hiss;
         private ParticleSystemRenderer _sparkRenderer;
         private ParticleSystemRenderer _fireballRenderer;
+        private ParticleSystemRenderer _fallingRenderer;
+        private ParticleSystemRenderer _glowRenderer;
         private MaterialPropertyBlock _tint;
         private Phase _phase;
         private BurstPlace _place;
@@ -89,6 +97,8 @@ namespace PyroCrafter.Pyrotechnics
         {
             _sparkRenderer = burstSparks.GetComponent<ParticleSystemRenderer>();
             _fireballRenderer = fireball.GetComponent<ParticleSystemRenderer>();
+            _fallingRenderer = fallingSparks.GetComponent<ParticleSystemRenderer>();
+            _glowRenderer = glow.GetComponent<ParticleSystemRenderer>();
             _tint = new MaterialPropertyBlock();
             _fuseRate = fuseSparks.emission.rateOverTime.constant;
         }
@@ -214,11 +224,17 @@ namespace PyroCrafter.Pyrotechnics
             _tint.SetColor(BaseColorId, color);
             _sparkRenderer.SetPropertyBlock(_tint);
             _fireballRenderer.SetPropertyBlock(_tint);
+            _fallingRenderer.SetPropertyBlock(_tint);
+            _glowRenderer.SetPropertyBlock(_tint);
 
             var main = burstSparks.main;
             main.startSpeed = new ParticleSystem.MinMaxCurve(outcome.sparkSpeed.x, outcome.sparkSpeed.y * Mathf.Sqrt(strength));
             burstSparks.Emit(Mathf.RoundToInt(outcome.sparks * strength));
+            fallingSparks.Emit(Mathf.RoundToInt(outcome.fallingSparks * strength));
             fireball.Emit(1);
+            var halo = glow.main;
+            halo.startSize = GlowSize * strength;
+            glow.Emit(1);
         }
 
         private void EmitSmoke(in Outcome outcome, float strength)
@@ -231,7 +247,9 @@ namespace PyroCrafter.Pyrotechnics
         private void FadeFlash()
         {
             if (!flash.enabled) return;
-            flash.intensity = _flashPeak * (1f - _elapsed / FlashSeconds);
+            // Drops fast and then lingers, like an ember going out.
+            var left = Mathf.Clamp01(1f - _elapsed / FlashSeconds);
+            flash.intensity = _flashPeak * left * left;
             flash.enabled = _elapsed < FlashSeconds;
         }
 

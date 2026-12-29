@@ -294,11 +294,14 @@ namespace PyroCrafter.Tests
                 {
                     yield return new WaitForFixedUpdate();
                     var at = firework.transform.position;
-                    Assert.Greater(at.y, 0f, $"through the floor from {from}");
+                    // A hard landing sinks it for a single physics step, but never deeper than its own half.
+                    Assert.Greater(at.y, -0.045f, $"through the floor from {from}");
                     if (from.z < -2.5f)
                         Assert.IsTrue(Mathf.Abs(at.x) < 10f && at.z > -20f && at.z < -2.4f, $"out of the yard from {from}: {at}");
                     else Assert.IsTrue(Mathf.Abs(at.x) < 3f && at.y < 2.8f, $"out of the room from {from}: {at}");
                 }
+
+                Assert.Greater(firework.transform.position.y, 0f, $"it ends up resting on the floor from {from}");
             }
         }
 

@@ -11,6 +11,7 @@ namespace PyroCrafter.Workshop
     public sealed class SupplyBox : CarryableProp
     {
         private const float VanishSeconds = 0.18f;
+        private const float PopSeconds = 0.35f;
 
         [SerializeField] private GameTextSO texts;
         [SerializeField, Tooltip("Child with the mesh. Only this shrinks, so physics is never involved.")] private Transform visual;
@@ -27,6 +28,7 @@ namespace PyroCrafter.Workshop
         {
             _batch = new SupplyBatch(component, units);
             Refresh();
+            visual.DOScale(1f, PopSeconds).From(0.55f).SetEase(Ease.OutBack).SetLink(gameObject);
         }
 
         /// <summary>Leaves the box ready to be let go of if nothing is left in it.</summary>
@@ -36,7 +38,9 @@ namespace PyroCrafter.Workshop
             if (result != RefillResult.Refilled) return result;
 
             Refresh();
-            if (Units == 0)
+            visual.DOKill(true);
+            if (Units > 0) visual.DOPunchScale(new Vector3(0.1f, -0.12f, 0.1f), PopSeconds, 6).SetLink(gameObject);
+            else
                 visual.DOScale(0f, VanishSeconds).SetEase(Ease.InBack).SetLink(gameObject)
                     .OnComplete(() => Destroy(gameObject));
             return result;

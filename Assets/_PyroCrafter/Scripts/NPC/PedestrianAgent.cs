@@ -20,6 +20,7 @@ namespace PyroCrafter.NPC
         [SerializeField] private StandController stand;
         [SerializeField] private StandConfigSO config;
         [SerializeField, Tooltip("Everything seen or touched. Off while nobody is on the street.")] private GameObject body;
+        [SerializeField, Tooltip("Optional. Changed for every visit.")] private FigureLook look;
         [SerializeField] private Transform entrance;
         [SerializeField, Tooltip("Where to stand while waiting, facing the counter.")] private Transform counterSpot;
         [SerializeField] private Transform exit;
@@ -99,6 +100,7 @@ namespace PyroCrafter.NPC
         {
             // Placed before turning the agent on, because that is when it attaches to the NavMesh.
             transform.SetPositionAndRotation(entrance.position, entrance.rotation);
+            if (look != null) look.Change();
             SetPresent(true);
             WalkTo(counterSpot, State.Approaching);
             stand.ExpectCustomer();

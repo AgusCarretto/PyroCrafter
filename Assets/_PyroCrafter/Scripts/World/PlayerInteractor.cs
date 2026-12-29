@@ -363,9 +363,9 @@ namespace PyroCrafter.World
                 PlayerAction.Blocked => subject,
                 _ => string.Empty
             };
-            if (canIgnite) prompt = $"{prompt}    {texts.IgnitePrompt}";
-            if (canThrow) prompt = $"{prompt}    {texts.ThrowPrompt}";
-            if (canDrop) prompt = $"{prompt}    {texts.DropShortcutPrompt}";
+            if (canIgnite) prompt = prompt + InteractionPromptChanged.Separator + texts.IgnitePrompt;
+            if (canThrow) prompt = prompt + InteractionPromptChanged.Separator + texts.ThrowPrompt;
+            if (canDrop) prompt = prompt + InteractionPromptChanged.Separator + texts.DropShortcutPrompt;
             EventBus.Publish(new InteractionPromptChanged(prompt));
         }
     }

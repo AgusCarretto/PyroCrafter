@@ -7,6 +7,9 @@ namespace PyroCrafter.Core
     /// <summary>What the player can do right now changed. An empty text means nothing to do.</summary>
     public readonly struct InteractionPromptChanged : IGameEvent
     {
+        /// <summary>Between one action and the next, when there are several.</summary>
+        public const string Separator = "    ";
+
         public readonly string Text;
 
         public InteractionPromptChanged(string text) => Text = text;
