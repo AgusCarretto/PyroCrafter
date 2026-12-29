@@ -10,10 +10,13 @@ namespace PyroCrafter.Pyrotechnics
     public sealed class FireworkItem : CarryableProp, IIgnitable, IThrowable
     {
         private const float ThrowSpin = 6f;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private GameTextSO texts;
         [SerializeField, Tooltip("Where the lighter touches and the sparks come out.")] private Transform fuseTip;
-        [SerializeField, Tooltip("What tells apart one, two and three chambers, in that order.")] private GameObject[] chamberLooks = { };
+        [SerializeField, Tooltip("What tells apart one, two and three chambers, in that order. " +
+            "In a capsule, each one has a band per chamber, from the first to go off to the last.")]
+        private GameObject[] chamberLooks = { };
 
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
@@ -43,7 +46,22 @@ namespace PyroCrafter.Pyrotechnics
             Recipe = recipe;
             _testZone = testZone;
             for (var i = 0; i < chamberLooks.Length; i++) chamberLooks[i].SetActive(i == recipe.Chambers.Count - 1);
+            if (recipe.Shell.TakesColor) ShowColors();
             SetStatus(status);
+        }
+
+        // Only pigments show. A band stays white with or without powder, so an empty chamber does not give itself away.
+        private void ShowColors()
+        {
+            var bands = chamberLooks[Mathf.Min(Recipe.Chambers.Count, chamberLooks.Length) - 1].GetComponentsInChildren<MeshRenderer>();
+            var tint = new MaterialPropertyBlock();
+            for (var i = 0; i < bands.Length; i++)
+            {
+                var chamber = Recipe.Chambers[i];
+                if (!chamber.HasPigment) continue;
+                tint.SetColor(BaseColor, chamber.LightColor / chamber.LightColor.maxColorComponent);
+                bands[i].SetPropertyBlock(tint);
+            }
         }
 
         public void Ignite()
@@ -90,10 +108,7 @@ namespace PyroCrafter.Pyrotechnics
         private void SetStatus(ProductStatus status)
         {
             Status = status;
-            var productName = texts.FormatProduct(Recipe);
-            _displayName = status == ProductStatus.ApprovedForSale
-                ? texts.FormatApproved(productName)
-                : texts.FormatUntested(productName);
+            _displayName = status == ProductStatus.ApprovedForSale ? texts.FormatApproved(Recipe) : texts.FormatUntested(Recipe);
         }
     }
 }

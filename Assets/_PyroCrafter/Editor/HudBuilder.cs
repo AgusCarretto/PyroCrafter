@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PyroCrafter.Data;
 using PyroCrafter.UI;
 using TMPro;
@@ -40,6 +41,8 @@ namespace PyroCrafter.Editor
             var so = new SerializedObject(texts);
             foreach (var field in new[] { "grabPrompt", "placePrompt", "dropPrompt", "interactPrompt" }) Replace(field, "[E] ", "[E / Clic] ");
             Replace("holdPrompt", "[Mantené E] ", "[Mantené E / Clic] ");
+            Replace("shelfHint", "Para exhibir fosforitos aprobados", "Para exhibir productos aprobados");
+            Replace("needsFireworkHint", "Traé un fosforito aprobado", "Traé un producto aprobado");
             Replace("bookTips", "<size=130%><b>Probar y progresar</b></size>", "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>");
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -50,7 +53,7 @@ namespace PyroCrafter.Editor
             }
         }
 
-        private static void BuildHud(Transform root, GameTextSO texts, RecipeGuideSO[] guides, ShopConfigSO shopConfig)
+        private static void BuildHud(Transform root, GameTextSO texts, List<RecipeGuideSO> guides, ShopConfigSO shopConfig)
         {
             var hud = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)) { layer = LayerMask.NameToLayer("UI") };
             hud.transform.SetParent(root);
@@ -174,14 +177,14 @@ namespace PyroCrafter.Editor
 
         private static void BuildShopView(GameObject hud, GameTextSO texts, ShopConfigSO config)
         {
-            var panel = Card("Restock Shop", hud.transform, Middle, Vector2.zero, new Vector2(980f, 720f), Board, 22f);
+            var panel = Card("Restock Shop", hud.transform, Middle, Vector2.zero, new Vector2(1660f, 720f), Board, 22f);
             var title = Title(panel.transform, 480f);
             var balance = Label("Balance", panel.transform, Vector2.one, new Vector2(-44f, -34f), new Vector2(340f, 52f), 30f, Cream, TextAlignmentOptions.Right);
 
-            var row = Card("Pack Template", panel.transform, Top, new Vector2(0f, -122f), new Vector2(892f, 78f), BoardLight);
+            var row = Card("Pack Template", panel.transform, TopLeft, new Vector2(44f, -122f), new Vector2(778f, 78f), BoardLight);
             var icon = Icon("Icon", row.transform, LeftSide, new Vector2(20f, 0f), 34f, ArtShapes.Icon("Parcel"), Amber);
-            var packName = Label("Name", row.transform, LeftSide, new Vector2(72f, 0f), new Vector2(545f, 60f), 26f, Cream, TextAlignmentOptions.Left);
-            var (buy, buyText) = TextButton("Buy", row.transform, RightSide, new Vector2(-12f, 0f), new Vector2(255f, 54f), 26f);
+            var packName = Label("Name", row.transform, LeftSide, new Vector2(70f, 0f), new Vector2(480f, 60f), 25f, Cream, TextAlignmentOptions.Left);
+            var (buy, buyText) = TextButton("Buy", row.transform, RightSide, new Vector2(-12f, 0f), new Vector2(212f, 54f), 22f);
             var rowView = row.gameObject.AddComponent<SupplyPackRow>();
             var rowSo = new SerializedObject(rowView);
             Assign(rowSo, "texts", texts);
@@ -408,7 +411,7 @@ namespace PyroCrafter.Editor
 
         private static SkillNodeView BuildSkillNode(Transform content, GameTextSO texts)
         {
-            var node = Card("Node Template", content, Middle, Vector2.zero, new Vector2(280f, 108f), Color.white, 14f);
+            var node = Card("Node Template", content, Middle, Vector2.zero, new Vector2(280f, 98f), Color.white, 14f);
             node.raycastTarget = true;
             var button = node.gameObject.AddComponent<Button>();
             button.targetGraphic = node;
@@ -418,12 +421,12 @@ namespace PyroCrafter.Editor
             tints.disabledColor = Color.white;
             tints.pressedColor = new Color(0.75f, 0.75f, 0.75f);
             button.colors = tints;
-            var name = Label("Name", node.transform, Top, new Vector2(0f, -10f), new Vector2(268f, 32f), 22f, Cream, TextAlignmentOptions.Center);
+            var name = Label("Name", node.transform, Top, new Vector2(0f, -7f), new Vector2(268f, 32f), 22f, Cream, TextAlignmentOptions.Center);
             name.fontStyle = FontStyles.Bold;
-            var description = Label("Description", node.transform, Top, new Vector2(0f, -42f), new Vector2(268f, 26f), 16f, Cream, TextAlignmentOptions.Center);
-            var status = Label("Status", node.transform, Top, new Vector2(0f, -70f), new Vector2(240f, 28f), 18f, Cream, TextAlignmentOptions.Center);
+            var description = Label("Description", node.transform, Top, new Vector2(0f, -38f), new Vector2(268f, 24f), 16f, Cream, TextAlignmentOptions.Center);
+            var status = Label("Status", node.transform, Top, new Vector2(0f, -63f), new Vector2(240f, 28f), 18f, Cream, TextAlignmentOptions.Center);
             status.fontStyle = FontStyles.Bold;
-            var icon = Icon("Icon", node.transform, Top, new Vector2(0f, -74f), 20f, ArtShapes.Icon("Lock"), Cream);
+            var icon = Icon("Icon", node.transform, Top, new Vector2(0f, -67f), 20f, ArtShapes.Icon("Lock"), Cream);
 
             var view = node.gameObject.AddComponent<SkillNodeView>();
             var so = new SerializedObject(view);
@@ -461,7 +464,7 @@ namespace PyroCrafter.Editor
             return view;
         }
 
-        private static void BuildRecipeBook(GameObject hud, GameTextSO texts, RecipeGuideSO[] guides)
+        private static void BuildRecipeBook(GameObject hud, GameTextSO texts, List<RecipeGuideSO> guides)
         {
             var page = new Color(Board.r, Board.g, Board.b, 0.97f);
             var text = new Color(0.88f, 0.87f, 0.84f);
@@ -471,18 +474,17 @@ namespace PyroCrafter.Editor
             book.anchorMin = Vector2.zero;
             book.anchorMax = Vector2.one;
             book.sizeDelta = Vector2.zero;
-            var left = Card("Guides Page", book, LeftSide, new Vector2(Margin, -42f), new Vector2(530f, 940f), page, 20f);
-            var title = Label("Title", left.transform, TopLeft, new Vector2(36f, -24f), new Vector2(460f, 48f), 35f, Cream, TextAlignmentOptions.TopLeft);
+            var left = Card("Guides Page", book, LeftSide, new Vector2(Margin, -42f), new Vector2(640f, 940f), page, 20f);
+            var title = Label("Title", left.transform, TopLeft, new Vector2(34f, -22f), new Vector2(572f, 48f), 34f, Cream, TextAlignmentOptions.TopLeft);
             title.fontStyle = FontStyles.Bold;
-            var guidesText = Label("Guides", left.transform, TopLeft, new Vector2(36f, -80f), new Vector2(460f, 838f), 20f, text, TextAlignmentOptions.TopLeft);
+            var guidesText = Label("Guides", left.transform, TopLeft, new Vector2(34f, -74f), new Vector2(572f, 852f), 18.5f, text, TextAlignmentOptions.TopLeft);
             // Lower than the money and the level, which stay in sight.
-            var right = Card("Approved Page", book, RightSide, new Vector2(-Margin, -50f), new Vector2(530f, 590f), page, 20f);
-            var approved = Label("Approved", right.transform, TopLeft, new Vector2(36f, -28f), new Vector2(460f, 536f), 22f, text, TextAlignmentOptions.TopLeft);
+            var right = Card("Approved Page", book, RightSide, new Vector2(-Margin, -70f), new Vector2(610f, 740f), page, 20f);
+            var approved = Label("Approved", right.transform, TopLeft, new Vector2(34f, -26f), new Vector2(542f, 690f), 19.5f, text, TextAlignmentOptions.TopLeft);
 
             var view = new SerializedObject(hud.AddComponent<RecipeBookView>());
             Assign(view, "texts", texts);
-            view.FindProperty("guides").arraySize = guides.Length;
-            for (var i = 0; i < guides.Length; i++) Assign(view, $"guides.Array.data[{i}]", guides[i]);
+            AssignAll(view, "guides", guides);
             Assign(view, "panel", book.gameObject);
             Assign(view, "titleLabel", title);
             Assign(view, "guidesLabel", guidesText);

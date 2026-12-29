@@ -80,20 +80,25 @@ namespace PyroCrafter.Editor
 
             var litWindows = Group("Lit Windows", root).gameObject;
             var standLights = Group("Stand Lights", root).gameObject;
-            var cycle = BuildDayNightCycle(Group("Day and Night", root), litWindows, standLights);
+            var annex = Group("Annex", root);
+            var annexOpen = Group("Open", annex);
+            var annexLamp = NightLamp("AnnexLamp", CreateAnnexLamp, annexOpen, new Vector3(BenchX, 0f, 0.6f));
+            var cycle = BuildDayNightCycle(Group("Day and Night", root), litWindows, standLights, annexLamp);
             BuildTerrain(Group("Neighborhood", root), texts);
             BuildBackdrop(Group("Backdrop", root), litWindows.transform);
             BuildRoom(Group("Bedroom", root), texts, cycle);
             var sounds = systems.GetComponentInChildren<AudioService>();
             var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
+            guides.Add(BuildAnnex(annex, annexOpen, texts, session, testZone, sounds));
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
             var shopConfig = BuildShop(Group("Computer Desk", root), texts, session, delivery, sounds);
             BuildStand(Group("Stand", root), root, standLights.transform, texts, session, sounds);
             BakeNavMesh(Group("Sidewalk NavMesh", root));
-            BuildPlayer(root, texts, session, sounds);
+            BuildExpansion(annex, session, BuildPlayer(root, texts, session, sounds));
             BuildSaving(systems, texts, session, cycle, delivery, root);
             BuildHud(root, texts, guides, shopConfig);
-            foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand" }) MarkFixed(root.Find(group));
+            foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Annex/Closed", "Annex/Open/Room", "Annex/Open/Details" })
+                MarkFixed(root.Find(group));
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -120,22 +125,30 @@ namespace PyroCrafter.Editor
                 SkillEffect.Chambers, 2f);
             var thrice = Skill("PennyCracker3", "penny_cracker_3", "Fosforito triple", "3 cámaras con dos separadores", SkillBranch.Products, twice, 2,
                 SkillEffect.Chambers, 3f);
-            var bombs = Soon("Bombs", "bombs", "Bombas", "Con una luz antes de explotar", SkillBranch.Products, thrice);
+            var bombs = Released("Bombs", "bombs", "Bombas", "Banco 2: cápsulas con luz de color", SkillBranch.Products, thrice, 2,
+                SkillEffect.CapsuleChambers, 1f);
+            var bombsTwice = Skill("Bombs2", "bombs_2", "Bomba doble", "2 etapas, cada una con su color", SkillBranch.Products, bombs, 2,
+                SkillEffect.CapsuleChambers, 2f);
+            var bombsThrice = Skill("Bombs3", "bombs_3", "Bomba triple", "3 etapas, más fuertes y con crepitar", SkillBranch.Products, bombsTwice, 3,
+                SkillEffect.CapsuleChambers, 3f);
             var rockets = Soon("Rockets", "rockets", "Cañitas", "Al cielo", SkillBranch.Products, bombs);
             var hands = Skill("QuickHands", "quick_hands", "Manos rápidas", "Enrollar y cerrar, más rápido", SkillBranch.Shop, null, 1,
                 SkillEffect.HoldTime, 0.5f);
             var shelves = Released("Shelves", "shelves", "Estantes", "6 lugares junto al puesto", SkillBranch.Shop, hands, 1, SkillEffect.Shelves, 1f);
             var moreShelves = Skill("MoreShelves", "more_shelves", "Ampliar estantes", "6 lugares más: 12 en total", SkillBranch.Shop, shelves, 2,
                 SkillEffect.Shelves, 2f);
-            var carry = Released("CarryMore", "carry_more", "Carga doble", "2 fosforitos en la mano", SkillBranch.Shop, hands, 1,
+            var carry = Released("CarryMore", "carry_more", "Carga doble", "2 productos en la mano", SkillBranch.Shop, hands, 1,
                 SkillEffect.CarryCapacity, 2f);
-            var carryThree = Skill("CarryThree", "carry_three", "Carga triple", "3 fosforitos en la mano", SkillBranch.Shop, carry, 2,
+            var carryThree = Skill("CarryThree", "carry_three", "Carga triple", "3 productos en la mano", SkillBranch.Shop, carry, 2,
                 SkillEffect.CarryCapacity, 3f);
             var seller = Released("Seller", "seller", "Vendedor", "Cobra lo que hay en los estantes", SkillBranch.Staff, null, 2, SkillEffect.Seller, 1f);
             var maker = Soon("Maker", "maker", "Armador de fosforitos", "Fabrica recetas aprobadas", SkillBranch.Staff, seller);
             var logistics = Soon("Logistics", "logistics", "Logístico", "Trae y repone insumos", SkillBranch.Staff, maker);
 
-            var nodes = new[] { single, twice, thrice, bombs, rockets, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
+            // They also hold bombs now.
+            Reword(carry, "2 fosforitos en la mano", "2 productos en la mano");
+            Reword(carryThree, "3 fosforitos en la mano", "3 productos en la mano");
+            var nodes = new[] { single, twice, thrice, bombs, bombsTwice, bombsThrice, rockets, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
             // Always rewritten: a skill missing from it could not be unlocked nor loaded back.
             var tree = LoadOrCreate<SkillTreeSO>($"{Root}/Data/Config/SkillTree.asset");
             Set(tree, "nodes", list =>
@@ -144,6 +157,11 @@ namespace PyroCrafter.Editor
                 for (var i = 0; i < nodes.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = nodes[i];
             });
             return tree;
+
+            static void Reword(SkillNodeSO node, string old, string fresh)
+            {
+                if (node.Description == old) Set(node, "description", so => so.stringValue = fresh);
+            }
 
             // One that used to be coming soon. Only written over then, so later changes made by hand survive.
             static SkillNodeSO Released(string file, string id, string name, string description, SkillBranch branch, SkillNodeSO parent, int cost,
@@ -207,7 +225,9 @@ namespace PyroCrafter.Editor
             Assign(so, "area", area);
             Assign(so, "pool", pool);
             Assign(so, "sounds", sounds);
-            Assign(so, "effectPrefab", LoadOrCreatePrefab("PyroEffect", CreatePyroEffect, "Glow").GetComponent<PyroEffect>());
+            var effect = LoadOrCreatePrefab("PyroEffect", CreatePyroEffect, "Glow");
+            AddColorLightIfMissing(effect);
+            Assign(so, "effectPrefab", effect.GetComponent<PyroEffect>());
             so.ApplyModifiedPropertiesWithoutUndo();
             BuildAftermath(Group("Aftermath", parent));
             return testZone;
@@ -330,14 +350,6 @@ namespace PyroCrafter.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             return item;
 
-            static void Stretch(ParticleSystem system)
-            {
-                var renderer = system.GetComponent<ParticleSystemRenderer>();
-                renderer.renderMode = ParticleSystemRenderMode.Stretch;
-                renderer.velocityScale = 0.03f;
-                renderer.lengthScale = 1f;
-            }
-
             // A solid core inside the soft halo.
             static void Spheres(ParticleSystem system)
             {
@@ -346,6 +358,14 @@ namespace PyroCrafter.Editor
                 renderer.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
                 renderer.enableGPUInstancing = false;
             }
+        }
+
+        private static void Stretch(ParticleSystem system)
+        {
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale = 0.03f;
+            renderer.lengthScale = 1f;
         }
 
         // Nothing plays by itself: whoever owns the system decides when and how much to emit.
@@ -492,12 +512,12 @@ namespace PyroCrafter.Editor
 
             Box("Floor", parent, new Vector3(0f, 0f, 0f), new Vector3(6f, 0.1f, 5f), Mat("Floor"));
             Box("Roof", parent, new Vector3(0f, WallHeight + 0.1f, 0f), new Vector3(6.6f, 0.2f, 5.6f), Mat("Trim"));
-            Box("Wall Left", parent, new Vector3(-3f, WallHeight / 2f, 0f), new Vector3(WallThickness, WallHeight, 5f), walls);
+            // The left one belongs to the annex, which opens it.
             Box("Wall Right", parent, new Vector3(3f, WallHeight / 2f, 0f), new Vector3(WallThickness, WallHeight, 5f), walls);
             // The window sits over the desk so the future stand is visible while crafting.
-            WallAlongX("Wall Front", parent, 2.5f, walls,
+            WallAlong("Wall Front", parent, alongX: true, 2.5f, -3f, 3f, WallHeight, walls,
                 new Opening(-2.2f, -0.6f, 1.05f, 2.1f), new Opening(1f, 2.1f, 0f, 2.15f));
-            WallAlongX("Wall Back", parent, -2.5f, walls, new Opening(-2.1f, -1f, 0f, 2.15f));
+            WallAlong("Wall Back", parent, alongX: true, -2.5f, -3f, 3f, WallHeight, walls, new Opening(-2.1f, -1f, 0f, 2.15f));
 
             Box("Desk Top", parent, new Vector3(-1.4f, DeskTop - 0.03f, 2.02f), new Vector3(1.8f, 0.06f, 0.75f), wood);
             foreach (var x in new[] { -2.22f, -0.58f })
@@ -546,7 +566,7 @@ namespace PyroCrafter.Editor
                 texts.ResignationLetter, 0.18f, new Color(0.17f, 0.19f, 0.28f));
         }
 
-        private static RecipeGuideSO[] BuildWorkshop(Transform parent, GameTextSO texts, GameSession session, TestZone testZone,
+        private static List<RecipeGuideSO> BuildWorkshop(Transform parent, GameTextSO texts, GameSession session, TestZone testZone,
             AudioService sounds)
         {
             var powder = LoadOrCreate<ChemicalSO>($"{Root}/Data/Chemicals/BlackPowder.asset", so =>
@@ -617,19 +637,12 @@ namespace PyroCrafter.Editor
 
             // What each pile is, right in front of it.
             foreach (var (component, x) in new (CraftComponentSO, float)[] { (shell, -1.62f), (powder, -1.4f), (fuse, -1.18f), (separator, -0.97f) })
-            {
-                var tag = Group("Supply Tag", parent);
-                tag.localPosition = new Vector3(x, DeskTop + 0.014f, 2.15f);
-                tag.localRotation = Quaternion.Euler(50f, 0f, 0f);
-                Seen("Card", tag, Vector3.zero, new Vector3(0.19f, 0.042f, 0.004f), Mat("Paper"));
-                WorldText("Name", tag, new Vector3(0f, 0f, -0.0026f), Quaternion.identity, new Vector2(0.188f, 0.04f),
-                    GameTextSO.Capitalize(component.DisplayName), 0.24f, Ink).fontStyle = FontStyles.Bold;
-            }
+                SupplyTag(parent, x, component, 0.19f);
 
-            var station = BuildStation(parent, texts, session, testZone);
-            BuildDiscardTray(parent, station, texts);
+            var station = BuildStation(parent, new Vector3(-1.4f, DeskTop, 1.84f), texts, session, testZone, shell, ShapeTube);
+            BuildDiscardTray(parent, new Vector3(-1.71f, DeskTop, 1.84f), station, texts);
             BuildNotebook(parent, texts);
-            return new[] { guide, doubleGuide };
+            return new List<RecipeGuideSO> { guide, doubleGuide };
 
             RecipeGuideSO Guide(string file, params int[] doses)
             {
@@ -653,6 +666,16 @@ namespace PyroCrafter.Editor
                 chambers.ApplyModifiedPropertiesWithoutUndo();
                 return asset;
             }
+        }
+
+        private static void SupplyTag(Transform parent, float x, CraftComponentSO component, float width)
+        {
+            var tag = Group("Supply Tag", parent);
+            tag.localPosition = new Vector3(x, DeskTop + 0.014f, 2.15f);
+            tag.localRotation = Quaternion.Euler(50f, 0f, 0f);
+            Seen("Card", tag, Vector3.zero, new Vector3(width, 0.042f, 0.004f), Mat("Paper"));
+            WorldText("Name", tag, new Vector3(0f, 0f, -0.0026f), Quaternion.identity, new Vector2(width - 0.002f, 0.04f),
+                GameTextSO.Capitalize(component.DisplayName), 0.24f, Ink).fontStyle = FontStyles.Bold;
         }
 
         // Inside the visual, so it tips over with the jar. That one is stretched, which has to be undone for its children.
@@ -701,12 +724,23 @@ namespace PyroCrafter.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static AssemblyStation BuildStation(Transform parent, GameTextSO texts, GameSession session, TestZone testZone)
+        /// <summary>What a casing looks like on its station, step by step. Only one of the first three is seen at a time.</summary>
+        private sealed class StationShape
+        {
+            public Transform Flat, Open, Closed, Separator;
+            public Renderer Powder;
+            public GameObject[] Rings;
+            public float MoundPerDose;
+        }
+
+        /// <param name="shape">Makes the pieces of its casing, standing on the point it is given.</param>
+        private static AssemblyStation BuildStation(Transform parent, Vector3 position, GameTextSO texts, GameSession session, TestZone testZone,
+            ShellSO casing, System.Func<Transform, StationShape> shape)
         {
             const float matTop = 0.012f;
 
             var root = Group("Assembly Station", parent);
-            root.localPosition = new Vector3(-1.4f, DeskTop, 1.84f);
+            root.localPosition = position;
             Box("Mat", root, new Vector3(0f, matTop / 2f, 0f), new Vector3(0.3f, matTop, 0.26f), Mat("Mat"))
                 .layer = GameLayers.Interactable;
             foreach (var side in new[] { -1f, 1f })
@@ -718,6 +752,38 @@ namespace PyroCrafter.Editor
             // Pivots sit on the mat, so punching the scale never lifts the work off it.
             var work = Group("Work", root);
             work.localPosition = new Vector3(0f, matTop, 0f);
+            var pieces = shape(work);
+
+            var pour = Group("Pour Point", root);
+            pour.localPosition = new Vector3(0.07f, 0.19f, 0f);
+            var output = Group("Output", root);
+            output.localPosition = new Vector3(0.24f, 0f, 0f);
+
+            var station = root.gameObject.AddComponent<AssemblyStation>();
+            var so = new SerializedObject(station);
+            Assign(so, "texts", texts);
+            Assign(so, "session", session);
+            Assign(so, "casing", casing);
+            Assign(so, "testZone", testZone);
+            Assign(so, "pourPoint", pour);
+            Assign(so, "output", output);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var view = new SerializedObject(root.gameObject.AddComponent<AssemblyStationView>());
+            Assign(view, "station", station);
+            Assign(view, "flat", pieces.Flat);
+            Assign(view, "open", pieces.Open);
+            Assign(view, "closed", pieces.Closed);
+            Assign(view, "powder", pieces.Powder);
+            Assign(view, "separator", pieces.Separator);
+            AssignAll(view, "chamberRings", pieces.Rings);
+            view.FindProperty("moundPerDose").floatValue = pieces.MoundPerDose;
+            view.ApplyModifiedPropertiesWithoutUndo();
+            return station;
+        }
+
+        private static StationShape ShapeTube(Transform work)
+        {
             var red = Mat("Tube");
             var dark = Mat("Powder");
             var tubeSize = new Vector3(0.035f, 0.09f, 0.035f);
@@ -747,50 +813,33 @@ namespace PyroCrafter.Editor
 
             var closed = Tube("Sealed Tube");
             Cylinder("Cap", closed, mouth, new Vector3(0.037f, 0.012f, 0.037f), Quaternion.identity, Mat("Paper"));
-
-            var pour = Group("Pour Point", root);
-            pour.localPosition = new Vector3(0.07f, 0.19f, 0f);
-            var output = Group("Output", root);
-            output.localPosition = new Vector3(0.24f, 0f, 0f);
-
-            var station = root.gameObject.AddComponent<AssemblyStation>();
-            var so = new SerializedObject(station);
-            Assign(so, "texts", texts);
-            Assign(so, "session", session);
-            Assign(so, "testZone", testZone);
-            Assign(so, "pourPoint", pour);
-            Assign(so, "output", output);
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            var view = new SerializedObject(root.gameObject.AddComponent<AssemblyStationView>());
-            Assign(view, "station", station);
-            Assign(view, "flatCardboard", flat);
-            Assign(view, "openTube", open);
-            Assign(view, "sealedTube", closed);
-            Assign(view, "powder", powder);
-            Assign(view, "separator", disc);
-            view.FindProperty("chamberRings").arraySize = rings.Length;
-            for (var i = 0; i < rings.Length; i++) Assign(view, $"chamberRings.Array.data[{i}]", rings[i]);
-            view.ApplyModifiedPropertiesWithoutUndo();
-            return station;
+            return new StationShape
+            {
+                Flat = flat, Open = open, Closed = closed, Powder = powder.GetComponent<MeshRenderer>(), Separator = disc, Rings = rings, MoundPerDose = 0.009f
+            };
 
             Transform Tube(string name)
             {
                 var tube = Group(name, work);
                 Cylinder("Body", tube, mouth / 2f, tubeSize, Quaternion.identity, red);
-                // Lets the player aim at the tube itself, not only at the mat under it.
-                tube.gameObject.layer = GameLayers.Interactable;
-                var box = tube.gameObject.AddComponent<BoxCollider>();
-                box.center = mouth / 2f;
-                box.size = tubeSize;
+                MakeAimable(tube, tubeSize);
                 return tube;
             }
         }
 
-        private static void BuildDiscardTray(Transform parent, AssemblyStation station, GameTextSO texts)
+        // Lets the player aim at the piece itself, not only at the mat under it.
+        private static void MakeAimable(Transform piece, Vector3 size)
+        {
+            piece.gameObject.layer = GameLayers.Interactable;
+            var box = piece.gameObject.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, size.y / 2f, 0f);
+            box.size = size;
+        }
+
+        private static void BuildDiscardTray(Transform parent, Vector3 position, AssemblyStation station, GameTextSO texts)
         {
             var tray = Group("Discard Tray", parent);
-            tray.localPosition = new Vector3(-1.71f, DeskTop, 1.84f);
+            tray.localPosition = position;
             var metal = Mat("Tray");
             Box("Base", tray, new Vector3(0f, 0.005f, 0f), new Vector3(0.16f, 0.01f, 0.2f), metal).layer = GameLayers.Interactable;
             foreach (var side in new[] { -1f, 1f })
@@ -885,8 +934,15 @@ namespace PyroCrafter.Editor
                 Pack("BlackPowderPack", "Frasco de pólvora negra", powder, 20, 10),
                 Pack("FusePack", "Rollo de mecha", fuse, 10, 5)
             };
-            var separatorPack = Pack("SeparatorPack", "Bolsa de separadores",
-                AssetDatabase.LoadAssetAtPath<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset"), 10, 5);
+            // Not in the emergency pack: nobody gets stuck for the lack of any of these.
+            var otherPacks = new[]
+            {
+                Pack("SeparatorPack", "Bolsa de separadores", Load<SeparatorSO>("Separators/PaperDisc"), 10, 5),
+                Pack("CapsulePack", "Cápsulas plásticas", Load<ShellSO>("Shells/PlasticCapsule"), 10, 40),
+                Pack("RedPigmentPack", "Pigmento rojo", Load<ChemicalSO>("Chemicals/PigmentRed"), 10, 15),
+                Pack("GreenPigmentPack", "Pigmento verde", Load<ChemicalSO>("Chemicals/PigmentGreen"), 10, 15),
+                Pack("BluePigmentPack", "Pigmento azul", Load<ChemicalSO>("Chemicals/PigmentBlue"), 10, 15)
+            };
             var config = LoadOrCreate<ShopConfigSO>($"{Root}/Data/Config/ShopConfig.asset", so =>
             {
                 so.FindProperty("packs").arraySize = packs.Length;
@@ -898,12 +954,11 @@ namespace PyroCrafter.Editor
                     so.FindProperty($"emergencyPack.Array.data[{i}].units").intValue = 2;
                 }
             });
-            // Not in the emergency pack: nobody gets stuck for the lack of separators.
-            if (!config.Packs.Contains(separatorPack))
+            foreach (var pack in otherPacks.Except(config.Packs).ToArray())
                 Set(config, "packs", list =>
                 {
                     list.arraySize++;
-                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = separatorPack;
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = pack;
                 });
 
             const float deskTop = 0.74f;
@@ -948,6 +1003,8 @@ namespace PyroCrafter.Editor
             shop.ApplyModifiedPropertiesWithoutUndo();
             return config;
 
+            static T Load<T>(string file) where T : CraftComponentSO => AssetDatabase.LoadAssetAtPath<T>($"{Root}/Data/{file}.asset");
+
             static SupplyPackSO Pack(string file, string displayName, CraftComponentSO component, int units, int price) =>
                 LoadOrCreate<SupplyPackSO>($"{Root}/Data/Packs/{file}.asset", so =>
                 {
@@ -982,7 +1039,7 @@ namespace PyroCrafter.Editor
             Assign(so, "session", session);
             Assign(so, "cycle", cycle);
             Assign(so, "delivery", delivery);
-            Assign(so, "station", root.GetComponentInChildren<AssemblyStation>());
+            AssignAll(so, "stations", new[] { "Workshop", "Annex" }.Select(group => root.Find(group).GetComponentInChildren<AssemblyStation>(true)).ToArray());
             Assign(so, "shelves", root.GetComponentInChildren<StandShelves>());
             Assign(so, "player", root.GetComponentInChildren<PlayerInteractor>());
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -1313,7 +1370,7 @@ namespace PyroCrafter.Editor
             return item;
         }
 
-        private static void BuildPlayer(Transform root, GameTextSO texts, GameSession session, AudioService sounds)
+        private static CharacterController BuildPlayer(Transform root, GameTextSO texts, GameSession session, AudioService sounds)
         {
             var player = new GameObject("Player") { layer = GameLayers.Player, tag = "Player" };
             player.transform.SetParent(root);
@@ -1363,6 +1420,7 @@ namespace PyroCrafter.Editor
             AssignAll(interactor, "holdAnchors", anchors);
             Assign(interactor, "texts", texts);
             interactor.ApplyModifiedPropertiesWithoutUndo();
+            return controller;
         }
 
         // Beside the item in hand, with the flame reaching its fuse.
@@ -1489,25 +1547,29 @@ namespace PyroCrafter.Editor
             return label;
         }
 
-        private static void WallAlongX(string name, Transform parent, float z, Material material, params Opening[] openings)
+        /// <param name="alongX">Whether it runs along X, at a given Z, or the other way around.</param>
+        /// <param name="at">Where it is on the other axis.</param>
+        private static void WallAlong(string name, Transform parent, bool alongX, float at, float from, float to, float height, Material material,
+            params Opening[] openings)
         {
             var wall = Group(name, parent);
-            var x = -3f;
+            var start = from;
             foreach (var opening in openings.OrderBy(o => o.From))
             {
-                Piece(x, opening.From, 0f, WallHeight);
+                Piece(start, opening.From, 0f, height);
                 Piece(opening.From, opening.To, 0f, opening.Bottom);
-                Piece(opening.From, opening.To, opening.Top, WallHeight);
-                x = opening.To;
+                Piece(opening.From, opening.To, opening.Top, height);
+                start = opening.To;
             }
 
-            Piece(x, 3f, 0f, WallHeight);
+            Piece(start, to, 0f, height);
 
-            void Piece(float fromX, float toX, float fromY, float toY)
+            void Piece(float begin, float end, float bottom, float top)
             {
-                if (toX - fromX < 0.01f || toY - fromY < 0.01f) return;
-                var size = new Vector3(toX - fromX, toY - fromY, WallThickness);
-                Box("Piece", wall, new Vector3((fromX + toX) / 2f, (fromY + toY) / 2f, z), size, material)
+                if (end - begin < 0.01f || top - bottom < 0.01f) return;
+                var (middle, length) = ((begin + end) / 2f, end - begin);
+                var size = new Vector3(alongX ? length : WallThickness, top - bottom, alongX ? WallThickness : length);
+                Box("Piece", wall, new Vector3(alongX ? middle : at, (bottom + top) / 2f, alongX ? at : middle), size, material)
                     .GetComponent<MeshFilter>().sharedMesh = ArtMeshes.Box(size, isSharp: true);
             }
         }

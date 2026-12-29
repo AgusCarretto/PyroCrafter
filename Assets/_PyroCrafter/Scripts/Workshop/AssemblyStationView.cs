@@ -1,4 +1,5 @@
 using DG.Tweening;
+using PyroCrafter.Data;
 using PyroCrafter.Pyrotechnics;
 using UnityEngine;
 
@@ -8,23 +9,28 @@ namespace PyroCrafter.Workshop
     public sealed class AssemblyStationView : MonoBehaviour
     {
         private const float PunchSeconds = 0.22f;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private AssemblyStation station;
-        [SerializeField] private Transform flatCardboard;
-        [SerializeField] private Transform openTube;
-        [SerializeField] private Transform sealedTube;
-        [SerializeField, Tooltip("Mound at the mouth of the open tube.")] private Transform powder;
+        [SerializeField, Tooltip("As it is put on the mat: a sheet of cardboard, or a closed capsule.")] private Transform flat;
+        [SerializeField] private Transform open;
+        [SerializeField] private Transform closed;
+        [SerializeField, Tooltip("Mound at the mouth of the open casing. It takes the colour of the pigments.")] private MeshRenderer powder;
         [SerializeField, Tooltip("Disc at the mouth, on top of the chambers already closed.")] private Transform separator;
-        [SerializeField, Tooltip("One ring per closed chamber, around the open tube.")] private GameObject[] chamberRings;
+        [SerializeField, Tooltip("One ring per closed chamber, around the open casing.")] private GameObject[] chamberRings;
         [SerializeField, Tooltip("Mound growth per measure, so overloading is visible.")] private float moundPerDose = 0.009f;
+
+        private MaterialPropertyBlock _tint;
+
+        private void Awake() => _tint = new MaterialPropertyBlock();
 
         private void OnEnable()
         {
-            station.CardboardPlaced += OnCardboardPlaced;
-            station.Rolled += OnRolled;
+            station.CasingPlaced += OnCasingPlaced;
+            station.Opened += OnOpened;
             station.DoseAdded += OnDoseAdded;
             station.SeparatorPlaced += OnSeparatorPlaced;
-            station.TubeSealed += OnTubeSealed;
+            station.Closed += OnClosed;
             station.FuseAttached += OnFuseAttached;
             station.Discarded += OnDiscarded;
             station.Restored += OnRestored;
@@ -33,49 +39,53 @@ namespace PyroCrafter.Workshop
 
         private void OnDisable()
         {
-            station.CardboardPlaced -= OnCardboardPlaced;
-            station.Rolled -= OnRolled;
+            station.CasingPlaced -= OnCasingPlaced;
+            station.Opened -= OnOpened;
             station.DoseAdded -= OnDoseAdded;
             station.SeparatorPlaced -= OnSeparatorPlaced;
-            station.TubeSealed -= OnTubeSealed;
+            station.Closed -= OnClosed;
             station.FuseAttached -= OnFuseAttached;
             station.Discarded -= OnDiscarded;
             station.Restored -= OnRestored;
         }
 
-        private void OnCardboardPlaced() => Show(flatCardboard);
+        private void OnCasingPlaced() => Show(flat);
 
-        private void OnRolled()
+        private void OnOpened()
         {
             ShowChamber();
-            Show(openTube);
+            Show(open);
         }
 
         private void OnSeparatorPlaced()
         {
             ShowChamber();
-            Punch(openTube);
+            Punch(open);
         }
 
         // A new chamber starts empty, with the disc of the previous one in sight.
         private void ShowChamber()
         {
-            var closed = station.Chambers.Count - 1;
+            var full = station.Chambers.Count - 1;
             powder.gameObject.SetActive(false);
-            separator.gameObject.SetActive(closed > 0);
-            for (var i = 0; i < chamberRings.Length; i++) chamberRings[i].SetActive(i < closed);
+            separator.gameObject.SetActive(full > 0);
+            for (var i = 0; i < chamberRings.Length; i++) chamberRings[i].SetActive(i < full);
         }
 
         private void OnDoseAdded(int doseCount)
         {
             powder.gameObject.SetActive(true);
-            var scale = powder.localScale;
+            var scale = powder.transform.localScale;
             scale.y = moundPerDose * doseCount;
-            powder.localScale = scale;
-            Punch(openTube);
+            powder.transform.localScale = scale;
+            var color = ChemicalDose.MixColor(station.Chambers[^1], out var hasPigment);
+            // Its own dark grey until there is some colour in it.
+            if (hasPigment) _tint.SetColor(BaseColor, color / color.maxColorComponent);
+            powder.SetPropertyBlock(hasPigment ? _tint : null);
+            Punch(open);
         }
 
-        private void OnTubeSealed() => Show(sealedTube);
+        private void OnClosed() => Show(closed);
 
         private void OnFuseAttached(FireworkItem firework) => Show(null);
 
@@ -87,23 +97,23 @@ namespace PyroCrafter.Workshop
             switch (station.Step)
             {
                 case AssemblyStep.Flat:
-                    OnCardboardPlaced();
+                    OnCasingPlaced();
                     break;
                 case AssemblyStep.Open:
-                    OnRolled();
+                    OnOpened();
                     if (station.DoseCount > 0) OnDoseAdded(station.DoseCount);
                     break;
                 case AssemblyStep.Sealed:
-                    OnTubeSealed();
+                    OnClosed();
                     break;
             }
         }
 
         private void Show(Transform current)
         {
-            flatCardboard.gameObject.SetActive(flatCardboard == current);
-            openTube.gameObject.SetActive(openTube == current);
-            sealedTube.gameObject.SetActive(sealedTube == current);
+            flat.gameObject.SetActive(flat == current);
+            open.gameObject.SetActive(open == current);
+            closed.gameObject.SetActive(closed == current);
             if (current != null) Punch(current);
         }
 

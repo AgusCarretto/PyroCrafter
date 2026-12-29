@@ -26,15 +26,46 @@ namespace PyroCrafter.Data
             if (index < 0) doses.Add(new ChemicalDose(chemical, count));
             else doses[index] = new ChemicalDose(chemical, doses[index].count + count);
         }
+
+        /// <summary>
+        /// The colour of a mix: its pigments by proportion, or the powder if there are none. As strong as what
+        /// it is made of, because plain averaging would make every mix duller than its parts.
+        /// </summary>
+        public static Color MixColor(IReadOnlyList<ChemicalDose> doses, out bool hasPigment)
+        {
+            hasPigment = false;
+            for (var i = 0; i < doses.Count; i++) hasPigment |= doses[i].chemical.IsPigment;
+
+            var sum = Color.clear;
+            var strength = 0f;
+            var count = 0;
+            for (var i = 0; i < doses.Count; i++)
+            {
+                var dose = doses[i];
+                if (dose.chemical.IsPigment != hasPigment) continue;
+                sum += dose.chemical.SparkColor * dose.count;
+                strength += dose.chemical.SparkColor.maxColorComponent * dose.count;
+                count += dose.count;
+            }
+
+            if (count == 0 || sum.maxColorComponent <= 0f) return Color.black;
+            var color = sum * (strength / count / sum.maxColorComponent);
+            color.a = 1f;
+            return color;
+        }
     }
 
-    /// <summary>One explosion of a firework: the powder between two separators.</summary>
+    /// <summary>One explosion of a firework: what is between two separators.</summary>
     public sealed class Chamber
     {
-        /// <summary>One entry per powder, in the order they were first loaded.</summary>
+        /// <summary>One entry per powder or pigment, in the order they were first loaded.</summary>
         public IReadOnlyList<ChemicalDose> Doses { get; }
         public int TotalDoses { get; }
         public MixValidity Validity { get; }
+
+        /// <summary>Of its sparks. Above 1, so that they glow. Black if there is nothing in it.</summary>
+        public Color LightColor { get; }
+        public bool HasPigment { get; }
 
         /// <summary>The same for any loading order.</summary>
         internal string Signature { get; }
@@ -46,7 +77,10 @@ namespace PyroCrafter.Data
 
             Doses = merged.AsReadOnly();
             TotalDoses = merged.Sum(dose => dose.Count);
-            Validity = TotalDoses == 0 ? MixValidity.Empty :
+            LightColor = ChemicalDose.MixColor(merged, out var hasPigment);
+            HasPigment = hasPigment;
+            // Pigments do not explode by themselves, however many there are.
+            Validity = merged.All(dose => dose.Chemical.IsPigment) ? MixValidity.Empty :
                 TotalDoses > maxDoses ? MixValidity.Overloaded : MixValidity.Valid;
 
             // Ordinal: a culture-aware sort could change the key between machines.
@@ -68,7 +102,7 @@ namespace PyroCrafter.Data
         public FuseSO Fuse { get; }
         public int TotalDoses { get; }
 
-        /// <summary>What a customer pays for one unit: the casing plus every separator and every measure of powder.</summary>
+        /// <summary>What a customer pays for one unit: the casing plus every separator and every measure.</summary>
         public int SalePrice { get; }
 
         /// <summary>

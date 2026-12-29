@@ -24,13 +24,13 @@ namespace PyroCrafter.Editor
             var dark = Mat("DarkWood");
             Seen("Ceiling", parent, new Vector3(0f, 2.785f, 0f), new Vector3(5.84f, 0.03f, 4.84f), Mat("Ceiling"));
 
-            // Between the doors, all around.
+            // Between the doors. On the left wall it goes with the annex.
             const float skirting = floorTop + 0.05f;
-            foreach (var x in new[] { -2.91f, 2.91f }) Seen("Skirting", parent, new Vector3(x, skirting, 0f), new Vector3(0.025f, 0.1f, 4.84f), trim);
+            Seen("Skirting", parent, new Vector3(2.91f, skirting, 0f), new Vector3(0.025f, 0.1f, 4.84f), trim);
             foreach (var (from, to, z) in new[] { (-2.9f, 0.95f, 2.41f), (2.15f, 2.9f, 2.41f), (-2.9f, -2.15f, -2.41f), (-0.95f, 2.9f, -2.41f) })
                 Seen("Skirting", parent, new Vector3((from + to) / 2f, skirting, z), new Vector3(to - from, 0.1f, 0.025f), trim);
 
-            DressWindow(Group("Window", parent));
+            DressWindow(Group("Window", parent), -1.4f);
             Doorway("Front Door", parent, new Vector3(1.55f, 0f, 2.5f), hingeSide: -1f, outside: 1f);
             Doorway("Back Door", parent, new Vector3(-1.55f, 0f, -2.5f), hingeSide: -1f, outside: -1f);
 
@@ -56,12 +56,11 @@ namespace PyroCrafter.Editor
             DressPoster(Group("Poster", parent));
         }
 
-        private static void DressWindow(Transform window)
+        private static void DressWindow(Transform window, float center)
         {
-            const float left = -2.2f, right = -0.6f, bottom = 1.05f, top = 2.1f, middle = (bottom + top) / 2f;
+            const float width = 1.6f, bottom = 1.05f, top = 2.1f, middle = (bottom + top) / 2f;
             var trim = Mat("Trim");
-            window.localPosition = new Vector3((left + right) / 2f, 0f, 2.5f);
-            const float width = right - left;
+            window.localPosition = new Vector3(center, 0f, 2.5f);
             foreach (var y in new[] { bottom, top }) Seen("Frame", window, new Vector3(0f, y, 0f), new Vector3(width + 0.14f, 0.07f, 0.2f), trim);
             foreach (var side in new[] { -0.5f, 0.5f })
                 Seen("Frame", window, new Vector3(side * width, middle, 0f), new Vector3(0.07f, top - bottom, 0.2f), trim);
@@ -157,7 +156,7 @@ namespace PyroCrafter.Editor
         private static void DressHouse(Transform parent)
         {
             var stone = Mat("Concrete");
-            foreach (var x in new[] { -3.09f, 3.09f }) Seen("Plinth", parent, new Vector3(x, 0.14f, 0f), new Vector3(0.05f, 0.28f, 5.22f), stone);
+            Seen("Plinth", parent, new Vector3(3.09f, 0.14f, 0f), new Vector3(0.05f, 0.28f, 5.22f), stone);
             foreach (var (from, to, z) in new[] { (-3.1f, 0.92f, 2.59f), (2.18f, 3.1f, 2.59f), (-3.1f, -2.18f, -2.59f), (-0.92f, 3.1f, -2.59f) })
                 Seen("Plinth", parent, new Vector3((from + to) / 2f, 0.14f, z), new Vector3(to - from, 0.28f, 0.05f), stone);
             GableRoof(parent, new Vector3(0f, WallHeight + 0.2f, 0f), new Vector3(6.1f, 1.2f, 5.6f), Mat("Wall"), Mat("Roof"));

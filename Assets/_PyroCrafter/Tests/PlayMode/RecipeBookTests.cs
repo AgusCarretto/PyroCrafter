@@ -72,6 +72,44 @@ namespace PyroCrafter.Tests
             }
         }
 
+        // Far more colours than anyone will try: only the latest ones are listed.
+        [UnityTest]
+        public IEnumerator ManyColors_FitOnThePage_NextToEveryFosforito()
+        {
+            for (var a = 1; a <= 3; a++)
+            {
+                EventBus.Publish(new RecipeApproved(Recipe(a)));
+                for (var b = 1; b <= 3; b++)
+                {
+                    EventBus.Publish(new RecipeApproved(Recipe(a, b)));
+                    for (var c = 1; c <= 3; c++) EventBus.Publish(new RecipeApproved(Recipe(a, b, c)));
+                }
+            }
+
+            new Workbench().Unlock("penny_cracker_2", "penny_cracker_3", "bombs");
+            var bench = new Workbench(isSecond: true);
+            var pigments = new[] { "pigment_red", "pigment_green", "pigment_blue" }.Select(id => (ChemicalSO)bench.Pigment(id).Component).ToArray();
+            for (var stages = 1; stages <= 3; stages++)
+                for (var code = 0; code < 40; code++)
+                {
+                    var mix = new[]
+                    {
+                        new ChemicalDose((ChemicalSO)bench.Jar.Component, 2), new ChemicalDose(pigments[0], 1 + code % 4),
+                        new ChemicalDose(pigments[1], 1 + code / 4 % 4), new ChemicalDose(pigments[2], 1 + code / 16)
+                    };
+                    EventBus.Publish(new RecipeApproved(new FireworkRecipe((ShellSO)bench.Casing.Component, Enumerable.Repeat(mix, stages),
+                        (FuseSO)bench.Fuse.Component)));
+                }
+
+            EventBus.Publish(new RecipeBookToggled());
+            yield return null;
+            var label = GameObject.Find("Approved").GetComponent<TMP_Text>();
+            StringAssert.Contains("Bomba triple (3 cámaras)", label.text);
+            StringAssert.Contains("y 28 más", label.text);
+            Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height);
+            StringAssert.Contains("Bomba clásica", GameObject.Find("Guides").GetComponent<TMP_Text>().text);
+        }
+
         private static FireworkRecipe Recipe(params int[] doses)
         {
             var parts = Object.FindObjectsByType<CraftPart>();

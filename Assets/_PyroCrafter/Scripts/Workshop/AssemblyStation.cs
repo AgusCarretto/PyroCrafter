@@ -11,9 +11,9 @@ namespace PyroCrafter.Workshop
     public enum AssemblyStep { Empty, Flat, Open, Sealed }
 
     /// <summary>
-    /// Builds a firework step by step: cardboard, roll, measures of powder, seal, fuse.
-    /// With the right skill, separators split the tube into chambers that are loaded one after the other.
-    /// It never judges the mix: an empty or overloaded tube can be finished and fails later, when lit.
+    /// Builds a firework step by step: casing, open it up (cardboard is rolled), measures of powder and pigment, seal, fuse.
+    /// Each station works with one casing. With the right skill, separators split it into chambers that are loaded one
+    /// after the other. It never judges the mix: an empty or overloaded one can be finished and fails later, when lit.
     /// </summary>
     public sealed class AssemblyStation : MonoBehaviour, IInteractable
     {
@@ -23,6 +23,7 @@ namespace PyroCrafter.Workshop
 
         [SerializeField] private GameTextSO texts;
         [SerializeField] private GameSession session;
+        [SerializeField, Tooltip("The only one it works with. It decides what goes in and what each step is called.")] private ShellSO casing;
         [SerializeField, Tooltip("Where the fireworks made here can be lit.")] private TestZone testZone;
         [SerializeField, Tooltip("Point the jar tips over.")] private Transform pourPoint;
         [SerializeField, Tooltip("First spot for finished fireworks; the next ones line up along its X axis.")]
@@ -31,14 +32,13 @@ namespace PyroCrafter.Workshop
 
         // The last one is the one being loaded.
         private readonly List<List<ChemicalDose>> _chambers = new() { new List<ChemicalDose>() };
-        private ShellSO _shell;
 
         // One event per step so visuals and sound can be polished separately.
-        public event Action CardboardPlaced;
-        public event Action Rolled;
+        public event Action CasingPlaced;
+        public event Action Opened;
         public event Action<int> DoseAdded;
         public event Action SeparatorPlaced;
-        public event Action TubeSealed;
+        public event Action Closed;
         public event Action<FireworkItem> FuseAttached;
         public event Action Discarded;
         public event Action Restored;
@@ -48,11 +48,11 @@ namespace PyroCrafter.Workshop
         /// <summary>Measures in the chamber being loaded.</summary>
         public int DoseCount { get; private set; }
 
-        /// <summary>The cardboard being worked on, or null.</summary>
-        public ShellSO Shell => _shell;
+        public ShellSO Casing => casing;
         public IReadOnlyList<IReadOnlyList<ChemicalDose>> Chambers => _chambers;
 
         private List<ChemicalDose> CurrentChamber => _chambers[^1];
+        private int MaxChambers => session.Skills.MaxChambersOf(casing);
         private float HoldSeconds => holdSeconds * session.Skills.HoldTimeFactor;
 
         public Interaction GetInteraction(ICarryable heldItem)
@@ -61,28 +61,31 @@ namespace PyroCrafter.Workshop
             if (part != null && part.IsUnavailable) return Interaction.Blocked(part.UnavailableHint);
 
             var component = part != null ? part.Component : null;
+            var steps = texts.StepsOf(casing);
             switch (Step)
             {
                 case AssemblyStep.Empty:
-                    return component is ShellSO
-                        ? Interaction.Tap(texts.PlaceCardboardLabel)
-                        : Interaction.Blocked(texts.NeedsCardboardHint);
+                    return component == casing
+                        ? Interaction.Tap(steps.place)
+                        : Interaction.Blocked(steps.needsCasing);
                 case AssemblyStep.Flat:
                     return heldItem == null
-                        ? Interaction.Hold(texts.RollLabel, HoldSeconds)
-                        : Interaction.Blocked(texts.NeedsRollingHint);
+                        ? Interaction.Hold(steps.open, HoldSeconds)
+                        : Interaction.Blocked(steps.needsOpening);
+                case AssemblyStep.Open when component is ChemicalSO { IsPigment: true } && !casing.TakesColor:
+                    return Interaction.Blocked(texts.NoColorHint);
                 case AssemblyStep.Open when component is ChemicalSO:
-                    return DoseCount < _shell.MaxPhysicalDoses
+                    return DoseCount < casing.MaxPhysicalDoses
                         ? Interaction.Tap(texts.AddDoseLabel)
-                        : Interaction.Blocked(texts.TubeFullHint);
+                        : Interaction.Blocked(steps.full);
                 case AssemblyStep.Open when component is SeparatorSO:
-                    return _chambers.Count < session.Skills.MaxChambers
+                    return _chambers.Count < MaxChambers
                         ? Interaction.Tap(texts.PlaceSeparatorLabel)
                         : Interaction.Blocked(texts.NoMoreChambersHint);
                 case AssemblyStep.Open:
                     return heldItem == null
-                        ? Interaction.Hold(texts.SealLabel, HoldSeconds)
-                        : Interaction.Blocked(texts.NeedsSealingHint);
+                        ? Interaction.Hold(steps.seal, HoldSeconds)
+                        : Interaction.Blocked(steps.needsSealing);
                 default:
                     return component is FuseSO
                         ? Interaction.Tap(texts.AttachFuseLabel)
@@ -98,10 +101,10 @@ namespace PyroCrafter.Workshop
             switch (Step)
             {
                 case AssemblyStep.Empty:
-                    PlaceCardboard(part);
+                    PlaceCasing(part);
                     return true;
                 case AssemblyStep.Flat:
-                    Roll();
+                    Open();
                     return false;
                 case AssemblyStep.Open when part != null && part.Component is SeparatorSO:
                     PlaceSeparator(part);
@@ -119,8 +122,8 @@ namespace PyroCrafter.Workshop
         }
 
         /// <summary>
-        /// Takes apart whatever is on the station. All the powder goes back to the jar, and so do the separators
-        /// and the cardboard unless the tube was already sealed.
+        /// Takes apart whatever is on the station. Every measure goes back to its jar, and so do the separators
+        /// and the casing unless it was already sealed.
         /// </summary>
         public void Discard()
         {
@@ -129,8 +132,8 @@ namespace PyroCrafter.Workshop
                 foreach (var dose in chamber) session.Stock.Add(dose.Chemical, dose.Count);
             if (Step != AssemblyStep.Sealed)
             {
-                session.Stock.Add(_shell, 1);
-                if (_chambers.Count > 1) session.Stock.Add(_shell.Separator, _chambers.Count - 1);
+                session.Stock.Add(casing, 1);
+                if (_chambers.Count > 1) session.Stock.Add(casing.Separator, _chambers.Count - 1);
             }
 
             Clear();
@@ -152,10 +155,9 @@ namespace PyroCrafter.Workshop
         }
 
         /// <summary>Puts back work in progress from a saved game. Its materials were already paid for.</summary>
-        public void RestoreWork(AssemblyStep step, ShellSO shell, IEnumerable<List<ChemicalDose>> chambers)
+        public void RestoreWork(AssemblyStep step, IEnumerable<List<ChemicalDose>> chambers)
         {
             Clear();
-            _shell = shell;
             Step = step;
             _chambers.Clear();
             _chambers.AddRange(chambers);
@@ -173,20 +175,19 @@ namespace PyroCrafter.Workshop
             return firework;
         }
 
-        private void PlaceCardboard(CraftPart cardboard)
+        private void PlaceCasing(CraftPart part)
         {
-            _shell = (ShellSO)cardboard.Component;
-            session.Stock.TryTake(_shell);
-            cardboard.ReturnToSupply();
+            session.Stock.TryTake(casing);
+            part.ReturnToSupply();
             Step = AssemblyStep.Flat;
-            CardboardPlaced?.Invoke();
+            CasingPlaced?.Invoke();
         }
 
-        private void Roll()
+        private void Open()
         {
             Step = AssemblyStep.Open;
             PublishLoad();
-            Rolled?.Invoke();
+            Opened?.Invoke();
         }
 
         private void AddDose(CraftPart jar)
@@ -212,12 +213,12 @@ namespace PyroCrafter.Workshop
         private void Seal()
         {
             Step = AssemblyStep.Sealed;
-            TubeSealed?.Invoke();
+            Closed?.Invoke();
         }
 
         private void AttachFuse(CraftPart fuse)
         {
-            var recipe = new FireworkRecipe(_shell, _chambers, (FuseSO)fuse.Component);
+            var recipe = new FireworkRecipe(casing, _chambers, (FuseSO)fuse.Component);
             session.Stock.TryTake(fuse.Component);
             fuse.ReturnToSupply();
 
@@ -230,7 +231,6 @@ namespace PyroCrafter.Workshop
 
         private void Clear()
         {
-            _shell = null;
             _chambers.Clear();
             _chambers.Add(new List<ChemicalDose>());
             DoseCount = 0;
@@ -239,8 +239,7 @@ namespace PyroCrafter.Workshop
         }
 
         private void PublishLoad() =>
-            EventBus.Publish(new CraftReadoutChanged(texts.FormatLoad(_chambers.Count, session.Skills.MaxChambers,
-                CurrentChamber, DoseCount, _shell.MaxDoses)));
+            EventBus.Publish(new CraftReadoutChanged(texts.FormatLoad(_chambers.Count, MaxChambers, CurrentChamber, DoseCount, casing.MaxDoses)));
 
         private Vector3 FindFreeOutput()
         {

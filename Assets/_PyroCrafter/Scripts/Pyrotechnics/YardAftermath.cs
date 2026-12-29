@@ -1,5 +1,6 @@
 using System;
 using PyroCrafter.Core;
+using PyroCrafter.Data;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -66,8 +67,8 @@ namespace PyroCrafter.Pyrotechnics
 
         private void OnFireworkTested(FireworkTested test)
         {
-            // An empty tube only lets out a puff of its own.
-            if (test.Place != BurstPlace.TestYard || test.Recipe.TotalDoses == 0) return;
+            // One that fails at once only lets out a puff of its own.
+            if (test.Place != BurstPlace.TestYard || test.Recipe.Chambers[0].Validity == MixValidity.Empty) return;
 
             haze.transform.position = test.Position + Vector3.up * 0.15f;
             haze.Emit(hazePuffs + test.Recipe.TotalDoses);

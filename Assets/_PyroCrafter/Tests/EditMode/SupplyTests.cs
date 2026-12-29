@@ -205,21 +205,25 @@ namespace PyroCrafter.Tests
         public void ProjectPacks_LeaveAProfit_OnEveryGoodFosforito()
         {
             var config = AssetDatabase.LoadAssetAtPath<ShopConfigSO>("Assets/_PyroCrafter/Data/Config/ShopConfig.asset");
-            float shellCost = 0, doseCost = 0, fuseCost = 0;
             ShellSO shell = null;
             ChemicalSO powder = null;
             FuseSO fuse = null;
-            foreach (var pack in config.Packs)
-            {
-                var unitCost = pack.Price / (float)pack.Contents.Units;
-                switch (pack.Contents.Component)
+            foreach (var item in config.EmergencyPack)
+                switch (item.Component)
                 {
-                    case ShellSO s: (shell, shellCost) = (s, unitCost); break;
-                    case ChemicalSO c: (powder, doseCost) = (c, unitCost); break;
-                    case FuseSO f: (fuse, fuseCost) = (f, unitCost); break;
+                    case ShellSO s: shell = s; break;
+                    case ChemicalSO c: powder = c; break;
+                    case FuseSO f: fuse = f; break;
                 }
+
+            float CostOf(CraftComponentSO component)
+            {
+                foreach (var pack in config.Packs)
+                    if (pack.Contents.Component == component) return pack.Price / (float)pack.Contents.Units;
+                throw new AssertionException($"nobody sells {component.name}");
             }
 
+            var (shellCost, doseCost, fuseCost) = (CostOf(shell), CostOf(powder), CostOf(fuse));
             for (var doses = 1; doses <= shell.MaxDoses; doses++)
             {
                 var recipe = new FireworkRecipe(shell, new[] { new ChemicalDose(powder, doses) }, fuse);

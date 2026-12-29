@@ -24,6 +24,9 @@ namespace PyroCrafter.UI
         [SerializeField] private TMP_Text approvedLabel;
         [SerializeField] private Color headerColor = new(1f, 0.71f, 0.22f);
 
+        [SerializeField, Tooltip("How many recipes with colours are listed for one, two and three chambers. There can be thousands.")]
+        private int[] colorRecipesShown = { 12, 8, 4 };
+
         private readonly List<FireworkRecipe> _approved = new();
 
         private void Awake()
@@ -62,7 +65,7 @@ namespace PyroCrafter.UI
             foreach (var guide in guides)
             {
                 var recipe = guide.CreateRecipe();
-                text.Append("\n<b>").Append(texts.FormatGuideName(texts.FormatProduct(recipe))).Append("</b>\n").Append(texts.FormatRecipe(recipe));
+                text.Append("\n<b>").Append(texts.FormatGuideName(recipe)).Append("</b>\n").Append(texts.FormatRecipe(recipe));
                 for (var i = 0; i < guide.Steps.Count; i++)
                     text.Append('\n').Append(i + 1).Append(". ").Append(guide.Steps[i]);
                 // Once per casing: it says the same for every guide that uses it, and the page is short.
@@ -80,10 +83,21 @@ namespace PyroCrafter.UI
             if (_approved.Count == 0) return text.Append('\n').Append(texts.NoApprovedRecipes).ToString();
 
             // One line per group, with the simplest products first.
-            foreach (var group in _approved.OrderBy(recipe => recipe.Chambers.Count).GroupBy(texts.FormatApprovedGroup))
-                text.Append("\n<b>").Append(group.Key).Append("</b>\n")
-                    .Append(string.Join("  ·  ", group.Select(GameTextSO.FormatApprovedMix).OrderBy(mix => mix, StringComparer.Ordinal)));
+            foreach (var group in _approved.OrderBy(recipe => recipe.Shell.Value).ThenBy(recipe => recipe.Chambers.Count)
+                         .GroupBy(texts.FormatApprovedGroup))
+                text.Append("\n<b>").Append(group.Key).Append("</b>\n").Append(string.Join("  ·  ", ListMixes(group.ToList())));
             return text.ToString();
+        }
+
+        private IEnumerable<string> ListMixes(List<FireworkRecipe> group)
+        {
+            var mixes = group.Select(GameTextSO.FormatApprovedMix);
+            if (!group[0].Shell.TakesColor) return mixes.OrderBy(mix => mix, StringComparer.Ordinal);
+
+            // The latest ones, because all of them would never fit.
+            var shown = colorRecipesShown[Mathf.Min(group[0].Chambers.Count, colorRecipesShown.Length) - 1];
+            mixes = mixes.Reverse().Take(shown);
+            return group.Count > shown ? mixes.Append(texts.FormatMoreApproved(group.Count - shown)) : mixes;
         }
 
         private StringBuilder StartSection(string header) => new StringBuilder("<size=130%><b><color=#")

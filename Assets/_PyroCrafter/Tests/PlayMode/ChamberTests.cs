@@ -308,7 +308,7 @@ namespace PyroCrafter.Tests
         [UnityTest]
         public IEnumerator QuickHands_HalvesTheHoldTime()
         {
-            _bench.Use(_bench.Cardboard);
+            _bench.Use(_bench.Casing);
             Assert.AreEqual(0.5f, _bench.Station.GetInteraction(null).HoldSeconds, 1e-4f);
             _bench.Unlock("quick_hands");
             Assert.AreEqual(0.25f, _bench.Station.GetInteraction(null).HoldSeconds, 1e-4f);
@@ -325,8 +325,8 @@ namespace PyroCrafter.Tests
             Assert.AreEqual("Productos / Taller", branch.GetComponent<TMP_Text>().text);
             Assert.Greater(branch.transform.GetSiblingIndex(), GameObject.Find("Branch 1 Back").transform.GetSiblingIndex(), "behind its badge");
             var nodes = Object.FindObjectsByType<Button>().Where(button => button.transform.parent.name == "Nodes").ToArray();
-            Assert.AreEqual(13, nodes.Length);
-            Assert.AreEqual(4, nodes.Count(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
+            Assert.AreEqual(15, nodes.Length);
+            Assert.AreEqual(3, nodes.Count(node => node.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "Próximamente")));
             for (var i = 0; i < nodes.Length; i++)
             {
                 var rect = WorldRect(nodes[i].gameObject);
@@ -356,7 +356,7 @@ namespace PyroCrafter.Tests
             AllocationAssert.UpdateIsFree(Object.FindAnyObjectByType<PyroEffect>());
         }
 
-        private (int, int, int) Stock => (_bench.Units(_bench.Cardboard), _bench.Units(_bench.Jar), _bench.Units(_bench.Separator));
+        private (int, int, int) Stock => (_bench.Units(_bench.Casing), _bench.Units(_bench.Jar), _bench.Units(_bench.Separator));
 
         private IEnumerator Settle()
         {

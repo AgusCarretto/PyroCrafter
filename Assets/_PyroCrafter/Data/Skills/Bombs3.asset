@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27cf832372d7b6341a4430c761a036ad, type: 3}
+  m_Name: Bombs3
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
+  id: bombs_3
+  displayName: Bomba triple
+  description: "3 etapas, m\xE1s fuertes y con crepitar"
+  branch: 0
+  parent: {fileID: 11400000, guid: 51285932dd5d67344bcc38b3b70006e0, type: 2}
+  cost: 3
+  isComingSoon: 0
+  startsUnlocked: 0
+  effect: 6
+  amount: 3

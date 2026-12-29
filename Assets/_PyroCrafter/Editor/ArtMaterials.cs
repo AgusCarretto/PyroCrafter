@@ -98,6 +98,8 @@ namespace PyroCrafter.Editor
             ["ScreenLine"] = new Look("#D8FFF4") { Shader = Unlit, Glow = 1.2f },
             ["JarRed"] = new Look("#D8574C") { Smoothness = 0.7f },
             ["JarBlue"] = new Look("#4F86C9") { Smoothness = 0.7f },
+            ["JarGreen"] = new Look("#55B567") { Smoothness = 0.7f },
+            ["Capsule"] = new Look("#5A66B4") { Smoothness = 0.75f },
             ["JarGold"] = new Look("#E3B04A") { Smoothness = 0.7f },
 
             // People

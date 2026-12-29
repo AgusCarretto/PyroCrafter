@@ -137,7 +137,7 @@ namespace PyroCrafter.Tests
                 yield return WaitForCustomer();
                 var eye = new Vector3(_stand.transform.position.x, 1.62f, Chest.z - 2.7f);
                 yield return PlayerView.LookFrom(eye, Chest);
-                StringAssert.Contains("fosforito aprobado", prompt);
+                StringAssert.Contains("producto aprobado", prompt);
 
                 _stand.EndVisit();
                 PlayerView.LookAt(Chest);

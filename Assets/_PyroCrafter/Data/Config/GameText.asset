@@ -35,6 +35,16 @@ MonoBehaviour:
   needsFuseHint: Falta la mecha
   tubeFullHint: "No entra m\xE1s p\xF3lvora"
   noMoreChambersHint: "No entran m\xE1s c\xE1maras"
+  capsuleSteps:
+    place: "Poner la c\xE1psula"
+    open: "Abrir la c\xE1psula"
+    seal: "Cerrar la c\xE1psula"
+    needsCasing: "Primero pon\xE9 una c\xE1psula"
+    needsOpening: "Abr\xED la c\xE1psula con la mano vac\xEDa"
+    needsSealing: "Cerr\xE1 la c\xE1psula con la mano vac\xEDa"
+    full: "No entra m\xE1s en la c\xE1psula"
+  noColorHint: "El color va en las c\xE1psulas, en el Banco 2"
+  secondBenchSign: Banco 2
   jarName: frasco de {0}
   productByChambers:
   - '{0}'
@@ -42,6 +52,7 @@ MonoBehaviour:
   - '{0} triple'
   untestedProduct: '{0} (sin probar)'
   approvedProduct: '{0} (aprobado)'
+  approvedFeminineProduct: '{0} (aprobada)'
   discardTrayLabel: Descarte
   notebookLabel: Recetas
   chamberReadout: "C\xE1mara {0}/{1} \xB7 "
@@ -90,8 +101,8 @@ MonoBehaviour:
   chargeLabel: Cobrar lo del estante
   displayLabel: Exhibir en el estante
   shelfFullHint: "El estante est\xE1 lleno"
-  shelfHint: Para exhibir fosforitos aprobados
-  needsFireworkHint: "Tra\xE9 un fosforito aprobado para vender"
+  shelfHint: Para exhibir productos aprobados
+  needsFireworkHint: "Tra\xE9 un producto aprobado para vender"
   notApprovedNotice: Primero probalo y aprobalo en el patio
   standSign: Pirotecnia
   yardSign: "Zona de prueba\n<size=60%>Ac\xE1 s\xED se enciende</size>"
@@ -125,8 +136,11 @@ MonoBehaviour:
   approvedHeader: Aprobadas
   noApprovedRecipes: "Todav\xEDa no aprobaste ninguna."
   guideName: "{0} cl\xE1sico"
+  feminineGuideName: "{0} cl\xE1sica"
   approvedGroup: "{0} ({1})  \xB7  dosis de {2}"
   approvedMixedGroup: '{0} ({1})'
+  approvedColorGroup: "{0} ({1})  \xB7  p\xF3lvora y colores"
+  moreApproved: "y {0} m\xE1s"
   oneChamber: "1 c\xE1mara"
   manyChambers: "{0} c\xE1maras"
   bookTips: "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."

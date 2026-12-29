@@ -7,7 +7,7 @@ namespace PyroCrafter.Data
     public enum SkillEffect
     {
         None,
-        /// <summary>The amount is how many chambers a firework can have.</summary>
+        /// <summary>The amount is how many chambers a tube can have.</summary>
         Chambers,
         /// <summary>The amount multiplies how long rolling and sealing take.</summary>
         HoldTime,
@@ -16,7 +16,9 @@ namespace PyroCrafter.Data
         /// <summary>The amount is how many shelves stand by the counter.</summary>
         Shelves,
         /// <summary>Somebody serves at the stand.</summary>
-        Seller
+        Seller,
+        /// <summary>The amount is how many chambers a capsule can have.</summary>
+        CapsuleChambers
     }
 
     /// <summary>What can be done with a skill right now.</summary>

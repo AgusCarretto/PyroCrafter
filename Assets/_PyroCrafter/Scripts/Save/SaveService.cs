@@ -26,7 +26,8 @@ namespace PyroCrafter.Save
         [SerializeField] private GameSession session;
         [SerializeField] private DayNightCycleManager cycle;
         [SerializeField] private DeliveryPoint delivery;
-        [SerializeField] private AssemblyStation station;
+        [SerializeField, Tooltip("The first one is always there. It takes in whatever has no place of its own.")]
+        private AssemblyStation[] stations;
         [SerializeField] private StandShelves shelves;
         [SerializeField] private PlayerInteractor player;
 
@@ -87,19 +88,27 @@ namespace PyroCrafter.Save
 
             foreach (var firework in _loaded.fireworks)
                 if (catalog.ReadRecipe(firework.signature) is { } recipe)
-                    station.RestoreFirework(recipe, firework.position, firework.rotation);
+                    StationOf(recipe.Shell).RestoreFirework(recipe, firework.position, firework.rotation);
             foreach (var saved in _loaded.shelves)
                 if (catalog.ReadRecipe(saved.signature) is { } recipe)
                 {
-                    var item = station.RestoreOnDesk(recipe);
+                    var item = StationOf(recipe.Shell).RestoreOnDesk(recipe);
                     // Whatever no longer has a place stays on the desk instead of getting lost.
                     shelves.TryPut(item, saved.shelf, saved.spot);
                 }
 
             foreach (var signature in _loaded.hand)
-                if (catalog.ReadRecipe(signature) is { } recipe) player.TryHold(station.RestoreOnDesk(recipe));
-            RestoreStation(_loaded.station);
+                if (catalog.ReadRecipe(signature) is { } recipe) player.TryHold(StationOf(recipe.Shell).RestoreOnDesk(recipe));
+            foreach (var station in _loaded.stations) RestoreStation(station);
             _loaded = null;
+        }
+
+        // The bench of a product line is not there until it is unlocked.
+        private AssemblyStation StationOf(ShellSO shell)
+        {
+            foreach (var station in stations)
+                if (station.Casing == shell && station.isActiveAndEnabled) return station;
+            return stations[0];
         }
 
         // Anything the catalog no longer knows is left out, like with boxes and fireworks.
@@ -107,6 +116,9 @@ namespace PyroCrafter.Save
         {
             if (saved.step is < AssemblyStep.Flat or > AssemblyStep.Sealed || catalog.Find(saved.shellId) is not ShellSO shell)
                 return;
+
+            var station = StationOf(shell);
+            if (station.Casing != shell) return;
 
             var chambers = new List<List<ChemicalDose>>();
             foreach (var chamber in saved.chambers)
@@ -118,7 +130,7 @@ namespace PyroCrafter.Save
                 chambers.Add(doses);
             }
 
-            station.RestoreWork(saved.step, shell, chambers);
+            station.RestoreWork(saved.step, chambers);
         }
 
         // Sleeping past midnight is two reasons to save at once. Waiting for the end of the frame makes it a single one.
@@ -176,17 +188,22 @@ namespace PyroCrafter.Save
             foreach (var item in player.Held)
                 if (item is FireworkItem { IsLit: false } held && held != null) data.hand.Add(held.Recipe.RecipeSignature);
 
-            if (station.Step == AssemblyStep.Empty) return data;
-            data.station.step = station.Step;
-            data.station.shellId = station.Shell.Id;
+            foreach (var station in stations)
+                if (station.Step != AssemblyStep.Empty) data.stations.Add(Capture(station));
+            return data;
+        }
+
+        private static SavedStation Capture(AssemblyStation station)
+        {
+            var saved = new SavedStation { step = station.Step, shellId = station.Casing.Id };
             foreach (var chamber in station.Chambers)
             {
                 var doses = new List<SavedDose>();
                 foreach (var dose in chamber) doses.Add(new SavedDose { chemicalId = dose.Chemical.Id, count = dose.Count });
-                data.station.chambers.Add(new SavedChamber { doses = doses });
+                saved.chambers.Add(new SavedChamber { doses = doses });
             }
 
-            return data;
+            return saved;
         }
 
         private bool IsInHand(FireworkItem firework)

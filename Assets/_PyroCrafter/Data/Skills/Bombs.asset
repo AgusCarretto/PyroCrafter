@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: bombs
   displayName: Bombas
-  description: Con una luz antes de explotar
+  description: "Banco 2: c\xE1psulas con luz de color"
   branch: 0
   parent: {fileID: 11400000, guid: 727df30fb5c2c8f4dad0ae3c7bec1d1a, type: 2}
-  cost: 1
-  isComingSoon: 1
+  cost: 2
+  isComingSoon: 0
   startsUnlocked: 0
-  effect: 0
-  amount: 0
+  effect: 6
+  amount: 1

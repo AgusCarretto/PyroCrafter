@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7540c954b7bf07418e0f77da9f10267, type: 3}
+  m_Name: PlasticCapsule
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.ShellSO
+  id: plastic_capsule
+  displayName: "c\xE1psula pl\xE1stica"
+  stockCapacity: 10
+  requiredSkill: {fileID: 11400000, guid: 2e14943e30a995549a7e7ae765dba321, type: 2}
+  productName: bomba
+  isFeminine: 1
+  kind: 1
+  value: 18
+  xpMultiplier: 2.5
+  maxDoses: 5
+  separator: {fileID: 11400000, guid: 3365c16aa4f7d2e498c44b90005a1814, type: 2}
+  isThrowable: 1
+  fireworkPrefab: {fileID: 6287746430641197731, guid: 96845508d70d2994a956633d5a04c090, type: 3}

@@ -41,6 +41,8 @@ namespace PyroCrafter.Tests
             _tests.Clear();
             _approvals.Clear();
             yield return TestScene.LoadNewGame();
+            // The second bench hides in its first frame.
+            yield return null;
             var parts = Object.FindObjectsByType<CraftPart>();
             _cardboard = parts.Single(p => p.Component is ShellSO);
             _jar = parts.Single(p => p.Component is ChemicalSO);

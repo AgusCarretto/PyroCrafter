@@ -16,8 +16,11 @@ namespace PyroCrafter.Economy
         /// <summary>A skill was unlocked.</summary>
         public event Action Changed;
 
-        /// <summary>How many chambers the station can build.</summary>
+        /// <summary>How many chambers a tube can have.</summary>
         public int MaxChambers { get; private set; }
+
+        /// <summary>The same for a capsule. Zero until there is where to make one.</summary>
+        public int MaxCapsuleChambers { get; private set; }
 
         /// <summary>Multiplies the time it takes to roll and seal.</summary>
         public float HoldTimeFactor { get; private set; }
@@ -49,6 +52,8 @@ namespace PyroCrafter.Economy
 
         public bool IsUnlocked(SkillNodeSO node) => node.StartsUnlocked || _unlocked.Contains(node.Id);
 
+        public int MaxChambersOf(ShellSO shell) => shell.Kind == ShellKind.Capsule ? MaxCapsuleChambers : MaxChambers;
+
         /// <summary>Whether a material can already be bought and used.</summary>
         public bool IsAvailable(CraftComponentSO component) =>
             component.RequiredSkill == null || IsUnlocked(component.RequiredSkill);
@@ -74,6 +79,7 @@ namespace PyroCrafter.Economy
         private void ApplyEffects()
         {
             MaxChambers = 1;
+            MaxCapsuleChambers = 0;
             HoldTimeFactor = 1f;
             CarryCapacity = 1;
             ShelfCount = 0;
@@ -85,6 +91,7 @@ namespace PyroCrafter.Economy
                 switch (node.Effect)
                 {
                     case SkillEffect.Chambers: MaxChambers = Mathf.Max(MaxChambers, amount); break;
+                    case SkillEffect.CapsuleChambers: MaxCapsuleChambers = Mathf.Max(MaxCapsuleChambers, amount); break;
                     case SkillEffect.HoldTime: HoldTimeFactor *= node.Amount; break;
                     case SkillEffect.CarryCapacity: CarryCapacity = Mathf.Max(CarryCapacity, amount); break;
                     case SkillEffect.Shelves: ShelfCount = Mathf.Max(ShelfCount, amount); break;

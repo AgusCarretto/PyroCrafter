@@ -135,9 +135,32 @@ namespace PyroCrafter.Tests
             Assert.AreEqual((1, 2), (Cost("shelves"), Cost("more_shelves")));
             Assert.AreEqual((1, 2), (Cost("carry_more"), Cost("carry_three")));
             Assert.AreEqual(2, Cost("seller"));
-            Assert.AreEqual(9, tree.Nodes.Count(node => !node.IsComingSoon));
+            Assert.AreEqual((2, 2, 3), (Cost("bombs"), Cost("bombs_2"), Cost("bombs_3")));
+            Assert.AreEqual(12, tree.Nodes.Count(node => !node.IsComingSoon));
+            CollectionAssert.AreEquivalent(new[] { "rockets", "maker", "logistics" }, tree.Nodes.Where(node => node.IsComingSoon).Select(node => node.Id));
             foreach (var node in tree.Nodes.Where(node => !node.IsComingSoon && node.Parent != null))
                 Assert.IsFalse(node.Parent.IsComingSoon, $"{node.Id} could never be reached");
+        }
+
+        [Test]
+        public void Bombs_HaveTheirOwnChambers_ApartFromTheFosforitos()
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<SkillTreeSO>("Assets/_PyroCrafter/Data/Config/SkillTree.asset");
+            _skills = new SkillTreeService(tree, _unlocked, _progression);
+            var tube = _assets.Asset<ShellSO>();
+            var capsule = _assets.Asset<ShellSO>(("kind", (int)ShellKind.Capsule));
+            Assert.AreEqual((1, 0), Limits(), "nothing to build one with yet");
+
+            var expected = new[] { ("penny_cracker_2", 2, 0), ("penny_cracker_3", 3, 0), ("bombs", 3, 1), ("bombs_2", 3, 2), ("bombs_3", 3, 3) };
+            foreach (var (id, tubes, capsules) in expected)
+            {
+                var node = tree.Nodes.Single(candidate => candidate.Id == id);
+                GivePoints(node.Cost);
+                Assert.IsTrue(_skills.TryUnlock(node), id);
+                Assert.AreEqual((tubes, capsules), Limits(), id);
+            }
+
+            (int, int) Limits() => (_skills.MaxChambersOf(tube), _skills.MaxChambersOf(capsule));
         }
 
         [Test]

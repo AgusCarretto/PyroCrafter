@@ -19,8 +19,10 @@ namespace PyroCrafter.UI
         private GameObject panel;
         [SerializeField] private TMP_Text titleLabel;
         [SerializeField] private TMP_Text balanceLabel;
-        [SerializeField, Tooltip("Copied once per pack, one below the other.")] private SupplyPackRow rowTemplate;
+        [SerializeField, Tooltip("Copied once per pack, in columns.")] private SupplyPackRow rowTemplate;
         [SerializeField, Min(0f)] private float rowSpacing = 90f;
+        [SerializeField, Min(1)] private int rowsPerColumn = 4;
+        [SerializeField, Min(0f)] private float columnSpacing = 790f;
         [SerializeField] private Button emergencyButton;
         [SerializeField] private TMP_Text emergencyLabel;
         [SerializeField] private Button closeButton;
@@ -62,7 +64,8 @@ namespace PyroCrafter.UI
             {
                 var row = Instantiate(rowTemplate, rowTemplate.transform.parent);
                 row.name = config.Packs[i].name;
-                ((RectTransform)row.transform).anchoredPosition += Vector2.down * (rowSpacing * i);
+                ((RectTransform)row.transform).anchoredPosition +=
+                    new Vector2(columnSpacing * (i / rowsPerColumn), -rowSpacing * (i % rowsPerColumn));
                 row.gameObject.SetActive(true);
                 row.Show(config.Packs[i]);
                 _rows.Add(row);

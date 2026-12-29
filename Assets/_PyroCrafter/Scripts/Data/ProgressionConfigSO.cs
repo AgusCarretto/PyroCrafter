@@ -47,7 +47,8 @@ namespace PyroCrafter.Data
             var chambers = recipe.Chambers.Count;
             var range = xpByChambers[Mathf.Min(chambers, xpByChambers.Length) - 1];
             var extraDoses = recipe.TotalDoses - chambers;
-            return Round(Mathf.Lerp(range.lightest, range.fullest, extraDoses / (float)Mathf.Max(1, chambers * (recipe.Shell.MaxDoses - 1))));
+            var ofItsSize = Mathf.Lerp(range.lightest, range.fullest, extraDoses / (float)Mathf.Max(1, chambers * (recipe.Shell.MaxDoses - 1)));
+            return Round(ofItsSize * recipe.Shell.XpMultiplier);
         }
 
         public int DetonationXp(FireworkRecipe recipe, bool isFirstApproval) =>

@@ -15,7 +15,7 @@ namespace PyroCrafter.Save
         /// Raise it when a field changes its name or meaning, and convert older files in <see cref="SaveMigration"/>.
         /// A new field needs neither: older files just leave it at its default.
         /// </summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         public int version = CurrentVersion;
         public Wallet wallet;
@@ -30,7 +30,8 @@ namespace PyroCrafter.Save
         public List<SavedShelfItem> shelves = new();
         /// <summary>Recipes of the fireworks the player was holding, from the back to the front.</summary>
         public List<string> hand = new();
-        public SavedStation station = new();
+        /// <summary>Only those with something on them.</summary>
+        public List<SavedStation> stations = new();
 
         /// <summary>False for files that parsed but make no sense, or come from a newer version of the game.</summary>
         public bool IsUsable => version is > 0 and <= CurrentVersion && wallet is { Money: >= 0 } && products != null
@@ -66,7 +67,10 @@ namespace PyroCrafter.Save
         public string signature;
     }
 
-    /// <summary>What was on the assembly station. There is no fuse: adding it finishes the firework.</summary>
+    /// <summary>
+    /// What was on an assembly station. Each one works with a single casing, which is enough to tell them apart.
+    /// There is no fuse: adding it finishes the firework.
+    /// </summary>
     [Serializable]
     public sealed class SavedStation
     {

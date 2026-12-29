@@ -9,22 +9,41 @@ using UnityEngine;
 
 namespace PyroCrafter.Tests
 {
-    /// <summary>The desk of the real scene, worked the way a player would.</summary>
+    /// <summary>A desk of the real scene, worked the way a player would.</summary>
     internal sealed class Workbench
     {
-        public readonly AssemblyStation Station = Object.FindAnyObjectByType<AssemblyStation>();
+        public readonly AssemblyStation Station;
         public readonly GameSession Session = Object.FindAnyObjectByType<GameSession>();
-        public readonly CraftPart Cardboard = Part<ShellSO>();
-        public readonly CraftPart Jar = Part<ChemicalSO>();
-        public readonly CraftPart Separator = Part<SeparatorSO>();
-        public readonly CraftPart Fuse = Part<FuseSO>();
+        public readonly CraftPart Casing;
+        /// <summary>Of powder.</summary>
+        public readonly CraftPart Jar;
+        public readonly CraftPart Separator;
+        public readonly CraftPart Fuse;
         public readonly Transform Hand = new GameObject("Hand").transform;
 
+        private readonly CraftPart[] _parts;
+
+        /// <param name="isSecond">The one that comes with the capsules, already unlocked.</param>
+        public Workbench(bool isSecond = false)
+        {
+            Station = Object.FindObjectsByType<AssemblyStation>().Single(station => station.Casing.TakesColor == isSecond);
+            _parts = Station.transform.parent.GetComponentsInChildren<CraftPart>();
+            Casing = _parts.Single(part => part.Component is ShellSO);
+            Jar = _parts.Single(part => part.Component is ChemicalSO { IsPigment: false });
+            Separator = _parts.Single(part => part.Component is SeparatorSO);
+            Fuse = _parts.Single(part => part.Component is FuseSO);
+        }
+
+        public CraftPart Pigment(string id) => _parts.Single(part => part.Component.Id == id);
+
         /// <summary>One number per chamber.</summary>
-        public FireworkItem Craft(params int[] doses)
+        public FireworkItem Craft(params int[] doses) => Craft(PowderOnly(doses));
+
+        /// <summary>One text per chamber: P is a measure of powder, and each pigment goes by its own letter.</summary>
+        public FireworkItem Craft(params string[] chambers)
         {
             var before = Object.FindObjectsByType<FireworkItem>();
-            Load(doses);
+            Load(chambers);
             Station.Interact(null);
             Use(Fuse);
             return Object.FindObjectsByType<FireworkItem>().Except(before).Single();
@@ -34,20 +53,23 @@ namespace PyroCrafter.Tests
         public FireworkItem Make(int doses, bool isApproved = true)
         {
             var mix = doses == 0 ? new ChemicalDose[0] : new[] { new ChemicalDose((ChemicalSO)Jar.Component, doses) };
-            var recipe = new FireworkRecipe((ShellSO)Cardboard.Component, mix, (FuseSO)Fuse.Component);
+            var recipe = new FireworkRecipe((ShellSO)Casing.Component, mix, (FuseSO)Fuse.Component);
             if (isApproved) Session.Products.RecordTest(recipe);
             return Station.RestoreOnDesk(recipe);
         }
 
         /// <summary>Everything but sealing it.</summary>
-        public void Load(params int[] doses)
+        public void Load(params int[] doses) => Load(PowderOnly(doses));
+
+        public void Load(params string[] chambers)
         {
-            Use(Cardboard);
+            Use(Casing);
             Station.Interact(null);
-            for (var chamber = 0; chamber < doses.Length; chamber++)
+            for (var chamber = 0; chamber < chambers.Length; chamber++)
             {
                 if (chamber > 0) Use(Separator);
-                for (var i = 0; i < doses[chamber]; i++) Use(Jar);
+                foreach (var measure in chambers[chamber])
+                    Use(measure == 'P' ? Jar : _parts.Single(part => part.Component is ChemicalSO { IsPigment: true } pigment && pigment.Symbol == $"{measure}"));
             }
         }
 
@@ -72,6 +94,6 @@ namespace PyroCrafter.Tests
             }
         }
 
-        private static CraftPart Part<T>() => Object.FindObjectsByType<CraftPart>().Single(part => part.Component is T);
+        private static string[] PowderOnly(int[] doses) => doses.Select(count => new string('P', count)).ToArray();
     }
 }

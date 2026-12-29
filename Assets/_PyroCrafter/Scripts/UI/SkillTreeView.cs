@@ -39,8 +39,8 @@ namespace PyroCrafter.UI
         [SerializeField] private Color hintColor = new(0.6f, 0.64f, 0.7f);
         [SerializeField, Tooltip("Of a line that leads to something still out of reach.")] private Color lineColor = new(0.3f, 0.34f, 0.42f);
         [SerializeField, Tooltip("Between two skills that hang from the same one.")] private float siblingSpacing = 296f;
-        [SerializeField, Tooltip("From the top of the tree to the first row.")] private float firstRow = 172f;
-        [SerializeField] private float rowHeight = 134f;
+        [SerializeField, Tooltip("From the top of the tree to the first row.")] private float firstRow = 162f;
+        [SerializeField] private float rowHeight = 116f;
 
         private readonly Dictionary<SkillNodeSO, SkillNodeView> _nodes = new();
         private readonly Dictionary<SkillNodeSO, List<Image>> _links = new();

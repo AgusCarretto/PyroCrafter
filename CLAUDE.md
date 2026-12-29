@@ -27,9 +27,21 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   primera que falla (`FailedChamber`).
 - `RecipeSignature`: `carcasa|cámara/cámara|mecha`. Dentro de una cámara no importa el orden de carga; el orden de las
   cámaras sí. Usa el `id` de cada asset: no cambiar un `id` ya publicado. Con 1 cámara es igual que antes de que existieran.
-- El separador (`SeparatorSO`) lo define la carcasa, y cuántas cámaras entran, el árbol (`SkillTreeService.MaxChambers`).
+- El separador (`SeparatorSO`) lo define la carcasa, y cuántas cámaras entran, el árbol (`SkillTreeService.MaxChambersOf(carcasa)`).
 - El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
-- Por ahora, solo cartón chico, pólvora negra, separador y mecha corta. Sin sales de color ni polvo brillante.
+- Por ahora: cartón chico (fosforito) y cápsula plástica (bomba), pólvora negra, 3 pigmentos, separador y mecha corta.
+
+## Segunda línea: bombas y Banco 2
+
+- Cada `AssemblyStation` trabaja con una sola carcasa (`casing`) y toma de ella los topes y los textos (`GameTextSO.StepsOf`).
+  La Mesa 1 es del fosforito; el Banco 2, de la cápsula. Una línea nueva es otra estación, no otra clase.
+- `ShellSO.Kind` distingue el tubo de la cápsula. Solo la cápsula acepta pigmentos (`TakesColor`).
+- Un pigmento es un `ChemicalSO` con `isPigment`: ocupa lugar como una dosis, pero no explota. Una cámara solo con pigmentos es `Empty`.
+- `ChemicalDose.MixColor` mezcla los pigmentos en proporción. Ese color sale en la punta, la explosión, las bandas y el montículo.
+- `PyroEffect`: antes de cada cámara de una cápsula, la fase `TipLight` ilumina la punta. Con 3 cámaras también crepita.
+- `WorkshopExpansion` abre la sala con la habilidad `bombs`. No se guarda: se deduce del árbol. En la escena queda activa y se oculta
+  en `Start`, porque Unity no agrupa en el static batching lo que está inactivo al cargar.
+- Se puede desbloquear desde cualquier lado: al abrirse, corre al jugador y a lo que haya quedado en el piso donde aparece.
 
 ## Encendido y prueba
 
@@ -47,7 +59,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Progresión y árbol
 
 - Una sola progresión: XP → nivel → puntos de habilidad. Los IP ya no existen. Todos los valores están en `Data/Config/ProgressionConfig`.
-- XP base según cámaras y dosis. La primera aprobación vale 5 veces la base **en total**; repetir vale 1, y vender, el 25 %.
+- XP base según cámaras y dosis, por `ShellSO.XpMultiplier`. La primera aprobación vale 5 veces la base **en total**; repetir vale 1, y vender, el 25 %.
 - Cada detonación que cuenta paga el 50 % del precio de venta, también al repetir.
 - `Wallet` usa `decimal` y guarda centavos enteros: nunca `float` ni enteros para plata. En pantalla, siempre `GameTextSO.FormatMoney`.
 - Los nodos están en `Data/Skills` y su lista, con los padres antes que los hijos, en `Data/Config/SkillTree`. La vista se arma sola con eso.
@@ -113,7 +125,7 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Los nombres de los campos de `SaveData` y de lo que contiene son el formato: al renombrarlos o cambiarles
   el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
 - Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
-- Versión 3: estantes y mano. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
+- Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
 - También guarda los fosforitos terminados (por `RecipeSignature`; validez y aprobación se derivan) y lo que está
   a medio armar en la mesa. Uno encendido no se guarda.
@@ -206,8 +218,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 ## Roadmap acordado (Fase 2 en adelante)
 
 - **Productos por etapas**, con 3 versiones por etapa al inicio:
-  1. **Fosforito:** 1, 2 o 3 explosiones, en la mesa actual.
-  2. **Bomba:** plástico y una luz de color en la punta antes de explotar. 3 versiones, en un banco o sala ampliada.
+  1. **Fosforito:** 1, 2 o 3 explosiones, en la Mesa 1. Hecho.
+  2. **Bomba:** plástico y una luz de color en la punta antes de explotar. 3 versiones, en el Banco 2. Hecho.
   3. **Cañita voladora:** A tranqui, B silbadora y C lluvia en el cielo. Estación nueva.
   4. Más adelante, volcanes y tortas.
 - **Árbol de habilidades** visto desde arriba, en `Tab`, con 3 ramas:

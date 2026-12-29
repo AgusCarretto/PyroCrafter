@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.SkillNodeSO
   id: carry_three
   displayName: Carga triple
-  description: 3 fosforitos en la mano
+  description: 3 productos en la mano
   branch: 1
   parent: {fileID: 11400000, guid: 7ea12467d4ac1be439ecaf183978d0de, type: 2}
   cost: 2
