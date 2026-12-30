@@ -9,7 +9,7 @@ namespace PyroCrafter.Core
     {
         FuseHiss, Pop, DryClick, HarshBurst, StandBell, CashIn, Purchase, Refill, Lighter, Approval, LevelUp, Whistle,
         StrongPop, Burst, SkyBurst, TipCharge, Crackle, Launch, Climb, PutOnWood, PutOnConcrete, PaperRoll, PlasticClick, BoxThud,
-        DoorUnlock, DoorOpen, DoorShut, Refuse, DayAmbience, NightAmbience
+        DoorUnlock, DoorOpen, DoorShut, Refuse, DayAmbience, NightAmbience, Fountain
     }
 
     /// <summary>

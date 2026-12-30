@@ -8,12 +8,12 @@ namespace PyroCrafter.Pyrotechnics
 {
     /// <summary>
     /// A finished firework the player can carry and light in the test yard. Small ones can also be lit in the hand and thrown;
-    /// those that fly have to be standing.
+    /// those that fly or pour have to be standing.
     /// </summary>
     public sealed class FireworkItem : CarryableProp, IIgnitable, IThrowable
     {
         private const float ThrowSpin = 6f;
-        // Cosine of how much a rocket may lean and still count as standing.
+        // Cosine of how much something may lean and still count as standing.
         private const float MinUpright = 0.9f;
         // What is left of a cord that burnt down, so the last ember still has something to sit on.
         private const float CordStub = 0.1f;
@@ -47,9 +47,10 @@ namespace PyroCrafter.Pyrotechnics
         // Whatever is burning has to stay at hand to be thrown, so nothing is put in front of it.
         public override bool IsStackable => !IsLit;
         public bool CanThrow => Recipe.Shell.IsThrowable;
+        public string RefusalToThrow => texts.NeedsStandNoticeOf(Recipe.Shell);
         public bool CanIgnite => !IsLit && IsReadyToLight && _testZone.Contains(transform.position);
 
-        private bool IsReadyToLight => IsHeld ? CanThrow : !Recipe.Shell.Flies || transform.up.y >= MinUpright;
+        private bool IsReadyToLight => IsHeld ? CanThrow : !Recipe.Shell.NeedsToStand || transform.up.y >= MinUpright;
 
         // Out of reach once lit: a burning fuse means stepping back, not picking it up.
         protected override int RestingLayer => IsLit ? GameLayers.Default : base.RestingLayer;
@@ -89,7 +90,7 @@ namespace PyroCrafter.Pyrotechnics
             if (IsLit) return;
             if (!CanIgnite)
             {
-                EventBus.Publish(new NoticeRaised(IsReadyToLight ? texts.OnlyInYardNotice : texts.NeedsStandNotice, true));
+                EventBus.Publish(new NoticeRaised(IsReadyToLight ? texts.OnlyInYardNotice : RefusalToThrow, true));
                 return;
             }
 
@@ -99,9 +100,12 @@ namespace PyroCrafter.Pyrotechnics
             ember.gameObject.SetActive(true);
             if (!IsHeld) gameObject.layer = RestingLayer;
             // Nobody can knock it over while its fuse burns: it would take off sideways.
-            if (Recipe.Shell.Flies) Body.isKinematic = true;
+            if (Recipe.Shell.NeedsToStand) Body.isKinematic = true;
             _testZone.StartTest(this);
         }
+
+        /// <param name="speed">In m/s. Slower than this counts as still.</param>
+        public bool IsResting(float speed) => Body.isKinematic || Body.linearVelocity.sqrMagnitude < speed * speed;
 
         /// <summary>The cord gets shorter, with a live ember at its end.</summary>
         /// <param name="share">How much of it is gone, from 0 to 1.</param>

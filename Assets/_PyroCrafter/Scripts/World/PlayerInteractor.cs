@@ -167,7 +167,7 @@ namespace PyroCrafter.World
             if (Front is not IThrowable item) return;
             if (!item.CanThrow)
             {
-                EventBus.Publish(new NoticeRaised(texts.NeedsStandNotice, true));
+                EventBus.Publish(new NoticeRaised(item.RefusalToThrow, true));
                 return;
             }
 

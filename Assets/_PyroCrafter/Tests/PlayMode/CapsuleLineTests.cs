@@ -297,7 +297,7 @@ namespace PyroCrafter.Tests
             red.Grab(_desk.Hand);
             var refused = _desk.Station.GetInteraction(red);
             Assert.AreEqual(InteractionKind.Blocked, refused.Kind);
-            StringAssert.Contains("Banco 2", refused.Label);
+            StringAssert.Contains("bancos del garage", refused.Label);
             Assert.IsFalse(_desk.Station.Interact(red));
             Assert.AreEqual((1, 10), (_desk.Station.DoseCount, _desk.Units(red)));
             // The powder is the same one, from either jar.

@@ -11,6 +11,7 @@ namespace PyroCrafter.Pyrotechnics
     /// Capsules also light up their tip before each one, with the colour that is coming.
     /// The chain stops at the first bad chamber, and also in the hand: nothing is left to hold.
     /// A rocket goes off once, up in the sky. With a bad chamber it never leaves the ground.
+    /// A fountain does not go off: it pours, and counts once it is over.
     /// Pooled and separate from the firework, because it outlives it.
     /// </summary>
     public sealed class PyroEffect : MonoBehaviour
@@ -33,7 +34,7 @@ namespace PyroCrafter.Pyrotechnics
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        private enum Phase { Fuse, TipLight, BetweenBursts, Launch, Flight, Fading }
+        private enum Phase { Fuse, TipLight, BetweenBursts, Launch, Flight, Jet, Fading }
 
         /// <summary>How a chamber goes off, depending on how well it was loaded.</summary>
         [Serializable]
@@ -85,6 +86,12 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("Metres across.")] private float skyGlowSize = 11f;
         [SerializeField, Min(0f), Tooltip("Against the one on the ground. As big as this, it would look like a solid ball.")] private float skyGlowStrength = 0.3f;
 
+        [Header("Fountains")]
+        [SerializeField] private FountainJet fountain;
+        [SerializeField, Min(0f), Tooltip("Of the light, at its best.")] private float fountainIntensity = 4.5f;
+        [SerializeField, Min(0f), Tooltip("Over the ground, in metres. From inside the jet it would only light its own foot.")] private float fountainLightHeight = 0.55f;
+        [SerializeField, Range(0f, 1f)] private float fountainVolume = 0.75f;
+
         [Header("Outcomes")]
         [SerializeField] private Outcome valid = new()
         {
@@ -132,6 +139,7 @@ namespace PyroCrafter.Pyrotechnics
         private float _linger;
         private float _elapsed;
         private bool _isStuttering;
+        private bool _hasPeaked;
 
         private void Awake()
         {
@@ -218,6 +226,9 @@ namespace PyroCrafter.Pyrotechnics
                     FollowFuse();
                     if (!isClimbing) OpenInTheSky();
                     break;
+                case Phase.Jet:
+                    Pour();
+                    break;
                 default:
                     FadeFlash();
                     if (_elapsed >= _linger) _finished(this);
@@ -240,6 +251,7 @@ namespace PyroCrafter.Pyrotechnics
                 _firework.EndFuse();
                 if (HasTipLight) StartTipLight();
                 else if (_firework.Recipe is { Shell: { Flies: true }, Validity: MixValidity.Valid }) StartLaunch();
+                else if (_firework.Recipe is { Shell: { Pours: true }, Validity: MixValidity.Valid }) StartJet();
                 else Burst();
                 return;
             }
@@ -353,6 +365,43 @@ namespace PyroCrafter.Pyrotechnics
             Finish(_firework.Recipe);
         }
 
+        private void StartJet()
+        {
+            StopLoop();
+            _phase = Phase.Jet;
+            _elapsed = 0f;
+            _hasPeaked = false;
+            // Nobody can move it from here on, so this is where it counts.
+            _place = _testZone.PlaceOf(_firework);
+            var color = MainColor(_firework.Recipe);
+            _tint.SetColor(BaseColorId, color);
+            _tipGlowRenderer.SetPropertyBlock(_tint);
+            tipGlow.Play();
+            fountain.Begin(_firework.Recipe, color);
+            _sounds.PlayOnce(SoundId.Fountain, transform.position, fountainVolume);
+            flash.color = color / color.maxColorComponent;
+            flash.transform.position = transform.position + Vector3.up * fountainLightHeight;
+            flash.enabled = true;
+        }
+
+        private void Pour()
+        {
+            var isPouring = fountain.Pour(_elapsed);
+            flash.intensity = fountainIntensity * fountain.Power * Mathf.Lerp(0.75f, 1.15f, Mathf.PerlinNoise1D(_elapsed * 9f));
+            if (!_hasPeaked && _elapsed >= fountain.PeakSeconds)
+            {
+                _hasPeaked = true;
+                if (_place == BurstPlace.TestYard) _testZone.Report(transform.position);
+            }
+
+            if (isPouring) return;
+            tipGlow.Stop();
+            flash.enabled = false;
+            _linger = fountain.LingerSeconds;
+            _elapsed = 0f;
+            Finish(_firework.Recipe);
+        }
+
         // Of the first chamber with pigment, which is what is seen first.
         private static Color MainColor(FireworkRecipe recipe)
         {
@@ -387,6 +436,7 @@ namespace PyroCrafter.Pyrotechnics
             // A single explosion out of place is enough for the whole firework not to count.
             var place = _testZone.PlaceOf(_firework);
             if (place != BurstPlace.TestYard) _place = place;
+            else if (chamber.Validity == MixValidity.Valid) _testZone.Report(transform.position);
 
             var isLast = chamber.Validity != MixValidity.Valid || place == BurstPlace.InHand || _chamber == recipe.Chambers.Count - 1;
             if (!isLast)

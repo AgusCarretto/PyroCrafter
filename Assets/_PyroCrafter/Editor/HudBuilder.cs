@@ -44,7 +44,10 @@ namespace PyroCrafter.Editor
             Replace("holdPrompt", "[Mantené E] ", "[Mantené E / Clic] ");
             Replace("shelfHint", "Para exhibir fosforitos aprobados", "Para exhibir productos aprobados");
             Replace("needsFireworkHint", "Traé un fosforito aprobado", "Traé un producto aprobado");
-            Replace("noColorHint", "El color va en las cápsulas, en el Banco 2", "El color va en el Banco 2 o en el Banco 3");
+            Replace("noColorHint", "El color va en las cápsulas, en el Banco 2", "El color va en los bancos del garage");
+            Replace("noColorHint", "El color va en el Banco 2 o en el Banco 3", "El color va en los bancos del garage");
+            var tips = so.FindProperty("bookTips");
+            if (!tips.stringValue.Contains(GameTextSO.ChainTip)) tips.stringValue = tips.stringValue.Replace("\nCada nivel", $"\n{GameTextSO.ChainTip}\nCada nivel");
             Replace("bookTips", "<size=130%><b>Probar y progresar</b></size>", "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>");
             so.ApplyModifiedPropertiesWithoutUndo();
 

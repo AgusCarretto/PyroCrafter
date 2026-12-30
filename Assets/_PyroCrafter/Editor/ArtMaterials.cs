@@ -133,6 +133,7 @@ namespace PyroCrafter.Editor
             ["BombRim"] = new Look("#353C6B") { Smoothness = 0.5f },
             ["ColorRing"] = new Look("#FAF6EC") { Smoothness = 0.55f },
             ["Lens"] = new Look("#E4EEF6") { Smoothness = 0.92f, IsLamp = true },
+            ["ConePaper"] = new Look("#5B4FA8") { Surface = "PaperWrap", Relief = 0.6f, Smoothness = 0.26f },
             ["RocketPaper"] = new Look("#FFFFFF") { Surface = "SpiralPrint", Relief = 0.3f, Smoothness = 0.38f },
             ["NosePaint"] = new Look("#DE4338") { Smoothness = 0.52f },
             ["PaleWood"] = new Look("#E5C595") { Smoothness = 0.14f },

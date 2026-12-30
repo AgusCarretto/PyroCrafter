@@ -61,6 +61,7 @@ namespace PyroCrafter.Economy
         {
             ShellKind.Capsule => MaxCapsuleChambers,
             ShellKind.Rocket => MaxRocketChambers,
+            ShellKind.Fountain => 1,
             _ => MaxChambers
         };
 

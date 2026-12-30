@@ -29,15 +29,16 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   cámaras sí. Usa el `id` de cada asset: no cambiar un `id` ya publicado. Con 1 cámara es igual que antes de que existieran.
 - El separador (`SeparatorSO`) lo define la carcasa, y cuántas cámaras entran, el árbol (`SkillTreeService.MaxChambersOf(carcasa)`).
 - El libro de recetas es una guía, no un candado: nunca limita lo que se puede armar, no pausa ni frena al jugador.
-- Por ahora: cartón chico (fosforito), cápsula plástica (bomba) y tubo de vuelo (cañita); pólvora negra, 3 pigmentos, silbido,
-  separador, varilla guía y mecha corta.
+- Por ahora: cartón chico (fosforito), cápsula plástica (bomba), tubo de vuelo (cañita) y cono (volcán); pólvora negra, 3 pigmentos,
+  silbido, separador, varilla guía y mecha corta.
 
 ## Segunda línea: bombas y Banco 2
 
 - Cada `AssemblyStation` trabaja con una sola carcasa (`casing`) y toma de ella los topes y los textos (`GameTextSO.StepsOf`).
-  La Mesa 1 es del fosforito; el Banco 2, de la cápsula; el Banco 3, de la cañita. Una línea nueva es otra estación, no otra clase.
-- `ShellSO.Kind` distingue el tubo, la cápsula y la cañita. `ShellSO.Takes` dice qué insumos acepta; lo demás se rechaza con aviso.
-  Los pigmentos van en cápsulas y cañitas (`TakesColor`).
+  La Mesa 1 es del fosforito; el Banco 2, de la cápsula; el Banco 3, de la cañita; el Banco 4, del volcán.
+  Una línea nueva es otra estación, no otra clase.
+- `ShellSO.Kind` distingue el tubo, la cápsula, la cañita y el volcán. `ShellSO.Takes` dice qué insumos acepta; lo demás se rechaza
+  con aviso. Los pigmentos van en todos menos en el fosforito (`TakesColor`).
 - Un pigmento es un `ChemicalSO` con `isPigment`: ocupa lugar como una dosis, pero no explota. Una cámara solo con pigmentos es `Empty`.
 - `ChemicalDose.MixColor` mezcla los pigmentos en proporción. Ese color sale en la punta, la explosión, las bandas y el montículo.
 - `PyroEffect`: antes de cada cámara de una cápsula, la fase `TipLight` ilumina la punta. Con 3 cámaras también crepita.
@@ -66,10 +67,19 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - El bouquet de la de lluvia es opaco y fino a propósito, y se apaga en altura: transparente, pintaría medio cielo varias veces por frame.
 - El Banco 3 está en el garage, contra la pared del fondo (habilidad `rockets`).
 
+## Cuarta línea: volcanes y Banco 4
+
+- Dos versiones, según la receta: con algún pigmento es *de color*; si no, dorado. Una sola cámara: no lleva separador ni varilla.
+- No se prende ni se lanza en la mano: se apoya parado en `TestZone` (`ShellSO.NeedsToStand`, igual que la cañita). Encendido, queda fijo.
+- `PyroEffect` maneja la fase `Jet`; `FountainJet` es solo cómo se ve: la curva de potencia, la altura según la carga y las chispas.
+  La luz pulsa con `Power`. En el pico (`PeakSeconds`) contagia a los de al lado, y paga y se aprueba al apagarse.
+- Vacío o sobrecargado falla como los demás, sin chorro.
+- El Banco 4 está en el garage, junto al 3 (habilidad `fountains`, hija de `bombs`). Todo lo suyo se arma en `FountainBuilder`.
+
 ## Encendido y prueba
 
 - `Ignite` solo prende un `FireworkItem` dentro de `TestZone` (el patio): apoyado, o en la mano si su carcasa es
-  arrojable (`isThrowable`). Una cañita, además, tiene que estar parada. Afuera, avisa con `NoticeRaised`.
+  arrojable (`isThrowable`). Una cañita o un volcán, además, tienen que estar parados. Afuera, avisa con `NoticeRaised`.
   `IIgnitable.Ignite()` no sabe quién lo prende.
 - `Lighter` anima el encendedor y recién prende cuando hay llama. Soltar o lanzar antes lo cancela.
 - Cadena: `TestZone` → `PyroEffect` (del pool) → `FireworkTested` → `GameSession` aprueba y paga
@@ -79,6 +89,15 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - Solo cuenta si todas las explosiones son `Valid` y ocurren en el patio, fuera de la mano (`BurstPlace`). Si no: $0, 0 XP y sin aprobar.
 - Una primera cámara vacía quema la mecha entera antes de fallar, para no delatarse; una sobrecargada explota al 40 % de la mecha.
 - Lo encendido pasa a la layer `Default`: `PlayerInteractor` solo toma como objetivo lo que está en `Interactable`.
+
+## Reacción en cadena
+
+- `TestZone.WentOff` sale con cada explosión válida en el patio y fuera de la mano. `ChainReaction` la escucha y prende lo que esté sin
+  encender, quieto y apoyado a menos de `chainIgnitionRadius` (1,8 m), con un retardo de 0,15 a 0,35 s según la distancia.
+- Los valores están en `Data/Config/ChainReactionConfig`. Con `maxBurning` ardiendo a la vez, los que siguen esperan su turno.
+- Usa el mismo `CanIgnite` e `Ignite()` que el encendedor: cada uno valida, paga y falla por su cuenta. Uno malo no contagia a nadie.
+- No hay loops: lo encendido ya no está en `Interactable`. Al cumplirse el retardo se vuelve a mirar, por si lo agarraron mientras tanto.
+- La cañita que espera en el `LaunchStand` también se contagia: el soporte está en el patio.
 
 ## Progresión y árbol
 
@@ -171,7 +190,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   el sentido, subir `CurrentVersion` y convertir en `SaveMigration`. Agregar un campo no lo necesita.
 - Versión 2: plata en centavos, cámaras, progresión y habilidades. Al abrir una versión 1, cada IP pasa a ser 10 XP.
 - Versión 3: estantes y mano. Versión 4: una entrada por estación en `stations`. Versión 5: `launchStand`, lo que quedó en el soporte.
-  Versión 6: `maker`, `tray` y `logistics`. Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
+  Versión 6: `maker`, `tray` y `logistics`. Versión 7: el Banco 4 y sus conos, sin campos nuevos.
+  Se convierte de a una versión. Lo que ya no tiene lugar al cargar queda sobre la mesa.
 - Lo que lleva el Logístico se guarda una sola vez, con él. Al cargar, una caja vuelve a la puerta y un producto, a la bandeja.
 - Las habilidades se guardan por `id`, así que un nodo nuevo del árbol no necesita nada más.
 - Todo componente nuevo tiene que estar en `ComponentCatalog`; el builder lo completa solo.
@@ -291,7 +311,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
   1. **Fosforito:** 1, 2 o 3 explosiones, en la Mesa 1. Hecho.
   2. **Bomba:** plástico y una luz de color en la punta antes de explotar. 3 versiones, en el Banco 2. Hecho.
   3. **Cañita voladora:** A tranqui, B silbadora y C lluvia en el cielo, en el Banco 3. Hecho.
-  4. Más adelante, volcanes y tortas.
+  4. **Volcán:** simple y de color, en el Banco 4. Hecho.
+  5. Más adelante, tortas.
 - **Árbol de habilidades** visto desde arriba, en `Tab`, con 3 ramas:
   - *Productos/Taller.*
   - *Eficiencia/Tienda:* velocidad, capacidad de carga 1 → 2 → 3, y desbloquear y ampliar **estantes** con grilla para exhibir.

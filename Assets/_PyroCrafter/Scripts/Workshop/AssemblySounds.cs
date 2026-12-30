@@ -5,13 +5,13 @@ using UnityEngine;
 
 namespace PyroCrafter.Workshop
 {
-    /// <summary>What each step sounds like. Cardboard is rolled; the other casings click.</summary>
+    /// <summary>What each step sounds like. Paper rustles; plastic clicks.</summary>
     public sealed class AssemblySounds : MonoBehaviour
     {
         [SerializeField] private AssemblyStation station;
         [SerializeField] private AudioService sounds;
 
-        private SoundId CasingSound => station.Casing.Kind == ShellKind.Tube ? SoundId.PaperRoll : SoundId.PlasticClick;
+        private SoundId CasingSound => station.Casing.Kind is ShellKind.Tube or ShellKind.Fountain ? SoundId.PaperRoll : SoundId.PlasticClick;
 
         private void OnEnable()
         {

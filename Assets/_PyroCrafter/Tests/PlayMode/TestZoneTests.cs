@@ -269,7 +269,8 @@ namespace PyroCrafter.Tests
         [UnityTest]
         public IEnumerator EffectsAndSounds_GoBackToThePool_AndAreReused()
         {
-            var fireworks = new[] { Craft(1, Yard), Craft(1, Yard + Vector3.right), Craft(1, Yard + Vector3.left) };
+            // Too far apart to light one another.
+            var fireworks = new[] { Craft(1, Yard), Craft(1, Yard + Vector3.right * 2.2f), Craft(1, Yard + Vector3.left * 2.2f) };
             // What was heard while making them, and the jingles, take their time whatever the speed of the game.
             yield return new WaitForSecondsRealtime(1f);
             Assert.AreEqual(0, Sources(FindObjectsInactive.Exclude));

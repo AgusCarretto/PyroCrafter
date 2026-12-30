@@ -43,7 +43,7 @@ MonoBehaviour:
     needsOpening: "Abr\xED la c\xE1psula con la mano vac\xEDa"
     needsSealing: "Cerr\xE1 la c\xE1psula con la mano vac\xEDa"
     full: "No entra m\xE1s en la c\xE1psula"
-  noColorHint: El color va en el Banco 2 o en el Banco 3
+  noColorHint: El color va en los bancos del garage
   secondBenchSign: Banco 2
   rocketSteps:
     place: Poner el tubo de vuelo
@@ -62,6 +62,18 @@ MonoBehaviour:
   - '{0} silbadora'
   - '{0} de lluvia'
   thirdBenchSign: Banco 3
+  fountainSteps:
+    place: Poner el cono
+    open: Armar el cono
+    seal: Cerrar el cono
+    needsCasing: "Primero pon\xE9 un cono"
+    needsOpening: "Arm\xE1 el cono con la mano vac\xEDa"
+    needsSealing: "Cerr\xE1 el cono con la mano vac\xEDa"
+    full: "No entra m\xE1s en el cono"
+  fountainVersions:
+  - '{0}'
+  - '{0} de color'
+  fourthBenchSign: Banco 4
   jarName: frasco de {0}
   productByChambers:
   - '{0}'
@@ -77,6 +89,7 @@ MonoBehaviour:
   loadReadoutDose: " \xB7 {0} x{1}"
   onlyInYardNotice: Solo se enciende en el patio
   needsStandNotice: 'En la mano no: ponela en el soporte o parada en el piso del patio'
+  needsGroundNotice: 'En la mano no: apoyalo en el piso del patio y encendelo con [F]'
   placeOnStandLabel: Colocar en el soporte
   standTakenHint: "Ya hay una ca\xF1ita en el soporte"
   burstInHandNotice: "\xA1Te revent\xF3 en la mano! As\xED no cuenta: lanzalo antes"
@@ -191,7 +204,7 @@ MonoBehaviour:
   pageNumber: '{0}/{1}'
   oneChamber: "1 c\xE1mara"
   manyChambers: "{0} c\xE1maras"
-  bookTips: "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."
+  bookTips: "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. Si lo prend\xE9s en la mano, lanzalo con clic derecho antes de que reviente.\nCada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprob\xE1s una receta, 5 veces m\xE1s XP. Vender tambi\xE9n suma un poco.\nReacci\xF3n en cadena: lo que explota en el patio enciende lo que est\xE9 apoyado cerca.\nCada nivel da 1 punto de habilidad: gastalo con [Tab]."
   recipeDose: '{0} dosis de {1}'
   overloadNote: "Carga segura: hasta {0} dosis. Entran m\xE1s, pero queda sobrecargado."
   resignationLetter: 'Renuncio.

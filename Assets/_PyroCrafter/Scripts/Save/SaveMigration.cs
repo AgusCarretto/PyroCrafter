@@ -55,6 +55,8 @@ namespace PyroCrafter.Save
             if (data.version == 4) data.version = 5;
             // Version 6 added the maker, their tray and the one who carries things. Nobody had been hired yet.
             if (data.version == 5) data.version = 6;
+            // Version 7 added the fourth bench and its cones. It was under its cover: nothing on it, and its supplies count as never touched.
+            if (data.version == 6) data.version = 7;
         }
 
         // The second bench and its materials need nothing: until it is unlocked, they count as never touched.

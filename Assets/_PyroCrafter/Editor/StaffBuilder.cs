@@ -107,6 +107,7 @@ namespace PyroCrafter.Editor
             var garage = Waypoint("Garage", garageDoor, -3.75f, 0.75f);
             var secondBench = Waypoint("By Bench 2", garage, -4.65f, 1.2f);
             var thirdBench = Waypoint("By Bench 3", garage, -4.65f, -0.2f);
+            var fourthBench = Waypoint("By Bench 4", thirdBench, -7.1f, -0.2f);
             var door = Waypoint("Front Door", hall, 1.5f, 2.05f);
             var porch = Waypoint("Porch", door, 1.5f, 3.1f);
             var boxes = Waypoint("By the Boxes", porch, 1.9f, 3.5f);
@@ -149,7 +150,7 @@ namespace PyroCrafter.Editor
             Assign(so, "byTheBoxes", boxes);
             Assign(so, "byTheTray", byTheTray);
             AssignAll(so, "byTheShelves", new[] { byLeftShelf, byRightShelf });
-            var benches = new[] { ("Workshop", desk), ("Garage/Bench 2", secondBench), ("Garage/Bench 3", thirdBench) };
+            var benches = new[] { ("Workshop", desk), ("Garage/Bench 2", secondBench), ("Garage/Bench 3", thirdBench), ("Garage/Bench 4", fourthBench) };
             so.FindProperty("benches").arraySize = benches.Length;
             for (var i = 0; i < benches.Length; i++)
             {

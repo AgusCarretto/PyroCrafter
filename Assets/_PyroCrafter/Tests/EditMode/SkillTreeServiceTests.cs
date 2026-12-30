@@ -138,7 +138,8 @@ namespace PyroCrafter.Tests
             Assert.AreEqual((2, 2, 3), (Cost("bombs"), Cost("bombs_2"), Cost("bombs_3")));
             Assert.AreEqual((3, 3, 4), (Cost("rockets"), Cost("rockets_whistle"), Cost("rockets_rain")));
             foreach (var id in new[] { "rockets_whistle", "rockets_rain" }) Assert.AreEqual("rockets", tree.Nodes.Single(node => node.Id == id).Parent.Id);
-            Assert.AreEqual(17, tree.Nodes.Count);
+            Assert.AreEqual((3, "bombs"), (Cost("fountains"), tree.Nodes.Single(node => node.Id == "fountains").Parent.Id));
+            Assert.AreEqual(18, tree.Nodes.Count);
             Assert.IsEmpty(tree.Nodes.Where(node => node.IsComingSoon), "every skill does something");
         }
 

@@ -147,7 +147,8 @@ namespace PyroCrafter.Tests
             yield return null;
             var guides = Pager("Guides");
             var label = GameObject.Find("Guides").GetComponent<TMP_Text>();
-            Assert.AreEqual(2, guides.PageCount);
+            Assert.AreEqual(3, guides.PageCount);
+            StringAssert.Contains("Reacción en cadena", label.text);
             Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height);
             ButtonOf(guides, "Next").onClick.Invoke();
             yield return null;
@@ -155,6 +156,11 @@ namespace PyroCrafter.Tests
             StringAssert.Contains("Cañita tranqui", label.text);
             StringAssert.Contains("Banco 3", label.text);
             StringAssert.Contains("soporte", label.text);
+            Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height);
+            ButtonOf(guides, "Next").onClick.Invoke();
+            yield return null;
+            StringAssert.Contains("Volcán de color", label.text);
+            StringAssert.Contains("Banco 4", label.text);
             Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height);
             Assert.IsFalse(Piece(Pager("Approved"), "Pager").gameObject.activeSelf, "a single page needs no buttons");
         }

@@ -17,6 +17,7 @@ namespace PyroCrafter.Tests
         public readonly CraftPart Casing;
         /// <summary>Of powder.</summary>
         public readonly CraftPart Jar;
+        /// <summary>Null on the bench of the volcanoes, which have a single chamber.</summary>
         public readonly CraftPart Separator;
         public readonly CraftPart Fuse;
         /// <summary>Only on the bench of the rockets; null on the others.</summary>
@@ -32,7 +33,7 @@ namespace PyroCrafter.Tests
             _parts = Station.transform.parent.GetComponentsInChildren<CraftPart>();
             Casing = _parts.Single(part => part.Component is ShellSO);
             Jar = _parts.Single(part => part.Component is ChemicalSO { Explodes: true });
-            Separator = _parts.Single(part => part.Component is SeparatorSO);
+            Separator = _parts.SingleOrDefault(part => part.Component is SeparatorSO);
             Fuse = _parts.Single(part => part.Component is FuseSO);
             Stick = _parts.SingleOrDefault(part => part.Component is GuideStickSO);
         }

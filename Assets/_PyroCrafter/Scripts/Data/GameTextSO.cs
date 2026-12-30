@@ -14,6 +14,9 @@ namespace PyroCrafter.Data
     [NoAutoStaticsCleanup] // Its only static is a number format that never changes.
     public sealed class GameTextSO : ScriptableObject
     {
+        /// <summary>Also added to the tips of whoever has them from before.</summary>
+        public const string ChainTip = "Reacción en cadena: lo que explota en el patio enciende lo que esté apoyado cerca.";
+
         /// <summary>What the steps of a station are called, which depends on the casing it works with.</summary>
         [Serializable]
         public struct StepTexts
@@ -60,7 +63,7 @@ namespace PyroCrafter.Data
             needsCasing = "Primero poné una cápsula", needsOpening = "Abrí la cápsula con la mano vacía",
             needsSealing = "Cerrá la cápsula con la mano vacía", full = "No entra más en la cápsula"
         };
-        [SerializeField] private string noColorHint = "El color va en el Banco 2 o en el Banco 3";
+        [SerializeField] private string noColorHint = "El color va en los bancos del garage";
         [SerializeField] private string secondBenchSign = "Banco 2";
 
         [Header("Workshop: rockets")]
@@ -77,6 +80,16 @@ namespace PyroCrafter.Data
         [SerializeField, Tooltip("Plain, with whistle and with rain. {0} = product")] private string[] rocketVersions =
             { "{0} tranqui", "{0} silbadora", "{0} de lluvia" };
         [SerializeField] private string thirdBenchSign = "Banco 3";
+
+        [Header("Workshop: fountains")]
+        [SerializeField] private StepTexts fountainSteps = new()
+        {
+            place = "Poner el cono", open = "Armar el cono", seal = "Cerrar el cono",
+            needsCasing = "Primero poné un cono", needsOpening = "Armá el cono con la mano vacía",
+            needsSealing = "Cerrá el cono con la mano vacía", full = "No entra más en el cono"
+        };
+        [SerializeField, Tooltip("With only powder, and with pigments. {0} = product")] private string[] fountainVersions = { "{0}", "{0} de color" };
+        [SerializeField] private string fourthBenchSign = "Banco 4";
 
         [Header("Workshop: names and labels")]
         [SerializeField, Tooltip("{0} = powder")] private string jarName = "frasco de {0}";
@@ -96,6 +109,7 @@ namespace PyroCrafter.Data
         [SerializeField] private string onlyInYardNotice = "Solo se enciende en el patio";
         [SerializeField, Tooltip("For rockets: held, or lying on the ground.")] private string needsStandNotice =
             "En la mano no: ponela en el soporte o parada en el piso del patio";
+        [SerializeField, Tooltip("Same, for fountains.")] private string needsGroundNotice = "En la mano no: apoyalo en el piso del patio y encendelo con [F]";
         [SerializeField] private string placeOnStandLabel = "Colocar en el soporte";
         [SerializeField] private string standTakenHint = "Ya hay una cañita en el soporte";
         [SerializeField] private string burstInHandNotice = "¡Te reventó en la mano! Así no cuenta: lanzalo antes";
@@ -243,7 +257,7 @@ namespace PyroCrafter.Data
             "<size=130%><b><color=#FFB638>Probar y progresar</color></b></size>\n[F] enciende, solo en el patio: apoyado en el piso o en la mano. " +
             "Si lo prendés en la mano, lanzalo con clic derecho antes de que reviente.\n" +
             "Cada tiro bueno en el patio da XP y la mitad de su precio. La primera vez que aprobás una receta, 5 veces más XP. " +
-            "Vender también suma un poco.\nCada nivel da 1 punto de habilidad: gastalo con [Tab].";
+            "Vender también suma un poco.\n" + ChainTip + "\nCada nivel da 1 punto de habilidad: gastalo con [Tab].";
         [SerializeField, Tooltip("{0} = measures, {1} = powder")] private string recipeDose = "{0} dosis de {1}";
         [SerializeField, TextArea, Tooltip("{0} = safe maximum")] private string overloadNote =
             "Carga segura: hasta {0} dosis. Entran más, pero queda sobrecargado.";
@@ -265,7 +279,7 @@ namespace PyroCrafter.Data
         public string AttachStickLabel => attachStickLabel;
         public string NeedsStickHint => needsStickHint;
         public string AlreadyWhistlesHint => alreadyWhistlesHint;
-        public string NeedsStandNotice => needsStandNotice;
+        public string FourthBenchSign => fourthBenchSign;
         public string PlaceOnStandLabel => placeOnStandLabel;
         public string StandTakenHint => standTakenHint;
         public string LaunchStandSign => launchStandSign;
@@ -337,11 +351,15 @@ namespace PyroCrafter.Data
         public string NoApprovedRecipes => noApprovedRecipes;
         public string ResignationLetter => resignationLetter;
 
+        /// <summary>For what cannot be lit nor thrown from the hand.</summary>
+        public string NeedsStandNoticeOf(ShellSO shell) => shell.Pours ? needsGroundNotice : needsStandNotice;
+
         /// <summary>Asked every frame: it only hands over texts that already exist.</summary>
         public StepTexts StepsOf(ShellSO shell) => shell.Kind switch
         {
             ShellKind.Capsule => capsuleSteps,
             ShellKind.Rocket => rocketSteps,
+            ShellKind.Fountain => fountainSteps,
             _ => new StepTexts
             {
                 place = placeCardboardLabel, open = rollLabel, seal = sealLabel,
@@ -421,10 +439,13 @@ namespace PyroCrafter.Data
 
         private static readonly NumberFormatInfo LocalNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
 
-        /// <summary>For example "fosforito doble" or "cañita silbadora".</summary>
-        public string FormatProduct(FireworkRecipe recipe) => string.Format(recipe.Shell.Flies
-            ? rocketVersions[recipe.Chambers.Count > 1 ? 2 : recipe.HasWhistle ? 1 : 0]
-            : productByChambers[Mathf.Min(recipe.Chambers.Count, productByChambers.Length) - 1], recipe.Shell.ProductName);
+        /// <summary>For example "fosforito doble", "cañita silbadora" or "volcán de color".</summary>
+        public string FormatProduct(FireworkRecipe recipe) => string.Format(recipe.Shell.Kind switch
+        {
+            ShellKind.Rocket => rocketVersions[recipe.Chambers.Count > 1 ? 2 : recipe.HasWhistle ? 1 : 0],
+            ShellKind.Fountain => fountainVersions[recipe.Chambers.Any(chamber => chamber.HasPigment) ? 1 : 0],
+            _ => productByChambers[Mathf.Min(recipe.Chambers.Count, productByChambers.Length) - 1]
+        }, recipe.Shell.ProductName);
 
         /// <summary>Why a firework failed, naming the chamber if there are several.</summary>
         public string FormatFailure(FireworkRecipe recipe)
@@ -438,7 +459,7 @@ namespace PyroCrafter.Data
 
         /// <summary>For TMP's SetText, which fills in the numbers without building a string every minute.</summary>
         public string ClockFormat(bool isDay) => isDay ? dayClock : nightClock;
-        public string FormatGuideName(FireworkRecipe recipe) => recipe.Shell.Flies
+        public string FormatGuideName(FireworkRecipe recipe) => recipe.Shell.NeedsToStand
             ? Capitalize(FormatProduct(recipe))
             : Capitalize(string.Format(recipe.Shell.IsFeminine ? feminineGuideName : guideName, FormatProduct(recipe)));
         public string FormatOverloadNote(int maxDoses) => string.Format(overloadNote, maxDoses);

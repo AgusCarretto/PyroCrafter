@@ -16,7 +16,17 @@ namespace PyroCrafter.Pyrotechnics
         // Cached so lighting a firework does not create a delegate each time.
         private Action<PyroEffect> _releaseEffect;
 
-        private void Awake() => _releaseEffect = effect => pool.Release(effectPrefab, effect);
+        /// <summary>Something went off well on the ground, at this point.</summary>
+        public event Action<Vector3> WentOff;
+
+        /// <summary>How many are burning, or still have sparks in the air.</summary>
+        public int BurningCount { get; private set; }
+
+        private void Awake() => _releaseEffect = effect =>
+        {
+            BurningCount--;
+            pool.Release(effectPrefab, effect);
+        };
 
         // Asked by position instead of tracking triggers: carrying an item turns its collisions off,
         // and the matching exit event would never arrive.
@@ -30,6 +40,12 @@ namespace PyroCrafter.Pyrotechnics
             Contains(firework.transform.position) ? BurstPlace.TestYard : BurstPlace.Elsewhere;
 
         /// <summary>Burns the fuse and sets the firework off. The result arrives as <see cref="FireworkTested"/>.</summary>
-        public void StartTest(FireworkItem firework) => pool.Get(effectPrefab).Play(firework, this, sounds, _releaseEffect);
+        public void StartTest(FireworkItem firework)
+        {
+            BurningCount++;
+            pool.Get(effectPrefab).Play(firework, this, sounds, _releaseEffect);
+        }
+
+        public void Report(Vector3 position) => WentOff?.Invoke(position);
     }
 }

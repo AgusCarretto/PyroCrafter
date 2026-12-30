@@ -13,7 +13,9 @@ namespace PyroCrafter.Data
         /// <summary>Two halves of plastic. It takes pigments, and its tip lights up before each explosion.</summary>
         Capsule,
         /// <summary>A tube that flies on a stick and goes off up in the sky. It takes pigments and the whistle mix.</summary>
-        Rocket
+        Rocket,
+        /// <summary>A paper cone that pours sparks from the ground instead of exploding. It takes pigments.</summary>
+        Fountain
     }
 
     /// <summary>A casing: decides which product comes out, from a tiny cracker to a 100-shot cake.</summary>
@@ -46,6 +48,12 @@ namespace PyroCrafter.Data
 
         /// <summary>Whether it goes up before it explodes. It has to be lit standing, and never from the hand.</summary>
         public bool Flies => kind == ShellKind.Rocket;
+
+        /// <summary>Whether it stays where it is and lets out a jet, instead of exploding.</summary>
+        public bool Pours => kind == ShellKind.Fountain;
+
+        /// <summary>Whether it can only be lit standing.</summary>
+        public bool NeedsToStand => Flies || Pours;
         public int Value => value;
         public float XpMultiplier => xpMultiplier;
         public int MaxDoses => maxDoses;

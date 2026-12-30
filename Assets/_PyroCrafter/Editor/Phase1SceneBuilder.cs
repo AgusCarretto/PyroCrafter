@@ -12,6 +12,7 @@ using PyroCrafter.Workshop;
 using PyroCrafter.World;
 using TMPro;
 using Unity.AI.Navigation;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -27,6 +28,7 @@ namespace PyroCrafter.Editor
     /// Builds the Phase 1 blockout. Safe to run again: it only replaces the generated root,
     /// so anything added by hand outside of it is kept.
     /// </summary>
+    [NoAutoStaticsCleanup] // Its only statics are tables that never change.
     public static partial class Phase1SceneBuilder
     {
         private const string Root = "Assets/_PyroCrafter";
@@ -90,6 +92,7 @@ namespace PyroCrafter.Editor
             var guides = BuildWorkshop(Group("Workshop", root), texts, session, testZone, sounds);
             guides.Add(BuildGarage(garage, texts, session, testZone, sounds));
             guides.Add(BuildThirdBench(garage, texts, session, testZone, sounds));
+            guides.Add(BuildFourthBench(garage, texts, session, testZone, sounds));
             foreach (var station in root.GetComponentsInChildren<AssemblyStation>(true))
             {
                 var so = new SerializedObject(station.gameObject.AddComponent<AssemblySounds>());
@@ -100,7 +103,7 @@ namespace PyroCrafter.Editor
 
             Unlockable(garage, "Bombs", session, garage.Find("Bench 2"), null);
             Unlockable(garage, "Rockets", session, garage.Find("Bench 3"), BuildCover("Bench 3 Cover", garage.Find("Bench 3 Table"), texts, "Cañitas"));
-            BuildCover("Bench 4 Cover", garage.Find("Bench 4 Table"), texts, "Volcanes");
+            Unlockable(garage, "Fountains", session, garage.Find("Bench 4"), BuildCover("Bench 4 Cover", garage.Find("Bench 4 Table"), texts, "Volcanes"));
             var door = BuildGarageDoor(Group("Door", garage), texts, session, sounds);
             var launchStand = BuildLaunchStand(Group("Launch Stand", root), texts);
             var delivery = BuildDeliveryPoint(Group("Delivery Point", root), texts);
@@ -116,7 +119,7 @@ namespace PyroCrafter.Editor
             BuildHud(root, texts, guides, shopConfig);
             foreach (var group in new[] { "Neighborhood", "Backdrop", "Bedroom", "Computer Desk", "Stand", "Launch Stand",
                          "Garage/Room", "Garage/Details", "Garage/Bench 2 Table", "Garage/Bench 3 Table", "Garage/Bench 4 Table",
-                         "Garage/Bench 2/Details", "Garage/Bench 3/Details" })
+                         "Garage/Bench 2/Details", "Garage/Bench 3/Details", "Garage/Bench 4/Details" })
                 MarkFixed(root.Find(group));
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -158,6 +161,7 @@ namespace PyroCrafter.Editor
             var rocketsWhistle = Skill("RocketsWhistle", "rockets_whistle", "Cañita silbadora", "Aditivo de silbido para la subida", SkillBranch.Products, rockets, 3);
             var rocketsRain = Skill("RocketsRain", "rockets_rain", "Cañita de lluvia", "2 cámaras: más alto y con lluvia", SkillBranch.Products, rockets, 4,
                 SkillEffect.RocketChambers, 2f);
+            var fountains = Skill("Fountains", "fountains", "Volcanes", "Banco 4: chispas desde el piso", SkillBranch.Products, bombs, 3);
             var hands = Skill("QuickHands", "quick_hands", "Manos rápidas", "Enrollar y cerrar, más rápido", SkillBranch.Shop, null, 1,
                 SkillEffect.HoldTime, 0.5f);
             var shelves = Released("Shelves", "shelves", "Estantes", "6 lugares junto al puesto", SkillBranch.Shop, hands, 1, SkillEffect.Shelves, 1f);
@@ -176,7 +180,7 @@ namespace PyroCrafter.Editor
             // They also hold bombs now.
             Reword(carry, "2 fosforitos en la mano", "2 productos en la mano");
             Reword(carryThree, "3 fosforitos en la mano", "3 productos en la mano");
-            var nodes = new[] { single, twice, thrice, bombs, bombsTwice, bombsThrice, rockets, rocketsWhistle, rocketsRain, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
+            var nodes = new[] { single, twice, thrice, bombs, bombsTwice, bombsThrice, rockets, rocketsWhistle, rocketsRain, fountains, hands, shelves, moreShelves, carry, carryThree, seller, maker, logistics };
             // Always rewritten: a skill missing from it could not be unlocked nor loaded back.
             var tree = LoadOrCreate<SkillTreeSO>($"{Root}/Data/Config/SkillTree.asset");
             Set(tree, "nodes", list =>
@@ -253,9 +257,11 @@ namespace PyroCrafter.Editor
             var effect = LoadOrCreatePrefab("PyroEffect", CreatePyroEffect, "Glow");
             AddColorLightIfMissing(effect);
             AddFlightIfMissing(effect);
+            AddFountainIfMissing(effect);
             Assign(so, "effectPrefab", effect.GetComponent<PyroEffect>());
             so.ApplyModifiedPropertiesWithoutUndo();
             BuildAftermath(Group("Aftermath", parent));
+            BuildChainReaction(Group("Chain Reaction", parent), testZone);
             return testZone;
         }
 
@@ -951,7 +957,8 @@ namespace PyroCrafter.Editor
                 Pack("BluePigmentPack", "Pigmento azul", Load<ChemicalSO>("Chemicals/PigmentBlue"), 10, 15),
                 Pack("RocketTubePack", "Tubos de vuelo", Load<ShellSO>("Shells/RocketTube"), 10, 120),
                 Pack("GuideStickPack", "Varillas guía", Load<GuideStickSO>("Sticks/GuideStick"), 10, 15),
-                Pack("WhistleMixPack", "Aditivo de silbido", Load<ChemicalSO>("Chemicals/WhistleMix"), 10, 60)
+                Pack("WhistleMixPack", "Aditivo de silbido", Load<ChemicalSO>("Chemicals/WhistleMix"), 10, 60),
+                Pack("FountainConePack", "Conos de volcán", Load<ShellSO>("Shells/FountainCone"), 10, 80)
             };
             var config = LoadOrCreate<ShopConfigSO>($"{Root}/Data/Config/ShopConfig.asset", so =>
             {

@@ -15,7 +15,7 @@ namespace PyroCrafter.Save
         /// Raise it when a field changes its name or meaning, and convert older files in <see cref="SaveMigration"/>.
         /// A new field needs neither: older files just leave it at its default.
         /// </summary>
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
 
         public int version = CurrentVersion;
         public Wallet wallet;

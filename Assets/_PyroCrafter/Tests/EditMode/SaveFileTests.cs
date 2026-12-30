@@ -64,7 +64,7 @@ namespace PyroCrafter.Tests
             Assert.IsTrue(_file.TryWrite(data));
             Assert.IsTrue(_file.TryRead(out var read));
 
-            Assert.AreEqual(6, SaveData.CurrentVersion);
+            Assert.AreEqual(7, SaveData.CurrentVersion);
             Assert.AreEqual(SaveData.CurrentVersion, read.version);
             Assert.AreEqual(rocket, read.launchStand);
             Assert.AreEqual((signature, true, 0.4f), (read.maker.recipe, read.maker.isPaused, read.maker.progress));
@@ -264,7 +264,7 @@ namespace PyroCrafter.Tests
                 ""fireworks"": [ { ""signature"": """ + rocket + @""" } ],
                 ""stations"": [ { ""step"": 4, ""shellId"": ""rocket_tube"", ""chambers"": [ { ""doses"": [ { ""chemicalId"": ""black_powder"", ""count"": 2 } ] } ] } ] }");
             Assert.IsTrue(_file.TryRead(out var read));
-            Assert.AreEqual(6, read.version);
+            Assert.AreEqual(SaveData.CurrentVersion, read.version);
             Assert.AreEqual((string.Empty, false, 0f), (read.maker.recipe, read.maker.isPaused, read.maker.progress));
             Assert.IsEmpty(read.tray);
             Assert.AreEqual((false, string.Empty, 0, string.Empty),
@@ -277,7 +277,35 @@ namespace PyroCrafter.Tests
 
             _file.TryWrite(read);
             Assert.IsTrue(_file.TryRead(out read));
-            Assert.AreEqual((6, 1), (read.version, read.stations.Count));
+            Assert.AreEqual((7, 1), (read.version, read.stations.Count));
+        }
+
+        [Test]
+        public void VersionSix_IsConverted_WithTheFourthBenchStillCovered()
+        {
+            const string cracker = "penny_cracker|black_powder:1|green_fuse";
+            WriteByHand(@"{ ""version"": 6, ""wallet"": { ""cents"": 4250 }, ""clock"": { ""day"": 9, ""hour"": 15.0 },
+                ""products"": { ""approvedSignatures"": [ """ + cracker + @""" ] }, ""stock"": { ""entries"": [ { ""id"": ""pigment_red"", ""units"": 2 } ] },
+                ""progression"": { ""level"": 14, ""xp"": 7, ""skillPoints"": 3 }, ""unlockedSkills"": [ ""bombs"", ""maker"", ""logistics"" ],
+                ""stations"": [ { ""step"": 1, ""shellId"": ""plastic_capsule"", ""chambers"": [] } ],
+                ""maker"": { ""recipe"": """ + cracker + @""", ""isPaused"": true, ""progress"": 0.5 },
+                ""tray"": [ { ""spot"": 1, ""signature"": """ + cracker + @""" } ],
+                ""logistics"": { ""isPaused"": true, ""componentId"": ""green_fuse"", ""units"": 4, ""firework"": """" } }");
+            Assert.IsTrue(_file.TryRead(out var read));
+            Assert.AreEqual(SaveData.CurrentVersion, read.version);
+            Assert.AreEqual((cracker, true, 0.5f), (read.maker.recipe, read.maker.isPaused, read.maker.progress));
+            Assert.AreEqual((1, cracker), (read.tray.Single().spot, read.tray.Single().signature));
+            Assert.AreEqual((true, "green_fuse", 4), (read.logistics.isPaused, read.logistics.componentId, read.logistics.units));
+            Assert.AreEqual((42.5m, 14, 3), (read.wallet.Money, read.progression.level, read.progression.skillPoints));
+            CollectionAssert.AreEqual(new[] { "bombs", "maker", "logistics" }, read.unlockedSkills);
+            Assert.AreEqual("plastic_capsule", read.stations.Single().shellId);
+            // Its cones start full, like any other supply never touched.
+            var cone = _catalog.Find("fountain_cone");
+            Assert.AreEqual((cone.StockCapacity, 2), (read.stock.UnitsOf(cone), read.stock.UnitsOf(_catalog.Find("pigment_red"))));
+
+            _file.TryWrite(read);
+            Assert.IsTrue(_file.TryRead(out read));
+            Assert.AreEqual((7, 1), (read.version, read.stations.Count));
         }
 
         [Test]

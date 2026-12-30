@@ -178,3 +178,8 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 12839d90a2ab793428ab0fc53e97f9c0, type: 3}
     maxVoices: 3
     pitchSpread: 0.06
+  - name: Fountain
+    clips:
+    - {fileID: 8300000, guid: 9252bf1594288c04388f4b4c422ef333, type: 3}
+    maxVoices: 3
+    pitchSpread: 0.06

@@ -302,13 +302,13 @@ namespace PyroCrafter.Tests
         public IEnumerator EveryWay_IsClearOfWallsAndFurniture_AndEndsWithinReach()
         {
             _desk.Unlock(Hiring);
-            _desk.Unlock("more_shelves", "penny_cracker_2", "penny_cracker_3", "bombs", "rockets");
+            _desk.Unlock("more_shelves", "penny_cracker_2", "penny_cracker_3", "bombs", "rockets", "fountains");
             // They open it when they get there.
             Object.FindAnyObjectByType<GarageDoor>().Interact(null);
             yield return new WaitForSeconds(1.2f);
             Physics.SyncTransforms();
             var waypoints = GameObject.Find("Logistics/Hall").GetComponentsInChildren<Transform>();
-            Assert.AreEqual(16, waypoints.Length);
+            Assert.AreEqual(17, waypoints.Length);
             foreach (var waypoint in waypoints)
             {
                 Assert.IsTrue(Physics.Raycast(waypoint.position + Vector3.up * 0.5f, Vector3.down, out var ground, 1f, 1 << GameLayers.Default));
@@ -324,6 +324,7 @@ namespace PyroCrafter.Tests
 
             Assert.Less(Vector3.Distance(Flat("By the Tray"), Flat(OnTheTraySpot(0))), 1f);
             Assert.Less(Vector3.Distance(Flat("By Bench 3"), Flat(new Workbench(ShellKind.Rocket).Stick.transform.position)), 1.3f);
+            Assert.Less(Vector3.Distance(Flat("By Bench 4"), Flat(new Workbench(ShellKind.Fountain).Station.transform.position)), 1.3f);
             Assert.Less(Vector3.Distance(Flat("By Shelf 1"), Flat(_shelves.Shelves[0].PositionOf(0))), 0.9f);
             Assert.Less(Vector3.Distance(Flat("By Shelf 2"), Flat(_shelves.Shelves[1].PositionOf(5))), 0.9f);
 

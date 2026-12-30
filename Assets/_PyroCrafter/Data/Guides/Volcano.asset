@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b8e8e2b0120ad4eafce2e72484e5d6, type: 3}
+  m_Name: Volcano
+  m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Data.RecipeGuideSO
+  shell: {fileID: 11400000, guid: 667f6e2258fdaf942b60dc74753bed72, type: 2}
+  chambers:
+  - doses:
+    - chemical: {fileID: 11400000, guid: 488f9657100c1634682807843db1d36c, type: 2}
+      count: 2
+    - chemical: {fileID: 11400000, guid: b085543a66979f648885af8cff7842ea, type: 2}
+      count: 2
+  fuse: {fileID: 11400000, guid: 940523bade06ecb479ef20abbf0b1a27, type: 2}
+  steps:
+  - "Desbloque\xE1 Volcanes con [Tab]: se destapa el Banco 4 del garage"
+  - "Pon\xE9 el cono y manten\xE9 para armarlo"
+  - "Carg\xE1 p\xF3lvora: sola, el chorro es dorado. Con pigmentos, toma su color"
+  - "Manten\xE9 para cerrarlo y pon\xE9 la mecha"
+  - 'Al patio: parado en el piso, y encendelo. En la mano no se puede'
+  - "Reacci\xF3n en cadena: en su mejor momento enciende lo que est\xE9 apoyado cerca"

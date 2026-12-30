@@ -65,6 +65,7 @@ namespace PyroCrafter.Editor
                 SoundId.Refuse => Refuse(seed),
                 SoundId.DayAmbience => DayAmbience(seed),
                 SoundId.NightAmbience => NightAmbience(seed),
+                SoundId.Fountain => Fountain(seed),
                 _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
             };
             return Finish(samples, IsLoop(sound));
@@ -225,6 +226,34 @@ namespace PyroCrafter.Editor
                 return 0.55f * Mathf.Sin(angle) * Decay(time, 0.002f, 0.1f);
             });
             return Echo(track.Samples, SmallEcho);
+        }
+
+        // The whole life of a jet, as long as it takes to be seen: it wakes up, roars and dies out.
+        private static float[] Fountain(int seed)
+        {
+            const float seconds = 5.2f, end = 4.6f;
+            var track = new Track(seconds, seed);
+            var (hiss, body, floor, flutter) = (new Filter(), new Filter(), new Filter(), new Filter());
+            track.Add(0f, seconds, time =>
+            {
+                var (power, noise) = (Power(time), track.Noise());
+                var spit = Mathf.Clamp(0.8f + 7f * flutter.Low(track.Noise(), 18f, 0.7f), 0.4f, 1.25f);
+                return power * spit * (0.32f * hiss.High(noise, 4400f - 1200f * power, 0.8f) + 0.9f * body.Band(noise, 700f + 900f * power, 0.7f))
+                       + 2.2f * power * power * floor.Low(track.Noise(), 170f, 0.8f);
+            });
+            for (var i = 0; i < 420; i++)
+            {
+                var at = track.Between(0f, end);
+                if (track.Between(0f, 1f) < Power(at)) Snap(track, at, track.Between(0.15f, 0.75f));
+            }
+
+            return Echo(track.Samples, SmallEcho);
+
+            static float Power(float time)
+            {
+                var share = time / end;
+                return share < 0.45f ? 0.08f + 0.92f * Mathf.Pow(share / 0.45f, 1.6f) : share < 0.68f ? 1f : Mathf.Pow(Mathf.Clamp01(1f - (share - 0.68f) / 0.4f), 1.4f);
+            }
         }
 
         private static float[] Climb(int seed) => Loop(2.2f, 0.3f, seed, (track, seconds) =>
