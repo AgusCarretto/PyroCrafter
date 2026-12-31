@@ -1,3 +1,4 @@
+using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
@@ -17,6 +18,8 @@ namespace PyroCrafter.Pyrotechnics
         private const float MinUpright = 0.9f;
         // What is left of a cord that burnt down, so the last ember still has something to sit on.
         private const float CordStub = 0.1f;
+        // What fits in the hand as it is. From there up, it moves aside.
+        private const float HandWidth = 0.08f, HandHeight = 0.14f;
         private const float EmberPulse = 0.3f, EmberRate = 23f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -30,7 +33,7 @@ namespace PyroCrafter.Pyrotechnics
             "Where colours show, each one starts with a band per chamber, from the first to go off to the last.")]
         private GameObject[] chamberLooks = { };
 
-        [SerializeField, Tooltip("Seen only when it whistles. Optional.")] private GameObject whistleLook;
+        [SerializeField, Tooltip("For those that grow with what they have inside. The others have looks.")] private FireworkShape shape;
 
         // Cached because the interaction prompt reads it every frame.
         private string _displayName;
@@ -43,6 +46,13 @@ namespace PyroCrafter.Pyrotechnics
         public ProductStatus Status { get; private set; }
         public bool IsLit { get; private set; }
         public Transform FuseTip => fuseTip;
+        /// <summary>Where a jet comes out.</summary>
+        public Vector3 Mouth => shape != null ? shape.Mouth.position : fuseTip.position;
+        public float MouthRadius => shape != null ? shape.MouthRadius : 0f;
+        /// <summary>How far from its middle its stick is, for whatever holds it by it.</summary>
+        public float StickOffset => shape is RocketShape rocket ? rocket.StickOffset : 0f;
+        /// <summary>From side to side, in metres.</summary>
+        public float Width => GetComponent<BoxCollider>().size.x;
         public override string DisplayName => _displayName;
         // Whatever is burning has to stay at hand to be thrown, so nothing is put in front of it.
         public override bool IsStackable => !IsLit;
@@ -66,9 +76,29 @@ namespace PyroCrafter.Pyrotechnics
             Recipe = recipe;
             _testZone = testZone;
             for (var i = 0; i < chamberLooks.Length; i++) chamberLooks[i].SetActive(i == recipe.Chambers.Count - 1);
-            if (recipe.Shell.TakesColor) ShowColors();
-            if (whistleLook != null) whistleLook.SetActive(recipe.HasWhistle);
+            if (shape != null) Fit();
+            else if (recipe.Shell.TakesColor) ShowColors();
             SetStatus(status);
+        }
+
+        // Its middle is always in the middle of what it takes up, and the cord goes wherever its end is now.
+        private void Fit()
+        {
+            shape.Show(Recipe.Chambers.Select(chamber => chamber.Doses).ToArray());
+            GetComponent<BoxCollider>().size = new Vector3(shape.Width, shape.Height, shape.Width);
+            var foot = Vector3.down * (shape.Height / 2f);
+            shape.transform.localPosition = foot;
+            var length = fuseTip.localPosition - cord.localPosition;
+            cord.localPosition = foot + shape.FuseBase;
+            fuseTip.localPosition = cord.localPosition + length;
+        }
+
+        // The big ones are held lower or further to the side, so that they never cover what is in front.
+        protected override void OnGrabbed()
+        {
+            if (shape == null) return;
+            var aside = Mathf.Max(0f, shape.Width - HandWidth) / 2f;
+            transform.localPosition = new Vector3(aside, Mathf.Min(0f, HandHeight - shape.Height / 2f), aside);
         }
 
         // Only pigments show. A band stays white with or without powder, so an empty chamber does not give itself away.

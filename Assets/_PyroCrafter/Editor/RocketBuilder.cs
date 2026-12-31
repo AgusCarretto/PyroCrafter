@@ -1,3 +1,4 @@
+using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
@@ -52,7 +53,7 @@ namespace PyroCrafter.Editor
                 Assign(so, "separator", AssetDatabase.LoadAssetAtPath<SeparatorSO>($"{Root}/Data/Separators/PaperDisc.asset"));
                 Assign(so, "stick", stick);
             });
-            UseFirework(rocket, "SkyRocket", () => CreateSkyRocket(texts));
+            UseFirework(rocket, "SkyRocket", () => CreateSkyRocket(texts), NewestRocketPart);
             return rocket;
         }
 
@@ -191,9 +192,9 @@ namespace PyroCrafter.Editor
             WorldText("Text", sign, new Vector3(0f, 0f, -0.0085f), Quaternion.identity, new Vector2(0.15f, 0.05f), texts.LaunchStandSign, 0.34f, Ink)
                 .fontStyle = FontStyles.Bold;
 
-            // The stick is at one side of the rocket, and it is what goes in the middle of the tube.
+            // Where the stick goes. Each rocket moves aside as much as it is wide.
             var spot = Group("Spot", root);
-            spot.localPosition = new Vector3(-0.0148f, top - depth, 0f);
+            spot.localPosition = new Vector3(0f, top - depth, 0f);
             var stand = root.gameObject.AddComponent<LaunchStand>();
             var so = new SerializedObject(stand);
             Assign(so, "texts", texts);
@@ -215,16 +216,16 @@ namespace PyroCrafter.Editor
             var lying = Quaternion.Euler(0f, 0f, 90f);
             var place = 0;
 
-            var tubeSize = new Vector3(RocketTubeHeight, RocketTubeWidth, RocketTubeWidth);
+            var tubeSize = new Vector3(RocketShape.BaseTube, RocketShape.BaseRadius * 2f, RocketShape.BaseRadius * 2f);
             var tube = CarryableBody("Rocket Tube", bench, tubeSize);
-            Turned("Visual", tube.transform, new Vector3(RocketTubeHeight / 2f, 0f, 0f), RocketPaper(), "RocketPaper").transform.localRotation = lying;
+            Turned("Visual", tube.transform, new Vector3(RocketShape.BaseTube / 2f, 0f, 0f), RocketPaper(), "RocketPaper").transform.localRotation = lying;
             Supply(tube, rocket, tubeSize.y);
 
-            var stickSize = new Vector3(0.19f, 0.02f, 0.03f);
+            var stickSize = new Vector3(0.21f, 0.02f, 0.03f);
             var sticks = CarryableBody("Guide Stick", bench, stickSize);
             // A single piece, because what runs out is faded as a whole.
             var stick = new Vector3(stickSize.x, 0.0075f, 0.0075f);
-            Solid("Visual", sticks.transform, Vector3.zero, ArtMeshes.Combine("Guide Sticks", (stick, new Vector3(0f, -0.006f, -0.01f)),
+            Solid("Visual", sticks.transform, Vector3.zero, ArtMeshes.Combine("Guide Stick Bundle", (stick, new Vector3(0f, -0.006f, -0.01f)),
                 (stick, new Vector3(0.004f, -0.006f, 0f)), (stick, new Vector3(-0.003f, -0.006f, 0.01f)),
                 (stick, new Vector3(-0.002f, 0.002f, -0.005f)), (stick, new Vector3(0.005f, 0.002f, 0.005f))), Mat("PaleWood"));
             Supply(sticks, rocket.Stick, stickSize.y);
@@ -277,15 +278,20 @@ namespace PyroCrafter.Editor
             BenchSign(parent, 1.7f, 2.425f, texts.ThirdBenchSign);
 
             // Three finished ones on the wall, at each side of the sign: tranquil, whistling and rain.
+            var colors = new[] { "PigmentRed", "PigmentGreen", "PigmentBlue", "PigmentBlue", "PigmentRed", "PigmentGreen" };
             for (var i = 0; i < 6; i++)
             {
                 var sample = Group("Sample", parent);
-                sample.localPosition = new Vector3((i < 3 ? -0.92f : 0.64f) + i % 3 * 0.14f, 1.5f, 2.39f);
-                sample.localScale = Vector3.one * 1.15f;
-                RocketTubeAndNose(sample, RocketTail);
-                RocketStick(sample);
-                RocketStages(sample, RocketTail, i % 3 == 2 ? 2 : 1);
-                if (i % 3 == 1) RocketWhistle(sample, RocketTail);
+                sample.localPosition = new Vector3((i < 3 ? -0.92f : 0.64f) + i % 3 * 0.14f, 1.44f, 2.39f);
+                sample.localScale = Vector3.one * 0.85f;
+                var mixes = (i % 3) switch
+                {
+                    0 => new[] { Mix(("BlackPowder", 1), (colors[i], 1)) },
+                    1 => new[] { Mix(("BlackPowder", 2), (colors[i], 2), ("WhistleMix", 1)) },
+                    _ => new[] { Mix(("BlackPowder", 2), (colors[i], 2)), Mix(("BlackPowder", 2), (colors[i - 2], 2)) }
+                };
+                var shape = RocketPieces(sample, RocketStage.Guided);
+                Freeze(shape, mixes, band => JarOf(mixes[Mathf.Min(band, mixes.Length - 1)][1].Chemical), new[] { "Band 1", "Band 2" }.Select(name => sample.Find(name).GetComponent<Renderer>()).ToArray());
             }
 
             Seen("Rail", parent, new Vector3(-0.78f, 1.61f, 2.415f), new Vector3(0.46f, 0.03f, 0.02f), Mat("DarkMetal"));

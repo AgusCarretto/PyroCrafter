@@ -236,8 +236,15 @@ namespace PyroCrafter.Editor
             var source = LoadOrCreatePrefab("SoundSource", CreateSoundSource);
             AddDistanceIfMissing(source);
             Assign(audioSo, "sourcePrefab", source.GetComponent<AudioSource>());
+            Assign(audioSo, "farSourcePrefab", LoadOrCreatePrefab("SoundSourceFar", CreateFarSoundSource).GetComponent<AudioSource>());
             Assign(audioSo, "library", SoundBuilder.BuildLibrary());
+            // The house and the garage, walls included.
+            var rooms = audioSo.FindProperty("rooms");
+            rooms.arraySize = 2;
+            rooms.GetArrayElementAtIndex(0).boundsValue = new Bounds(new Vector3(0f, WallHeight / 2f, 0f), new Vector3(6f, WallHeight + 0.4f, 5f));
+            rooms.GetArrayElementAtIndex(1).boundsValue = InsideOfGarage;
             audioSo.ApplyModifiedPropertiesWithoutUndo();
+            MixerBuilder.Assign(sounds);
             BuildAmbience(Group("Ambience", parent));
 
             var zone = Group("Test Zone", parent);
@@ -277,6 +284,28 @@ namespace PyroCrafter.Editor
             return item;
         }
 
+        // For explosions and rockets: they fade as anything does in the open air, half as loud at twice the distance, and never quite end.
+        // Where it starts to fade is up to each sound.
+        private static GameObject CreateFarSoundSource()
+        {
+            var item = new GameObject("SoundSourceFar");
+            var source = item.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.spread = 60f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.maxDistance = 250f;
+            // Before anything else, if there were ever too many.
+            source.priority = 64;
+            var filter = item.AddComponent<AudioLowPassFilter>();
+            filter.lowpassResonanceQ = 1f;
+            // In shares of 22 kHz.
+            filter.customCutoffCurve = new AnimationCurve(new Keyframe(0f, 1f, 0f, 0f), new Keyframe(0.04f, 0.95f, -1f, -1f),
+                new Keyframe(0.16f, 0.6f, -1.6f, -1.6f), new Keyframe(1f, 0.1f, -0.1f, 0f));
+            return item;
+        }
+
         // Loses its edge as it gets further away, and is gone at the end of its reach instead of staying on forever.
         private static void AddDistanceIfMissing(GameObject prefab)
         {
@@ -310,6 +339,8 @@ namespace PyroCrafter.Editor
                 source.playOnAwake = false;
                 source.loop = true;
                 source.volume = 0f;
+                // Birds and crickets are also on the other side of the wall.
+                source.outputAudioMixerGroup = MixerBuilder.Outdoors;
                 // The first to stay if there were ever too many.
                 source.priority = 0;
                 return source;
@@ -788,6 +819,10 @@ namespace PyroCrafter.Editor
             public Renderer Powder;
             public GameObject[] Rings;
             public float MoundPerDose;
+            // Those that grow with what goes in, the open one first.
+            public FireworkShape[] Shapes = { };
+            public float OutputSpacing = 0.07f;
+            public int MaxOutputs = 6;
         }
 
         /// <param name="shape">Makes the pieces of its casing, standing on the point it is given.</param>
@@ -824,6 +859,8 @@ namespace PyroCrafter.Editor
             Assign(so, "testZone", testZone);
             Assign(so, "pourPoint", pour);
             Assign(so, "output", output);
+            so.FindProperty("outputSpacing").floatValue = pieces.OutputSpacing;
+            so.FindProperty("maxOutputs").intValue = pieces.MaxOutputs;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var view = new SerializedObject(root.gameObject.AddComponent<AssemblyStationView>());
@@ -836,6 +873,8 @@ namespace PyroCrafter.Editor
             Assign(view, "separator", pieces.Separator);
             AssignAll(view, "chamberRings", pieces.Rings);
             view.FindProperty("moundPerDose").floatValue = pieces.MoundPerDose;
+            AssignAll(view, "shapes", pieces.Shapes);
+            Assign(view, "pourPoint", pour);
             view.ApplyModifiedPropertiesWithoutUndo();
             return station;
         }
@@ -1116,8 +1155,9 @@ namespace PyroCrafter.Editor
         private static StandShelves BuildShelves(Transform parent, GameTextSO texts, GameSession session)
         {
             const int columns = 3;
-            const float width = 0.9f, depth = 0.34f, board = 0.03f;
-            var heights = new[] { 0.62f, 0.96f };
+            const float width = 0.9f, depth = 0.34f, board = 0.03f, crown = 1.555f;
+            // Room for the tallest rocket that can be sold, and for the marker over it.
+            var heights = new[] { 0.4f, 0.98f };
             var wood = Mat("Wood");
 
             var shelves = new StandShelf[2];
@@ -1127,7 +1167,7 @@ namespace PyroCrafter.Editor
                 shelf.localPosition = new Vector3(s == 0 ? -1.6f : 1.6f, 0f, 0f);
                 foreach (var x in new[] { -0.5f, 0.5f })
                 foreach (var z in new[] { -0.5f, 0.5f })
-                    Box("Post", shelf, new Vector3(x * width, 0.65f, z * depth), new Vector3(0.045f, 1.3f, 0.045f), wood).layer = GameLayers.Interactable;
+                    Box("Post", shelf, new Vector3(x * width, crown / 2f, z * depth), new Vector3(0.045f, crown, 0.045f), wood).layer = GameLayers.Interactable;
 
                 var spots = new List<Transform>();
                 foreach (var height in heights)
@@ -1145,7 +1185,7 @@ namespace PyroCrafter.Editor
 
                 // A crown in the colours of the awning, so it reads as part of the stand.
                 for (var i = 0; i < 5; i++)
-                    Seen("Crown", shelf, new Vector3((i - 2) * 0.19f, 1.3f, 0f), new Vector3(0.19f, 0.05f, depth + 0.08f), Mat(i % 2 == 0 ? "ShirtRed" : "Paper"));
+                    Seen("Crown", shelf, new Vector3((i - 2) * 0.19f, crown, 0f), new Vector3(0.19f, 0.05f, depth + 0.08f), Mat(i % 2 == 0 ? "ShirtRed" : "Paper"));
 
                 shelves[s] = shelf.gameObject.AddComponent<StandShelf>();
                 var shelfSo = new SerializedObject(shelves[s]);

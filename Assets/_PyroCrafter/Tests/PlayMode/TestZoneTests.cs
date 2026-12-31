@@ -274,7 +274,7 @@ namespace PyroCrafter.Tests
             // What was heard while making them, and the jingles, take their time whatever the speed of the game.
             yield return new WaitForSecondsRealtime(1f);
             Assert.AreEqual(0, Sources(FindObjectsInactive.Exclude));
-            var pooled = Sources(FindObjectsInactive.Include);
+            var pooled = 0;
             for (var round = 0; round < fireworks.Length; round++)
             {
                 fireworks[round].Ignite();
@@ -285,6 +285,8 @@ namespace PyroCrafter.Tests
                 yield return new WaitForSecondsRealtime(2f);
                 Assert.AreEqual(0, Active<PyroEffect>());
                 Assert.AreEqual(0, Sources(FindObjectsInactive.Exclude));
+                // The first one makes those it needs: explosions have a pool of their own.
+                if (round == 0) pooled = Sources(FindObjectsInactive.Include);
             }
 
             Assert.AreEqual(1, All<PyroEffect>(), "the same effect every round");

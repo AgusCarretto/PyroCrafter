@@ -7,8 +7,8 @@ using Random = System.Random;
 namespace PyroCrafter.Editor
 {
     /// <summary>
-    /// Every sound of the game, made out of noise, sines and filters. Nothing is recorded, and the same sound always comes
-    /// out identical, down to the last sample.
+    /// The sounds of the game that are not recorded, made out of noise, sines and filters. The same one always comes out
+    /// identical, down to the last sample. Fireworks and the lighter are recordings: see <see cref="SoundBuilder"/>.
     /// </summary>
     public static class SoundSynth
     {
@@ -21,8 +21,7 @@ namespace PyroCrafter.Editor
         /// <summary>How many versions there are of a sound, so that what is heard often never repeats itself.</summary>
         public static int VariationsOf(SoundId sound) => sound switch
         {
-            SoundId.Pop or SoundId.StrongPop or SoundId.Burst or SoundId.SkyBurst => 3,
-            SoundId.HarshBurst or SoundId.Crackle or SoundId.PutOnWood or SoundId.PutOnConcrete or SoundId.PaperRoll or SoundId.PlasticClick or SoundId.BoxThud => 2,
+            SoundId.PutOnWood or SoundId.PutOnConcrete or SoundId.PaperRoll or SoundId.PlasticClick or SoundId.BoxThud => 2,
             _ => 1
         };
 
@@ -32,22 +31,8 @@ namespace PyroCrafter.Editor
         {
             // A seed of its own for each file keeps them all different and always the same.
             var seed = ((int)sound + 1) * 101 + variation;
-            var shift = variation / 2f;
             var samples = sound switch
             {
-                SoundId.FuseHiss => FuseHiss(seed),
-                SoundId.Pop => Blast(seed, 0.75f, 0.06f + shift * 0.08f, 1.1f, 0.3f, SmallEcho),
-                SoundId.StrongPop => Blast(seed, 1.15f, 0.3f + shift * 0.1f, 1f, 0.45f, SmallEcho),
-                SoundId.Burst => Blast(seed, 1.9f, 0.62f + shift * 0.12f, 0.8f, 0.6f, YardEcho),
-                SoundId.SkyBurst => Blast(seed, 3.4f, 0.88f + shift * 0.12f, 0.4f, 0.95f, SkyEcho),
-                SoundId.DryClick => DryClick(seed),
-                SoundId.HarshBurst => HarshBurst(seed),
-                SoundId.TipCharge => TipCharge(seed),
-                SoundId.Crackle => Crackle(seed),
-                SoundId.Launch => Launch(seed),
-                SoundId.Climb => Climb(seed),
-                SoundId.Whistle => Whistle(seed),
-                SoundId.Lighter => Lighter(seed),
                 SoundId.PutOnWood => PutOnWood(seed),
                 SoundId.PutOnConcrete => PutOnConcrete(seed),
                 SoundId.PaperRoll => PaperRoll(seed),
@@ -65,98 +50,9 @@ namespace PyroCrafter.Editor
                 SoundId.Refuse => Refuse(seed),
                 SoundId.DayAmbience => DayAmbience(seed),
                 SoundId.NightAmbience => NightAmbience(seed),
-                SoundId.Fountain => Fountain(seed),
-                _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null)
+                _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, "This one is a recording.")
             };
-            return Finish(samples, IsLoop(sound));
-        }
-
-        public static bool IsLoop(SoundId sound) => IsAmbience(sound) || sound is SoundId.FuseHiss or SoundId.Climb or SoundId.TipCharge;
-
-        // ---- Explosions
-
-        private static readonly (float Delay, float Gain, float Cutoff)[] SmallEcho = { (0.085f, 0.16f, 1500f), (0.19f, 0.08f, 900f) };
-        private static readonly (float Delay, float Gain, float Cutoff)[] YardEcho = { (0.11f, 0.26f, 1300f), (0.24f, 0.15f, 850f), (0.43f, 0.08f, 600f) };
-        // Far apart: up there, the first thing to answer is the other side of the street.
-        private static readonly (float Delay, float Gain, float Cutoff)[] SkyEcho =
-            { (0.24f, 0.34f, 1100f), (0.47f, 0.24f, 800f), (0.79f, 0.17f, 600f), (1.18f, 0.11f, 450f), (1.66f, 0.07f, 340f) };
-
-        /// <param name="size">From a firecracker, 0, to the biggest one, 1. It goes deeper and lasts longer.</param>
-        /// <param name="crack">Of the sharp edge at the start.</param>
-        /// <param name="air">Of the rumble that stays behind.</param>
-        private static float[] Blast(int seed, float seconds, float size, float crack, float air, (float Delay, float Gain, float Cutoff)[] echo)
-        {
-            var track = new Track(seconds, seed);
-            var tune = track.Between(0.94f, 1.06f);
-
-            // The punch: a drop to the bottom of what speakers can give, driven a little so that small ones hear it too.
-            var (low, high, sweep) = (Mathf.Lerp(98f, 37f, size) * tune, Mathf.Lerp(420f, 165f, size) * tune, Mathf.Lerp(0.012f, 0.05f, size));
-            var (punch, weight) = (Mathf.Lerp(0.032f, 0.24f, size), Mathf.Lerp(0.5f, 0.9f, size));
-            var angle = 0f;
-            track.Add(0f, seconds, time =>
-            {
-                angle += Tau * (low + (high - low) * Mathf.Exp(-time / sweep)) / SampleRate;
-                return weight * Drive(1.9f * Mathf.Sin(angle)) * Decay(time, 0.0008f, punch);
-            });
-
-            var edge = new Filter();
-            track.Add(0f, 0.09f, time => crack * edge.High(track.Noise(), 1700f, 0.8f) * Decay(time, 0.0002f, 0.004f + 0.005f * size));
-
-            // The body closes from bright to dull, as the pressure drops.
-            var body = new Filter();
-            var (open, closing, fade) = (Mathf.Lerp(7200f, 4300f, size) * tune, Mathf.Lerp(0.02f, 0.09f, size), Mathf.Lerp(0.035f, 0.15f, size));
-            track.Add(0f, seconds, time => 1.5f * body.Low(track.Noise(), 260f + open * Mathf.Exp(-time / closing), 0.8f) * Decay(time, 0.0006f, fade));
-
-            var rumble = new Filter();
-            var (depth, stay) = (Mathf.Lerp(420f, 170f, size), Mathf.Lerp(0.09f, 0.6f, size));
-            track.Add(0f, seconds, time => air * 5f * rumble.Low(track.Noise(), depth, 0.7f) * Decay(time, 0.02f, stay));
-            return Echo(Saturate(track.Samples, 1.25f), echo);
-        }
-
-        // Torn and uneven, to tell it apart from a clean one with the eyes closed.
-        private static float[] HarshBurst(int seed)
-        {
-            var track = new Track(1.5f, seed);
-            var (tear, low) = (new Filter(), new Filter());
-            var gate = 1f;
-            track.Add(0f, 1.2f, time =>
-            {
-                if (track.Chance(70f)) gate = track.Between(0.15f, 1f);
-                return Drive(5f * tear.Band(track.Noise(), 900f + 2600f * Mathf.Exp(-time / 0.12f), 0.7f) * gate) * Decay(time, 0.0008f, 0.17f);
-            });
-            var angle = 0f;
-            track.Add(0f, 1.2f, time =>
-            {
-                angle += Tau * (44f + 120f * Mathf.Exp(-time / 0.03f)) / SampleRate;
-                return 0.9f * Drive(3f * Mathf.Sin(angle)) * Decay(time, 0.001f, 0.17f);
-            });
-            track.Add(0f, 1.4f, time => 4f * low.Low(track.Noise(), 260f, 0.7f) * Decay(time, 0.02f, 0.3f));
-            for (var i = 0; i < 9; i++) Snap(track, track.Between(0.08f, 0.75f), track.Between(0.15f, 0.4f));
-            return Echo(Saturate(track.Samples, 1.6f), YardEcho);
-        }
-
-        // It should have been an explosion: a puff and nothing else.
-        private static float[] DryClick(int seed)
-        {
-            var track = new Track(0.5f, seed);
-            var puff = new Filter();
-            Knock(track, 0f, 0.7f, (1850f, 0.6f, 0.006f), (3100f, 0.3f, 0.004f), (640f, 0.5f, 0.012f));
-            Knock(track, 0.055f, 0.35f, (1500f, 0.6f, 0.005f), (2700f, 0.3f, 0.004f));
-            track.Add(0.02f, 0.45f, time => 0.75f * puff.Band(track.Noise(), 700f + 1500f * Mathf.Exp(-time / 0.06f), 0.8f) * Decay(time, 0.015f, 0.08f));
-            return track.Samples;
-        }
-
-        private static float[] Crackle(int seed)
-        {
-            var track = new Track(1.6f, seed);
-            // Slow at first, then all at once, and a few that arrive late.
-            for (var i = 0; i < 64; i++)
-            {
-                var when = i < 50 ? 0.12f + 0.85f * Mathf.Sqrt(track.Between(0f, 1f)) : track.Between(0.9f, 1.35f);
-                Snap(track, when, track.Between(0.25f, 1f));
-            }
-
-            return Echo(track.Samples, SmallEcho);
+            return Finish(samples, IsAmbience(sound));
         }
 
         // A single dry pop, tiny and sharp.
@@ -170,139 +66,6 @@ namespace PyroCrafter.Editor
                 return gain * (1.5f * ring.Band(noise, pitch, 1.6f) + 0.5f * edge.High(noise, 5000f, 0.7f)) * Decay(time, 0.0002f, fade)
                        + gain * 0.16f * Mathf.Sin(Tau * knock * time) * Decay(time, 0.0005f, 0.005f);
             });
-        }
-
-        // ---- What burns
-
-        private static float[] FuseHiss(int seed) => Loop(2.4f, 0.3f, seed, (track, seconds) =>
-        {
-            var (hiss, body, flutter) = (new Filter(), new Filter(), new Filter());
-            track.Add(0f, seconds, _ =>
-            {
-                var noise = track.Noise();
-                var wave = Mathf.Clamp(0.62f + 9f * flutter.Low(track.Noise(), 14f, 0.7f), 0.2f, 1.2f);
-                return wave * (0.22f * hiss.High(noise, 3800f, 0.8f) + 0.7f * body.Band(noise, 1900f, 0.8f));
-            });
-            for (var i = 0; i < seconds * 42f; i++) Snap(track, track.Between(0f, seconds - 0.05f), track.Between(0.08f, 0.42f));
-        });
-
-        // Sparks, and over them a shimmer that climbs. It is cut by the explosion.
-        private static float[] TipCharge(int seed) => Loop(1.8f, 0.25f, seed, (track, seconds) =>
-        {
-            var hiss = new Filter();
-            track.Add(0f, seconds, time => 0.22f * hiss.High(track.Noise(), 5200f, 0.8f) * (0.6f + 0.4f * Mathf.Min(1f, time / 0.8f)));
-            var notes = new[] { 1180f, 1770f, 2360f, 3540f, 4720f };
-            for (var i = 0; i < notes.Length; i++)
-            {
-                var (pitch, phase, rate) = (notes[i], track.Between(0f, Tau), track.Between(9f, 17f));
-                var angle = 0f;
-                var gain = 0.1f / (1f + i * 0.5f);
-                track.Add(0f, seconds, time =>
-                {
-                    angle += Tau * pitch * (1f + 0.42f * Mathf.Min(1f, time / 0.95f)) / SampleRate;
-                    return gain * Mathf.Sin(angle) * (0.55f + 0.45f * Mathf.Sin(Tau * rate * time + phase)) * Mathf.Min(1f, 0.25f + time);
-                });
-            }
-
-            for (var i = 0; i < 70; i++) Snap(track, track.Between(0f, seconds - 0.05f), track.Between(0.1f, 0.4f));
-        });
-
-        private static float[] Launch(int seed)
-        {
-            var track = new Track(1.8f, seed);
-            var (jet, air, floor) = (new Filter(), new Filter(), new Filter());
-            // The pressure opens at once and then goes away with it.
-            track.Add(0f, 1.8f, time =>
-            {
-                var pitch = 420f + 2300f * Mathf.Min(1f, time / 0.14f) * Mathf.Exp(-Mathf.Max(0f, time - 0.14f) / 0.75f);
-                return 1.5f * jet.Band(track.Noise(), pitch, 0.75f) * Decay(time, 0.045f, 0.42f);
-            });
-            track.Add(0f, 1.5f, time => 0.4f * air.High(track.Noise(), 4800f, 0.7f) * Decay(time, 0.02f, 0.2f));
-            track.Add(0f, 1.2f, time => 4f * floor.Low(track.Noise(), 190f, 0.8f) * Decay(time, 0.03f, 0.22f));
-            var angle = 0f;
-            track.Add(0f, 0.5f, time =>
-            {
-                angle += Tau * (58f + 90f * Mathf.Exp(-time / 0.03f)) / SampleRate;
-                return 0.55f * Mathf.Sin(angle) * Decay(time, 0.002f, 0.1f);
-            });
-            return Echo(track.Samples, SmallEcho);
-        }
-
-        // The whole life of a jet, as long as it takes to be seen: it wakes up, roars and dies out.
-        private static float[] Fountain(int seed)
-        {
-            const float seconds = 5.2f, end = 4.6f;
-            var track = new Track(seconds, seed);
-            var (hiss, body, floor, flutter) = (new Filter(), new Filter(), new Filter(), new Filter());
-            track.Add(0f, seconds, time =>
-            {
-                var (power, noise) = (Power(time), track.Noise());
-                var spit = Mathf.Clamp(0.8f + 7f * flutter.Low(track.Noise(), 18f, 0.7f), 0.4f, 1.25f);
-                return power * spit * (0.32f * hiss.High(noise, 4400f - 1200f * power, 0.8f) + 0.9f * body.Band(noise, 700f + 900f * power, 0.7f))
-                       + 2.2f * power * power * floor.Low(track.Noise(), 170f, 0.8f);
-            });
-            for (var i = 0; i < 420; i++)
-            {
-                var at = track.Between(0f, end);
-                if (track.Between(0f, 1f) < Power(at)) Snap(track, at, track.Between(0.15f, 0.75f));
-            }
-
-            return Echo(track.Samples, SmallEcho);
-
-            static float Power(float time)
-            {
-                var share = time / end;
-                return share < 0.45f ? 0.08f + 0.92f * Mathf.Pow(share / 0.45f, 1.6f) : share < 0.68f ? 1f : Mathf.Pow(Mathf.Clamp01(1f - (share - 0.68f) / 0.4f), 1.4f);
-            }
-        }
-
-        private static float[] Climb(int seed) => Loop(2.2f, 0.3f, seed, (track, seconds) =>
-        {
-            var (jet, air, flutter) = (new Filter(), new Filter(), new Filter());
-            track.Add(0f, seconds, _ =>
-            {
-                var noise = track.Noise();
-                var wave = Mathf.Clamp(0.7f + 7f * flutter.Low(track.Noise(), 22f, 0.7f), 0.3f, 1.2f);
-                return wave * (0.9f * jet.Band(noise, 1150f, 0.9f) + 0.22f * air.High(noise, 4500f, 0.7f));
-            });
-        });
-
-        // Air through a hole, not a tone generator: the breath follows the note, which trembles more and more.
-        private static float[] Whistle(int seed)
-        {
-            const float seconds = 3f;
-            var track = new Track(seconds, seed);
-            var (breath, flutter, drift) = (new Filter(), new Filter(), new Filter());
-            var angle = 0f;
-            track.Add(0f, seconds, time =>
-            {
-                var climb = time / seconds;
-                var pitch = Mathf.Lerp(1050f, 2750f, 1f - Mathf.Pow(1f - climb, 1.7f));
-                pitch *= 1f + (0.006f + 0.016f * climb) * Mathf.Sin(Tau * 6.3f * time) + 0.35f * drift.Low(track.Noise(), 5f, 0.7f);
-                angle += Tau * pitch / SampleRate;
-                var tone = 0.62f * Mathf.Sin(angle) + 0.2f * Mathf.Sin(2f * angle + 0.6f) + 0.07f * Mathf.Sin(3f * angle);
-                var wind = 1.9f * breath.Band(track.Noise(), pitch, 5f);
-                var body = Mathf.Clamp(0.8f + 6f * flutter.Low(track.Noise(), 30f, 0.7f), 0.35f, 1.15f);
-                return (tone * body * 0.8f + wind) * Mathf.Min(1f, time / 0.12f) * Mathf.Lerp(1f, 0.72f, climb);
-            });
-            return Echo(track.Samples, SmallEcho);
-        }
-
-        // The lid, the wheel against the flint and the flame that catches, on the beats of its animation.
-        private static float[] Lighter(int seed)
-        {
-            var track = new Track(0.75f, seed);
-            var (scrape, flame) = (new Filter(), new Filter());
-            Knock(track, 0.12f, 0.55f, (2140f, 0.5f, 0.05f), (3490f, 0.42f, 0.04f), (5230f, 0.3f, 0.028f), (7410f, 0.18f, 0.016f));
-            Knock(track, 0.137f, 0.25f, (1720f, 0.6f, 0.02f), (4100f, 0.4f, 0.014f));
-            var grit = 1f;
-            track.Add(0.22f, 0.1f, time =>
-            {
-                if (track.Chance(420f)) grit = track.Between(0.1f, 1f);
-                return 1.2f * grit * scrape.Band(track.Noise(), 3900f + 1500f * time / 0.1f, 1.1f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(time / 0.1f));
-            });
-            track.Add(0.29f, 0.45f, time => 2.3f * flame.Low(track.Noise(), 380f + 900f * Mathf.Exp(-time / 0.05f), 0.8f) * Decay(time, 0.035f, 0.1f));
-            return track.Samples;
         }
 
         // ---- What hands do
@@ -426,6 +189,8 @@ namespace PyroCrafter.Editor
         }
 
         // ---- Notes
+
+        private static readonly (float Delay, float Gain, float Cutoff)[] SmallEcho = { (0.085f, 0.16f, 1500f), (0.19f, 0.08f, 900f) };
 
         private static float[] CashIn(int seed)
         {
@@ -616,13 +381,6 @@ namespace PyroCrafter.Editor
             return wet;
         }
 
-        private static float[] Saturate(float[] samples, float drive)
-        {
-            var loudest = LoudestOf(samples);
-            for (var i = 0; i < samples.Length; i++) samples[i] = Drive(samples[i] / loudest * drive * 1.6f);
-            return samples;
-        }
-
         private static float[] Finish(float[] samples, bool isLoop)
         {
             // Whatever is not centred would click at both ends.
@@ -654,8 +412,6 @@ namespace PyroCrafter.Editor
 
         private static float Decay(float time, float attack, float fade) => time < attack ? time / attack : Mathf.Exp(-(time - attack) / fade);
 
-        private static float Drive(float value) => (float)Math.Tanh(value);
-
         /// <summary>A strip of samples that things are laid on, with its own dice.</summary>
         private sealed class Track
         {
@@ -670,9 +426,6 @@ namespace PyroCrafter.Editor
             public float Between(float from, float to) => Mathf.Lerp(from, to, (float)_random.NextDouble());
 
             public int Whole(int from, int below) => _random.Next(from, below);
-
-            /// <summary>Whether something that happens this many times per second does so in this sample.</summary>
-            public bool Chance(float perSecond) => _random.NextDouble() < perSecond / SampleRate;
 
             /// <param name="sampleAt">Its argument is the time since its own start.</param>
             public void Add(float at, float seconds, Func<float, float> sampleAt)

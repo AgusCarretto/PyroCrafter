@@ -86,6 +86,12 @@ namespace PyroCrafter.Tests
             Station.Interact(part);
         }
 
+        /// <summary>Every jar and pile full again, for tests that make a lot.</summary>
+        public void Refill()
+        {
+            foreach (var part in _parts) Session.Stock.Add(part.Component, 100);
+        }
+
         public int Units(CraftPart part) => Session.Stock.UnitsOf(part.Component);
 
         /// <summary>Unlocks a skill for free.</summary>

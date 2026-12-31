@@ -16,7 +16,9 @@ namespace PyroCrafter.Pyrotechnics
     /// </summary>
     public sealed class PyroEffect : MonoBehaviour
     {
-        private const float HissVolume = 0.35f, TipVolume = 0.4f, CrackleVolume = 0.5f, LaunchVolume = 0.85f, ClimbVolume = 0.35f;
+        private const float HissVolume = 0.35f, TipVolume = 0.4f, CrackleVolume = 0.5f, LaunchVolume = 0.7f;
+        // Between the end of the whistle and the burst, as in the real one.
+        private const float WhistleRest = 0.13f;
         // Shorter than the pause between two chambers, so each one flashes on its own.
         private const float FlashSeconds = 0.3f;
         // Metres across, for a single measure.
@@ -29,8 +31,12 @@ namespace PyroCrafter.Pyrotechnics
         // Of the lens of a capsule at its brightest. Above 1, the bloom notices it.
         private const float LensGlow = 5f;
 
-        // Much higher than these, it could hardly be heard from the ground, nor light it.
-        private const float MaxSoundHeight = 3f, MaxLightHeight = 9f;
+        // Much higher than this, it could hardly light the ground.
+        private const float MaxLightHeight = 9f;
+        // Below 1, the jet gets lower before it gets quieter.
+        private const float JetLoudness = 0.6f;
+        // How much deeper each measure sounds.
+        private const float DeeperPerDose = 0.03f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -74,12 +80,14 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("How long the tip is lit. An overloaded chamber cuts it short.")] private float tipSeconds = 0.9f;
         [SerializeField, Min(0f)] private float tipIntensity = 3.2f;
         [SerializeField, Min(0f), Tooltip("Of the explosion, against the one of a tube with the same load.")] private float capsuleStrength = 1.2f;
+        [SerializeField, Range(0f, 1f), Tooltip("Of their explosion, with a single measure.")] private float capsuleVolume = 0.9f;
         [SerializeField, Min(1), Tooltip("With this many chambers it also crackles.")] private int crackleFrom = 3;
         [SerializeField, Min(0f), Tooltip("Extra strength of those that crackle.")] private float crackleStrength = 1.2f;
 
         [Header("Rockets")]
         [SerializeField] private RocketFlight flight;
         [SerializeField, Range(0f, 1f)] private float whistleVolume = 0.45f;
+        [SerializeField, Min(1f), Tooltip("How much wider the first flash of the one that rains is.")] private float rainFlash = 1.2f;
         [SerializeField, Min(0f), Tooltip("Of the hiss while the push builds up.")] private float climbPitch = 1.5f;
         [SerializeField, Min(0f), Tooltip("The light is far from everything up there, so it needs more of both.")] private float skyFlashIntensity = 60f;
         [SerializeField, Min(0f)] private float skyFlashRange = 16f;
@@ -140,6 +148,7 @@ namespace PyroCrafter.Pyrotechnics
         private float _elapsed;
         private bool _isStuttering;
         private bool _hasPeaked;
+        private bool _isWhistleDue;
 
         private void Awake()
         {
@@ -225,6 +234,7 @@ namespace PyroCrafter.Pyrotechnics
                     var isClimbing = flight.Climb(Time.deltaTime);
                     FollowFuse();
                     if (!isClimbing) OpenInTheSky();
+                    else if (_isWhistleDue && flight.SecondsLeft <= _sounds.LengthOf(SoundId.Whistle) + WhistleRest) Whistle();
                     break;
                 case Phase.Jet:
                     Pour();
@@ -305,8 +315,8 @@ namespace PyroCrafter.Pyrotechnics
             var flicker = _isStuttering ? Mathf.Lerp(0.2f, 1.8f, Mathf.PerlinNoise1D(_elapsed * StutterRate)) : 1f;
             var emission = tipSparks.emission;
             emission.rateOverTime = _tipRate * Mathf.Lerp(0.4f, 1f, grown) * flicker;
-            // It already climbs on its own.
-            _hiss.pitch = _hissPitch * Mathf.Lerp(0.95f, 1.15f, grown) * flicker;
+            _sounds.SetVolume(_hiss, TipVolume * Mathf.Lerp(0.5f, 1f, grown) * Mathf.Min(1f, flicker));
+            _hiss.pitch = _hissPitch * Mathf.Lerp(0.9f, 1.25f, grown) * flicker;
 
             _firework.LightLens(_tipColor * (LensGlow * Mathf.Lerp(0.25f, 1f, grown) * flicker));
 
@@ -334,10 +344,17 @@ namespace PyroCrafter.Pyrotechnics
             // From here on nothing can take it out of the yard, so this is where it counts.
             _place = _testZone.PlaceOf(_firework);
             StopLoop();
-            _sounds.PlayOnce(SoundId.Launch, transform.position, LaunchVolume);
-            if (_firework.Recipe.HasWhistle) StartLoop(SoundId.Whistle, whistleVolume);
-            else StartLoop(SoundId.Climb, ClimbVolume);
+            _isWhistleDue = _firework.Recipe.HasWhistle;
+            if (flight.HasBouquet) _sounds.PlayOnce(SoundId.HeavyLaunch, transform.position);
+            else _sounds.PlayOnce(SoundId.Launch, transform.position, LaunchVolume);
             flight.LiftOff(_testZone.Middle);
+        }
+
+        // Late on purpose: it is what announces the burst.
+        private void Whistle()
+        {
+            _isWhistleDue = false;
+            _hiss = _sounds.PlayHeld(SoundId.Whistle, transform.position, whistleVolume);
         }
 
         private void OpenInTheSky()
@@ -352,12 +369,13 @@ namespace PyroCrafter.Pyrotechnics
             _tint.SetColor(BaseColorId, color * skyGlowStrength);
             _glowRenderer.SetPropertyBlock(_tint);
             var halo = glow.main;
-            halo.startSize = skyGlowSize;
+            var wide = flight.HasBouquet ? rainFlash : 1f;
+            halo.startSize = skyGlowSize * wide;
             glow.Emit(1);
-            _sounds.PlayOnce(SoundId.SkyBurst, SoundPoint, 1f);
+            _sounds.PlayOnce(flight.HasBouquet ? SoundId.RainBurst : SoundId.SkyBurst, transform.position);
 
             _flashPeak = skyFlashIntensity;
-            flash.range = skyFlashRange;
+            flash.range = skyFlashRange * wide;
             flash.transform.position = AtMost(MaxLightHeight);
             flash.color = color / color.maxColorComponent;
             flash.intensity = _flashPeak;
@@ -373,12 +391,14 @@ namespace PyroCrafter.Pyrotechnics
             _hasPeaked = false;
             // Nobody can move it from here on, so this is where it counts.
             _place = _testZone.PlaceOf(_firework);
+            // The cord left it on top of its own stub.
+            transform.position = _firework.Mouth;
             var color = MainColor(_firework.Recipe);
             _tint.SetColor(BaseColorId, color);
             _tipGlowRenderer.SetPropertyBlock(_tint);
             tipGlow.Play();
-            fountain.Begin(_firework.Recipe, color);
-            _sounds.PlayOnce(SoundId.Fountain, transform.position, fountainVolume);
+            fountain.Begin(_firework.Recipe, color, _firework.MouthRadius);
+            _hiss = _sounds.PlayHeld(SoundId.Fountain, transform.position, 0f);
             flash.color = color / color.maxColorComponent;
             flash.transform.position = transform.position + Vector3.up * fountainLightHeight;
             flash.enabled = true;
@@ -387,6 +407,7 @@ namespace PyroCrafter.Pyrotechnics
         private void Pour()
         {
             var isPouring = fountain.Pour(_elapsed);
+            _sounds.SetVolume(_hiss, fountainVolume * Mathf.Pow(fountain.Power, JetLoudness));
             flash.intensity = fountainIntensity * fountain.Power * Mathf.Lerp(0.75f, 1.15f, Mathf.PerlinNoise1D(_elapsed * 9f));
             if (!_hasPeaked && _elapsed >= fountain.PeakSeconds)
             {
@@ -395,6 +416,7 @@ namespace PyroCrafter.Pyrotechnics
             }
 
             if (isPouring) return;
+            StopLoop();
             tipGlow.Stop();
             flash.enabled = false;
             _linger = fountain.LingerSeconds;
@@ -426,7 +448,9 @@ namespace PyroCrafter.Pyrotechnics
             if (chamber.Validity != MixValidity.Empty) EmitSparks(outcome, chamber.LightColor, strength);
             if (crackles) Crackle();
             EmitSmoke(outcome, strength);
-            _sounds.PlayOnce(SoundOf(outcome, chamber), transform.position, Mathf.Clamp01(outcome.volume * Mathf.Sqrt(strength)));
+            var sound = SoundOf(outcome, chamber);
+            _sounds.PlayOnce(sound, transform.position, Mathf.Clamp01((sound == SoundId.Burst ? capsuleVolume : outcome.volume) * Mathf.Sqrt(strength)),
+                1f - DeeperPerDose * Mathf.Max(0, chamber.TotalDoses - 1));
 
             _flashPeak = outcome.flashIntensity * strength;
             flash.enabled = _flashPeak > 0f;
@@ -455,7 +479,7 @@ namespace PyroCrafter.Pyrotechnics
         private SoundId SoundOf(in Outcome outcome, Chamber chamber) =>
             chamber.Validity != MixValidity.Valid ? outcome.sound
             : _firework.Recipe.Shell.LightsTip ? SoundId.Burst
-            : chamber.TotalDoses > 1 ? SoundId.StrongPop
+            : chamber.TotalDoses > 1 || _firework.Recipe.Chambers.Count > 1 ? SoundId.StrongPop
             : outcome.sound;
 
         private void Finish(FireworkRecipe recipe)
@@ -521,10 +545,8 @@ namespace PyroCrafter.Pyrotechnics
         private void FollowFuse()
         {
             transform.position = _firework.FuseTip.position;
-            _hiss.transform.position = SoundPoint;
+            if (_hiss != null) _hiss.transform.position = transform.position;
         }
-
-        private Vector3 SoundPoint => AtMost(MaxSoundHeight);
 
         // Under the firework, no higher than this from where it was lit.
         private Vector3 AtMost(float height) => new(transform.position.x, Mathf.Min(transform.position.y, _ground + height), transform.position.z);

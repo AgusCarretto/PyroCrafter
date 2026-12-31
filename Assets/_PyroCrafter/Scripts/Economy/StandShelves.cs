@@ -12,7 +12,7 @@ namespace PyroCrafter.Economy
         [SerializeField, Tooltip("In the order they are unlocked.")] private StandShelf[] shelves = Array.Empty<StandShelf>();
         [SerializeField, Tooltip("Shown over what a customer has chosen.")] private Transform marker;
         [SerializeField, Min(0f), Tooltip("Over the top of the firework, in metres.")] private float markerGap = 0.055f;
-        [SerializeField, Min(0f), Tooltip("Over the board at most, so that it does not go into the one above.")] private float maxMarkerHeight = 0.275f;
+        [SerializeField, Min(0f), Tooltip("Over the board at most, so that it does not go into the one above.")] private float maxMarkerHeight = 0.52f;
 
         public IReadOnlyList<StandShelf> Shelves => shelves;
 

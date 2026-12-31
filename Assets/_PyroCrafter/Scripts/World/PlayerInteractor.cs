@@ -16,6 +16,10 @@ namespace PyroCrafter.World
     /// </summary>
     public sealed class PlayerInteractor : MonoBehaviour
     {
+        // To the right and away, where each anchor is from the one before.
+        private static readonly Vector3 Behind = new(0.6f, 0f, 0.8f);
+        private const float AnchorGap = 0.05f;
+
         private enum PlayerAction { None, Grab, Place, Drop, Tap, Hold, Blocked }
 
         // Gap left from a wall when dropping against it, so the item does not spawn inside.
@@ -214,7 +218,16 @@ namespace PyroCrafter.World
 
         private void Arrange()
         {
-            for (var i = 0; i < _held.Count; i++) _held[i].Grab(holdAnchors[_held.Count - 1 - i]);
+            // The anchors are close together, which is enough for the small ones. Wider ones push back those behind them.
+            var pushed = 0f;
+            for (var i = _held.Count - 1; i >= 0; i--)
+            {
+                _held[i].Grab(holdAnchors[_held.Count - 1 - i]);
+                if (_held[i] is not FireworkItem item) continue;
+                item.transform.localPosition += Behind * pushed;
+                pushed += Mathf.Max(0f, item.Width - AnchorGap);
+            }
+
             PublishHand();
         }
 

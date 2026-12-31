@@ -18,8 +18,6 @@ namespace PyroCrafter.Workshop
     /// </summary>
     public sealed class AssemblyStation : MonoBehaviour, IInteractable
     {
-        private const int MaxOutputs = 6;
-        private const float OutputSpacing = 0.07f;
         private const float OutputCheckRadius = 0.025f;
 
         [SerializeField] private GameTextSO texts;
@@ -29,6 +27,8 @@ namespace PyroCrafter.Workshop
         [SerializeField, Tooltip("Point the jar tips over.")] private Transform pourPoint;
         [SerializeField, Tooltip("First spot for finished fireworks; the next ones line up along its X axis.")]
         private Transform output;
+        [SerializeField, Min(1)] private int maxOutputs = 6;
+        [SerializeField, Min(0.01f), Tooltip("In metres. No less than what one of them takes up.")] private float outputSpacing = 0.07f;
         [SerializeField, Min(0.1f)] private float holdSeconds = 0.5f;
 
         // The last one is the one being loaded.
@@ -277,9 +277,9 @@ namespace PyroCrafter.Workshop
         private Vector3 FindFreeOutput()
         {
             var spot = output.position;
-            for (var i = 0; i < MaxOutputs; i++)
+            for (var i = 0; i < maxOutputs; i++)
             {
-                spot = output.position + output.right * (i * OutputSpacing);
+                spot = output.position + output.right * (i * outputSpacing);
                 // Raised so the check sees items on the desk, not the desk itself.
                 if (!Physics.CheckSphere(spot + Vector3.up * (OutputCheckRadius * 2f), OutputCheckRadius,
                         GameLayers.InteractableMask))

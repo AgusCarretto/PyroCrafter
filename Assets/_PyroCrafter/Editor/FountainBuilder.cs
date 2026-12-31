@@ -1,3 +1,4 @@
+using System.Linq;
 using PyroCrafter.Core;
 using PyroCrafter.Data;
 using PyroCrafter.Economy;
@@ -14,8 +15,11 @@ namespace PyroCrafter.Editor
     /// </summary>
     public static partial class Phase1SceneBuilder
     {
-        private const float ConeWidth = 0.078f, ConeHeight = 0.088f;
-        private const float ConeBase = 0.0375f, ConeTop = 0.0115f;
+        // Only the current prefab has it.
+        private const string NewestVolcanoPart = "Body/Tier 7";
+        private const int VolcanoLayers = 7;
+        // The empty cone, before anything goes in.
+        private const float ConeWidth = 0.11f, ConeHeight = 0.1f;
 
         private static ShellSO CreateCone(GameTextSO texts)
         {
@@ -31,7 +35,7 @@ namespace PyroCrafter.Editor
                 so.FindProperty("maxDoses").intValue = 5;
                 so.FindProperty("isThrowable").boolValue = false;
             });
-            UseFirework(cone, "Volcano", () => CreateVolcano(texts));
+            UseFirework(cone, "Volcano", () => CreateVolcano(texts), NewestVolcanoPart);
             return cone;
         }
 
@@ -39,65 +43,95 @@ namespace PyroCrafter.Editor
 
         private static GameObject CreateVolcano(GameTextSO texts)
         {
-            var item = CarryableBody("Volcano", null, new Vector3(ConeWidth, ConeHeight, ConeWidth));
+            var (width, height) = (FountainShape.WidthOf(1), FountainShape.HeightOf(1));
+            var item = CarryableBody("Volcano", null, new Vector3(width, height, width));
             var body = Group("Body", item.transform);
-            body.localPosition = Vector3.down * ConeHeight / 2f;
-            VolcanoBody(body);
-            // White with only powder; otherwise, the colour that it will pour.
-            var look = Group("Color Band", item.transform);
-            look.localPosition = body.localPosition;
-            VolcanoRing(look);
-            return Firework(item, texts, new Vector3(0f, ConeHeight / 2f - 0.004f, 0f), Quaternion.Euler(0f, 0f, -12f), new[] { look.gameObject });
+            body.localPosition = Vector3.down * height / 2f;
+            var shape = VolcanoPieces(body, isOpen: false);
+            return Firework(item, texts, new Vector3(0f, height / 2f - 0.004f, 0f), Quaternion.Euler(0f, 0f, -12f), new GameObject[0], shape: shape);
         }
 
-        // How wide the cone is at some height.
-        private static float ConeRadius(float height) => Mathf.Lerp(ConeBase, ConeTop, height / 0.08f);
+        // How wide the cone on top is, from where it meets the layers.
+        private static float CraterRadius(float height) => Mathf.Lerp(FountainShape.TopRadius, FountainShape.CraterTop, height / FountainShape.CraterHeight);
 
-        private static void VolcanoBody(Transform parent)
+        // The shape shows as many layers as there are measures, and paints them.
+        private static FountainShape VolcanoPieces(Transform parent, bool isOpen, BoxCollider aim = null)
         {
-            Turned("Cone", parent, Vector3.zero, ArtMeshes.Lathe("Volcano Cone", 28, true, (ConeRadius(0.004f), 0.004f), (ConeRadius(0.08f), 0.08f)), "ConePaper");
-            Turned("Foot", parent, Vector3.zero, ArtMeshes.Lathe("Volcano Foot", 28, true,
-                (0f, 0.003f), (0.03f, 0.003f), (0.033f, 0f), (0.0375f, 0f), (0.039f, 0.0018f), (0.039f, 0.005f), (0.0372f, 0.0072f), (0.035f, 0.0072f)), "KraftFold");
+            const float top = FountainShape.TopRadius, growth = FountainShape.LayerGrowth, tall = FountainShape.LayerHeight, bulge = 0.003f;
+            var so = new SerializedObject(parent.gameObject.AddComponent<FountainShape>());
+            so.FindProperty("isOpen").boolValue = isOpen;
+            Assign(so, "aim", aim);
+
+            var edge = top + FountainShape.FootEdge;
+            Assign(so, "foot", Turned("Foot", parent, Vector3.zero, ArtMeshes.Lathe("Volcano Plate", 32, true,
+                (0f, 0.002f), (edge - 0.008f, 0.002f), (edge - 0.005f, 0f), (edge - 0.001f, 0f), (edge, 0.002f), (edge, 0.0085f), (edge - 0.0015f, 0.0105f), (edge - 0.012f, 0.0105f)), "KraftFold").transform);
+
+            // Swollen, with a deep crease between one and the next, so each one is seen on its own.
+            var layers = new Renderer[VolcanoLayers];
+            for (var i = 0; i < layers.Length; i++)
+            {
+                var (above, below) = (top + growth * i, top + growth * (i + 1));
+                layers[i] = Turned($"Tier {i + 1}", parent, Vector3.zero, ArtMeshes.Lathe($"Volcano Tier {i + 1}", 32, false,
+                    (below - 0.0045f, 0f), (below - 0.0008f, 0.0012f), (below + bulge - 0.0008f, 0.006f), (Mathf.Lerp(below, above, 0.5f) + bulge, tall * 0.52f),
+                    (above + bulge - 0.0006f, tall - 0.0058f), (above - 0.0006f, tall - 0.001f), (above - 0.006f, tall)), "ColorRing");
+            }
+
+            AssignAll(so, "layers", layers);
+
+            var crater = Group("Crater", parent);
+            Assign(so, "crater", crater);
+            var high = isOpen ? FountainShape.RimHeight : FountainShape.CraterHeight;
+            var rim = CraterRadius(high);
+            Turned("Cone", crater, Vector3.zero, isOpen
+                ? ArtMeshes.Lathe("Volcano Cup", 32, true, (top - 0.001f, 0f), (rim, high), (rim - 0.0022f, high), (rim - 0.0018f, high - 0.01f))
+                : ArtMeshes.Lathe("Volcano Crater", 32, true, (top - 0.001f, 0f), (rim, high)), "ConePaper");
             // Printed, just over the paper.
-            Turned("Print", parent, Vector3.zero, ArtMeshes.Lathe("Volcano Print", 28, true,
-                (ConeRadius(0.018f), 0.018f), (ConeRadius(0.018f) + 0.0006f, 0.0186f), (ConeRadius(0.04f) + 0.0006f, 0.0394f), (ConeRadius(0.04f), 0.04f)), "PrintGold");
-            VolcanoNozzle(parent, Vector3.zero);
+            Turned("Print", crater, Vector3.zero, ArtMeshes.Lathe("Volcano Label", 32, true,
+                (CraterRadius(0.012f), 0.012f), (CraterRadius(0.012f) + 0.0008f, 0.0128f), (CraterRadius(0.03f) + 0.0008f, 0.0292f), (CraterRadius(0.03f), 0.03f)), "PrintGold");
+            if (!isOpen) VolcanoNozzle(crater, Vector3.zero);
+            Assign(so, "mouth", Group("Mouth", parent));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var shape = parent.GetComponent<FountainShape>();
+            shape.Show(new[] { new ChemicalDose[0] });
+            return shape;
         }
 
-        private static void VolcanoNozzle(Transform parent, Vector3 position) => Turned("Nozzle", parent, position, ArtMeshes.Lathe("Volcano Nozzle", 24, false,
-            (0.0128f, 0.0765f), (0.0142f, 0.0775f), (0.0142f, 0.081f), (0.0122f, 0.0825f), (0.0112f, ConeHeight), (0.0082f, ConeHeight), (0.0078f, 0.085f), (0f, 0.0845f)), "Brass");
-
-        private static void VolcanoRing(Transform parent) => Turned("Ring", parent, Vector3.zero, ArtMeshes.Lathe("Volcano Ring", 28, false,
-            (ConeRadius(0.05f), 0.05f), (ConeRadius(0.0515f) + 0.0016f, 0.0515f), (ConeRadius(0.0605f) + 0.0016f, 0.0605f), (ConeRadius(0.062f), 0.062f)), "ColorRing");
+        /// <param name="position">Of the bottom of the cone it goes on.</param>
+        private static void VolcanoNozzle(Transform parent, Vector3 position)
+        {
+            const float from = FountainShape.CraterHeight, to = from + FountainShape.NozzleHeight, inside = FountainShape.NozzleRadius;
+            Turned("Nozzle", parent, position, ArtMeshes.Lathe("Volcano Spout", 28, false,
+                (0.0218f, from - 0.005f), (0.0238f, from - 0.0035f), (0.0238f, from + 0.003f), (0.0205f, from + 0.0055f), (0.018f, to - 0.003f), (0.0184f, to), (0.0184f, to),
+                (inside, to), (inside, to), (inside - 0.0005f, to - 0.007f), (0f, to - 0.0075f)), "Brass");
+        }
 
         // It is filled from the top. The nozzle waits next to it.
         private static StationShape ShapeCone(Transform work)
         {
-            const float rim = 0.058f;
-            var mouth = ConeRadius(rim);
             var flat = Group("Folded Cone", work);
-            Turned("Sheet", flat, Vector3.zero, ArtMeshes.Lathe("Volcano Folded", 28, true, (0f, 0f), (0.045f, 0f), (0.045f, 0.004f), (0.012f, 0.009f), (0f, 0.009f)), "ConePaper");
+            Turned("Sheet", flat, Vector3.zero, ArtMeshes.Lathe("Volcano Sheet", 32, true, (0f, 0f), (0.062f, 0f), (0.062f, 0.005f), (0.018f, 0.012f), (0f, 0.012f)), "ConePaper");
 
-            var open = Cone("Open Cone", rim);
-            Turned("Body", open, Vector3.zero, ArtMeshes.Lathe("Volcano Open", 28, true,
-                (ConeBase, 0f), (mouth, rim), (mouth - 0.0018f, rim), (mouth - 0.0014f, rim - 0.01f)), "ConePaper");
-            Cylinder("Mouth", open, new Vector3(0f, rim - 0.005f, 0f), new Vector3(mouth * 2f - 0.003f, 0.001f, mouth * 2f - 0.003f), Quaternion.identity, Mat("Powder"));
-            VolcanoNozzle(open, new Vector3(-0.082f, -0.0765f, 0.02f));
-            var powder = Ball("Powder", open, new Vector3(0f, rim - 0.002f, 0f), new Vector3(mouth * 2f - 0.004f, 0.01f, mouth * 2f - 0.004f), Mat("Powder"));
+            var open = Cone("Open Cone", true);
+            // Out of the way of the widest one.
+            VolcanoNozzle(open.transform, new Vector3(-0.128f, 0.005f - FountainShape.CraterHeight, 0.07f));
+            var rim = CraterRadius(FountainShape.RimHeight);
+            Cylinder("Inside", open.Mouth, new Vector3(0f, -0.005f, 0f), new Vector3(rim * 2f - 0.004f, 0.001f, rim * 2f - 0.004f), Quaternion.identity, Mat("Powder"));
+            var powder = Ball("Powder", open.Mouth, new Vector3(0f, -0.002f, 0f), new Vector3(rim * 2f - 0.005f, 0.01f, rim * 2f - 0.005f), Mat("Powder"));
 
-            var closed = Cone("Sealed Cone", ConeHeight);
-            VolcanoBody(closed);
+            var closed = Cone("Sealed Cone", false);
             // It has a single chamber, so nothing divides it.
             return new StationShape
             {
-                Flat = flat, Open = open, Closed = closed, Powder = powder, Separator = Group("No Separator", open), Rings = new GameObject[0], MoundPerDose = 0.006f
+                Flat = flat, Open = open.transform, Closed = closed.transform, Powder = powder, Separator = Group("No Separator", open.transform), Rings = new GameObject[0],
+                // The layers already grow with each measure.
+                MoundPerDose = 0.004f, Shapes = new FireworkShape[] { open, closed }, OutputSpacing = 0.21f, MaxOutputs = 4
             };
 
-            Transform Cone(string name, float height)
+            FountainShape Cone(string name, bool isOpen)
             {
                 var cone = Group(name, work);
-                MakeAimable(cone, new Vector3(ConeWidth, height, ConeWidth));
-                return cone;
+                MakeAimable(cone, new Vector3(ConeWidth, ConeHeight, ConeWidth));
+                return VolcanoPieces(cone, isOpen, cone.GetComponent<BoxCollider>());
             }
         }
 
@@ -177,11 +211,11 @@ namespace PyroCrafter.Editor
             const float supplyZ = 2.24f, spacing = 0.32f;
             var place = 0;
 
-            var coneSize = new Vector3(ConeWidth, 0.08f, ConeWidth);
+            var coneSize = new Vector3(ConeWidth, ConeHeight, ConeWidth);
             var cones = CarryableBody("Fountain Cone", bench, coneSize);
             // Three, one inside the other. A single piece, because what runs out is faded as a whole.
-            Turned("Visual", cones.transform, Vector3.down * 0.04f, ArtMeshes.Lathe("Volcano Stack", 28, true,
-                (0.03f, 0f), (0.0375f, 0f), (0.0345f, 0.008f), (0.0375f, 0.008f), (0.0345f, 0.016f), (0.0375f, 0.016f), (0.0125f, 0.08f), (0.0095f, 0.08f)), "ConePaper");
+            Turned("Visual", cones.transform, Vector3.down * ConeHeight / 2f, ArtMeshes.Lathe("Volcano Cone Stack", 32, true,
+                (0.045f, 0f), (0.055f, 0f), (0.0505f, 0.011f), (0.055f, 0.011f), (0.0505f, 0.022f), (0.055f, 0.022f), (0.0205f, 0.1f), (0.0165f, 0.1f)), "ConePaper");
             Supply(cones, cone, coneSize.y);
 
             Jar("BlackPowder", "Powder");
@@ -223,17 +257,21 @@ namespace PyroCrafter.Editor
             WorkMats(parent);
             BenchSign(parent, 1.7f, 2.425f, texts.FourthBenchSign);
 
-            // Finished ones at each side of the sign: gold, and a colour.
+            // Finished ones at each side of the sign: a simple one next to one with everything it takes.
             foreach (var side in new[] { -1f, 1f })
             {
-                Seen("Shelf", parent, new Vector3(side * 0.78f, 1.5f, 2.35f), new Vector3(0.46f, 0.02f, 0.15f), Mat("Wood"));
+                Seen("Shelf", parent, new Vector3(side * 0.8f, 1.5f, 2.31f), new Vector3(0.5f, 0.02f, 0.23f), Mat("Wood"));
                 for (var i = 0; i < 2; i++)
                 {
                     var sample = Group("Sample", parent);
-                    sample.localPosition = new Vector3(side * 0.78f + (i - 0.5f) * 0.2f, 1.51f, 2.35f);
-                    sample.localScale = Vector3.one * 1.4f;
-                    VolcanoBody(sample);
-                    VolcanoRing(sample);
+                    sample.localPosition = new Vector3(side * 0.8f + (i == 0 ? -0.15f : 0.09f), 1.51f, 2.31f);
+                    var mix = i == 0 ? Mix(("BlackPowder", 1))
+                        : side < 0f ? Mix(("BlackPowder", 2), ("PigmentBlue", 2), ("PigmentRed", 1)) : Mix(("BlackPowder", 2), ("PigmentGreen", 3));
+                    // From the bottom up, which is how they are painted; the pieces go from the top down.
+                    var jars = mix.SelectMany(dose => Enumerable.Repeat(JarOf(dose.Chemical), dose.Count)).ToArray();
+                    var shape = VolcanoPieces(sample, isOpen: false);
+                    var layers = Enumerable.Range(1, jars.Length).Select(layer => sample.Find($"Tier {layer}").GetComponent<Renderer>()).ToArray();
+                    Freeze(shape, new[] { mix }, layer => jars[jars.Length - 1 - layer], layers);
                 }
             }
         }

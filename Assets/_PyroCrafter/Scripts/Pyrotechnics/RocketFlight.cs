@@ -34,6 +34,7 @@ namespace PyroCrafter.Pyrotechnics
         [SerializeField, Min(0f), Tooltip("It burns in place for a moment before it goes up.")] private float launchDelay = 0.35f;
         [SerializeField, Min(0f), Tooltip("How far it strays sideways by the top, in metres. Always towards the middle of the yard.")]
         private float drift = 1.4f;
+        [SerializeField, Min(1f), Tooltip("How much brighter the sparks of the one that rains are.")] private float rainBrightness = 1.15f;
         [SerializeField, Min(0f), Tooltip("Little swerves on the way, in metres.")] private float wobble = 0.14f;
 
         [Header("Versions")]
@@ -56,9 +57,14 @@ namespace PyroCrafter.Pyrotechnics
 
         public float LaunchDelay => launchDelay;
         public float LingerSeconds => _version.lingerSeconds;
+        /// <summary>The one that goes the highest and fills the sky.</summary>
+        public bool HasBouquet => _version.bouquet > 0;
 
         /// <summary>From 0 on the ground to 1 at the top.</summary>
         public float Progress => Mathf.Clamp01(_elapsed / _version.seconds);
+
+        /// <summary>Until it opens.</summary>
+        public float SecondsLeft => _version.seconds - _elapsed;
 
         private void Awake()
         {
@@ -145,7 +151,8 @@ namespace PyroCrafter.Pyrotechnics
                 strength = Mathf.Max(strength, recipe.Chambers[i].LightColor.maxColorComponent);
             }
 
-            _strength.SetColor(BaseColorId, new Color(strength, strength, strength, 1f));
+            var glow = strength * (HasBouquet ? rainBrightness : 1f);
+            _strength.SetColor(BaseColorId, new Color(glow, glow, glow, 1f));
             systemRenderer.SetPropertyBlock(_strength);
 
             var colors = 0;

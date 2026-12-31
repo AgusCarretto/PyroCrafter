@@ -45,8 +45,11 @@ namespace PyroCrafter.Pyrotechnics
         }
 
         /// <param name="color">Above 1, so that it glows.</param>
-        public void Begin(FireworkRecipe recipe, Color color)
+        /// <param name="mouth">Radius of the nozzle, in metres.</param>
+        public void Begin(FireworkRecipe recipe, Color color, float mouth)
         {
+            var (column, around) = (jet.shape, sprinkle.shape);
+            column.radius = around.radius = mouth;
             _tint.SetColor(BaseColorId, color);
             _jetRenderer.SetPropertyBlock(_tint);
             var load = Mathf.InverseLerp(1f, recipe.Shell.MaxDoses, recipe.TotalDoses);

@@ -62,10 +62,12 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - No se enciende ni se lanza en la mano (`ShellSO.Flies`): va en el `LaunchStand` del patio o parada en el piso de `TestZone`.
   El soporte es solo un lugar donde apoyarla: quien decide si se puede prender es `FireworkItem`.
 - `PyroEffect` maneja las fases (`Launch`, `Flight`) y `RocketFlight`, cómo sube y se ve. Altura (18, 21 y 27 m), duración y partículas de cada
-  versión están ahí. El sonido y el destello se quedan más abajo (`AtMost`): desde el cielo no llegarían al patio.
+  versión están ahí. El destello se queda más abajo (`AtMost`): desde el cielo no llegaría al patio. El sonido sí sale de donde está.
 - Con una cámara mala, cualquiera sea, falla en el piso y nunca despega. Si despega, ya cuenta: siempre se abre sobre el patio.
 - El bouquet de la de lluvia es opaco y fino a propósito, y se apaga en altura: transparente, pintaría medio cielo varias veces por frame.
 - El Banco 3 está en el garage, contra la pared del fondo (habilidad `rockets`).
+- Tamaño y piezas salen de `RocketShape.Size`: cualquier B es más grande que cualquier A, y cualquier C, que cualquier B; dentro de cada una, más dosis es más alta.
+  Mide entre 0,32 y 0,49 m. Collar de bronce si silba, una banda por carga con su mezcla y una punta por versión.
 
 ## Cuarta línea: volcanes y Banco 4
 
@@ -73,6 +75,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - No se prende ni se lanza en la mano: se apoya parado en `TestZone` (`ShellSO.NeedsToStand`, igual que la cañita). Encendido, queda fijo.
 - `PyroEffect` maneja la fase `Jet`; `FountainJet` es solo cómo se ve: la curva de potencia, la altura según la carga y las chispas.
   La luz pulsa con `Power`. En el pico (`PeakSeconds`) contagia a los de al lado, y paga y se aprueba al apagarse.
+- `FountainShape` pone una capa gruesa por dosis: la pólvora abajo, en dorado, y los pigmentos encima. Mide de 0,12 m (1 dosis) a 0,25 m (5).
+  El chorro sale de `FireworkItem.Mouth`, con el ancho de la boquilla.
 - Vacío o sobrecargado falla como los demás, sin chorro.
 - El Banco 4 está en el garage, junto al 3 (habilidad `fountains`, hija de `bombs`). Todo lo suyo se arma en `FountainBuilder`.
 
@@ -161,6 +165,13 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - En pausa, termina de entregar lo que lleva y descansa.
 - Ninguno de los dos es sólido: no pueden encerrar al jugador ni empujar cosas. La mirada sí los encuentra.
 - `ITapOrHold`: con `E`, un toque hace una cosa (`Tap`) y mantener, otra (`Interact`). Soltar antes de completar siempre cuenta como toque.
+
+## Forma de cañitas y volcanes
+
+- `FireworkShape` (`RocketShape`, `FountainShape`) estira las piezas según las cámaras, igual en el banco, mientras se arma, que terminado.
+  De ahí salen también el collider, la mecha y la boca: nunca poner esas medidas a mano en otro lado.
+- El origen está en la base. `StickOffset` centra la varilla en el `LaunchStand`, y `Width` separa lo que se lleva en la mano.
+- Si algo crece, revisar la luz entre estantes (0,55 m) y la separación al terminar en el banco (`outputSpacing`). `ShapeTests` lo comprueba.
 
 ## Mano
 
@@ -255,17 +266,30 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 
 ## Audio
 
-- Todo sale de `SoundSynth` (ruido, senos y filtros) y queda como `.wav` reales en `Audio/`. Es determinista. `SoundBuilder` escribe solo
+- La pirotecnia y el encendedor son grabaciones reales. Las originales están en `Audio/raw/`, que nada del juego puede referenciar, y
+  `Audio/raw/edit-recordings.mjs` (node + ffmpeg) las convierte en los clips de `Audio/`: siempre los mismos. Unity nunca los escribe.
+- Lo demás sale de `SoundSynth` (ruido, senos y filtros) y queda como `.wav` reales en `Audio/`. Es determinista. `SoundBuilder` escribe solo
   los que faltan: para rehacerlos, menú `PyroCrafter/Audio/Draw Every Sound Again`. Un `.wav` cambiado a mano se respeta.
-- Un sonido nuevo es un `SoundId` más (siempre al final: el orden es el de `SoundLibrary`) y su receta en `SoundSynth`.
-- `SoundLibrarySO` dice qué clips tiene cada sonido (2 o 3 variantes los que se repiten), cuántos a la vez y cuánto varía el tono (±6 %).
-- `AudioService`: `PlayOnce` en un lugar, `PlayFlat` en la cabeza del jugador (premios y rechazos), `PlayLoop` lo devuelve quien lo pidió.
-  Hasta 24 voces; si no entra otra, cede la más vieja. `MasterLimiter`, junto al `AudioListener`, evita que una secuencia sature.
-- La distancia (volumen y brillo) está en el prefab `SoundSource`.
+- Un sonido nuevo es un `SoundId` más (siempre al final: el orden es el de `SoundLibrary`) y su receta en `SoundSynth`, o su grabación en
+  `SoundBuilder.RecordingOf`.
+- `Data/Config/SoundLibrary` es donde se ajusta de oído: volumen, alcance, cuántos a la vez y cuánto varían el tono (±6 %) y el volumen de
+  cada sonido. Se puede cambiar en Play y queda. Subir `SoundBuilder.LevelsVersion` vuelve a los valores del código.
+- Todos los clips están normalizados a -1 dB: lo que hace más fuerte a uno que a otro es ese volumen. Nunca suena dos veces seguidas la misma variante.
+- `AudioService`: `PlayOnce` en un lugar, `PlayFlat` en la cabeza del jugador (premios y rechazos), `PlayLoop` y `PlayHeld`
+  (una sola vez, para moverlo o cambiarle el volumen) los devuelve quien los pidió.
+  Hasta 22 voces; si no entra otra, cede la más vieja.
+- La distancia (volumen y brillo) está en el prefab `SoundSource`. Lo que tiene `reach` usa `SoundSourceFar`, con caída logarítmica desde
+  esos metros: explosiones, volcanes y cañitas, que suenan desde su altura real.
+- `Settings/Mixer`: lo que suena afuera va por `Outdoors`, que se apaga un poco con el jugador en la casa o el garage (`AudioService.rooms`).
+  El compresor del maestro da peso y `MasterLimiter`, junto al `AudioListener`, evita que sature. `MixerBuilder` lo crea solo si falta.
+- La cañita sale con `Launch` (la de lluvia, `HeavyLaunch`). El silbido va al final del vuelo y termina 0,13 s antes de abrirse (`PyroEffect.WhistleRest`).
+  Arriba, A y B suenan con `SkyBurst`, y la de lluvia, solo con `RainBurst`, que ya trae la bomba, el crepitar y los ecos.
+- De menos a más fuerte: fosforito < cañita A/B < bomba < cañita C. `SoundTests` lo cuida.
+- El volcán suena con la misma curva que su chorro (`FountainJet.Power`).
 - Un aviso de algo que no se pudo hacer va con `NoticeRaised(texto, true)`: así también se oye.
 - `NeighborhoodAmbience` cruza pájaros y grillos con `TimeChanged`.
 - Los volúmenes (`VolumeSettings`) son de la computadora, no de la partida: van en `PlayerPrefs`. Los tests usan otro `Prefix`.
-- No se puede escuchar desde acá: un sonido se revisa por su espectro y su nivel.
+- No se puede escuchar desde acá: un sonido se revisa por su espectro, su nivel y grabando la mezcla del juego.
 
 ## Rendimiento
 

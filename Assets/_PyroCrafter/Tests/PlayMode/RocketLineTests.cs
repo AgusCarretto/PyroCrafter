@@ -194,7 +194,7 @@ namespace PyroCrafter.Tests
         public IEnumerator EachVersion_FliesHigher_AndOnlyTheOnesWithTheAdditiveWhistle()
         {
             Open("rockets_whistle", "rockets_rain");
-            var whistle = Object.FindAnyObjectByType<AudioService>().ClipOf(SoundId.Whistle);
+            var sounds = Object.FindAnyObjectByType<AudioService>();
             var heights = new List<float>();
             foreach (var (mix, whistles) in new[] { (new[] { "PR" }, false), (new[] { "PRS" }, true), (new[] { "PV", "PA" }, false), (new[] { "PV", "PAS" }, true) })
             {
@@ -205,6 +205,7 @@ namespace PyroCrafter.Tests
                 var trail = effect.GetComponentInChildren<TrailRenderer>();
                 var flash = effect.transform.Find("Flash").GetComponent<Light>();
                 var start = rocket.transform.position;
+                var whistle = sounds.ClipOf(SoundId.Whistle);
                 var (heard, longest, strayed, last, wasFalling) = (false, 0, 0f, start.y, false);
                 while (rocket != null && _tests.Count == heights.Count)
                 {
@@ -390,8 +391,9 @@ namespace PyroCrafter.Tests
             Open("rockets_rain");
             _desk.Unlock("quick_hands", "shelves", "more_shelves");
             var shelves = Object.FindAnyObjectByType<StandShelves>();
+            // The biggest one that can be sold.
             var signature = new FireworkRecipe((ShellSO)_bench.Casing.Component,
-                Enumerable.Repeat(new[] { new ChemicalDose((ChemicalSO)_bench.Jar.Component, 1) }, 2), (FuseSO)_bench.Fuse.Component);
+                Enumerable.Repeat(new[] { new ChemicalDose((ChemicalSO)_bench.Jar.Component, 6) }, 2), (FuseSO)_bench.Fuse.Component);
             _bench.Session.Products.RecordTest(signature);
             var shown = new List<FireworkItem>();
             foreach (var shelf in shelves.Shelves.Where(shelf => shelf.gameObject.activeSelf))
@@ -405,6 +407,7 @@ namespace PyroCrafter.Tests
             Assert.Greater(shown.Count, 5);
             yield return new WaitForSeconds(0.3f);
             Physics.SyncTransforms();
+            Fits.WithoutTouching(shown);
             foreach (var rocket in shown)
             {
                 Assert.Greater(rocket.transform.up.y, 0.99f);

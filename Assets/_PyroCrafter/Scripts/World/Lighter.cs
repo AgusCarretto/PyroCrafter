@@ -39,11 +39,12 @@ namespace PyroCrafter.World
             lid.localRotation = Quaternion.identity;
             wheel.localRotation = Quaternion.identity;
             flame.localScale = Vector3.zero;
-            sounds.PlayOnce(SoundId.Lighter, transform.position, 0.55f);
 
             _animation = DOTween.Sequence()
                 .Append(visual.DOLocalMove(Vector3.zero, RiseSeconds).SetEase(Ease.OutBack))
                 .Append(lid.DOLocalRotate(new Vector3(0f, 0f, LidAngle), OpenSeconds).SetEase(Ease.OutBack))
+                // Heard when the wheel turns, not before.
+                .AppendCallback(Strike)
                 .Append(wheel.DOLocalRotate(new Vector3(-WheelTurn, 0f, 0f), SparkSeconds, RotateMode.FastBeyond360))
                 .Join(flame.DOScale(1f, SparkSeconds).SetEase(Ease.OutBack))
                 .AppendCallback(LightTarget)
@@ -61,6 +62,8 @@ namespace PyroCrafter.World
         {
             if (target != null && ReferenceEquals(target, _target)) _target = null;
         }
+
+        private void Strike() => sounds.PlayOnce(SoundId.Lighter, transform.position, 0.7f);
 
         private void LightTarget()
         {

@@ -92,6 +92,8 @@ namespace PyroCrafter.World
             // Bounds are only valid for the new pose after syncing; then lift so the base touches the surface.
             Physics.SyncTransforms();
             transform.position += Vector3.up * (surfacePoint.y - Shape.bounds.min.y);
+            // Again, or interpolation brings back the pose before the lift, and a tall item sinks into the desk and falls through.
+            Physics.SyncTransforms();
         }
     }
 }

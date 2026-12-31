@@ -12,174 +12,284 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bbd3cea745b9b1246ad1971aed860be2, type: 3}
   m_Name: SoundLibrary
   m_EditorClassIdentifier: PyroCrafter.Core::PyroCrafter.Core.SoundLibrarySO
+  version: 2
   sounds:
   - name: FuseHiss
     clips:
-    - {fileID: 8300000, guid: 76484044f6b497a4e9233a9e7cf289ba, type: 3}
+    - {fileID: 8300000, guid: a4f3619758aad524188d3ed16a61cec7, type: 3}
+    volume: 0.55
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: Pop
     clips:
-    - {fileID: 8300000, guid: 15cb3df826ddce0429b96652a157f70f, type: 3}
-    - {fileID: 8300000, guid: 2951c1d603f72644ca0557b39775845f, type: 3}
-    - {fileID: 8300000, guid: dc53da90d018ddd448f8e0fdfb701729, type: 3}
-    maxVoices: 4
+    - {fileID: 8300000, guid: 6121412a032007b468c0fc05ed653eb0, type: 3}
+    - {fileID: 8300000, guid: ae3d27cadb24e7d4b9c1fb6af6505286, type: 3}
+    - {fileID: 8300000, guid: 80a5720faf9a8df43b0f0ea2c5001b51, type: 3}
+    volume: 0.45
+    maxVoices: 6
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 5
   - name: DryClick
     clips:
-    - {fileID: 8300000, guid: 9efd64baaf61ecf49b39920102ba22a1, type: 3}
+    - {fileID: 8300000, guid: 38cbce25e8f5bca4393385ab253f9eb8, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: HarshBurst
     clips:
-    - {fileID: 8300000, guid: fb99f3d4cdf00894c91fc46df2e71de4, type: 3}
-    - {fileID: 8300000, guid: bd31ac0ad0c99e642b38974e47c32aa6, type: 3}
+    - {fileID: 8300000, guid: dd4e9df257116b344a1727df965c2652, type: 3}
+    - {fileID: 8300000, guid: 8cfb1a97a6293f0469e11600071e2c7d, type: 3}
+    volume: 0.6
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 6
   - name: StandBell
     clips:
     - {fileID: 8300000, guid: c5f21584be5a36549b188ae9f850f494, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: CashIn
     clips:
     - {fileID: 8300000, guid: 0b7b036b5192f6a40aea6c650f9a63d6, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: Purchase
     clips:
     - {fileID: 8300000, guid: 66071e682ff397d459dceb7c17ecba0f, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: Refill
     clips:
     - {fileID: 8300000, guid: cf6ce3086327ca746a694d211c46a0f8, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: Lighter
     clips:
-    - {fileID: 8300000, guid: 6d3406492d283d942ba1ba236574e69c, type: 3}
+    - {fileID: 8300000, guid: dbc4767ee6e75c243b69d44f51bb7957, type: 3}
+    - {fileID: 8300000, guid: c275954dd801aa541a1a2ef2e54e0b80, type: 3}
+    - {fileID: 8300000, guid: f50a91f048538aa4c8ec92741c441aab, type: 3}
+    - {fileID: 8300000, guid: 1461a88bce011474e883e6c2e76e98e2, type: 3}
+    - {fileID: 8300000, guid: 16f5ae45b13c93b45b8ab3d0c730df4c, type: 3}
+    - {fileID: 8300000, guid: f086649e727dae14a84b8a3d62661fb5, type: 3}
+    - {fileID: 8300000, guid: 7d680b3f20b2b3d4db145231f2624a60, type: 3}
+    - {fileID: 8300000, guid: 286afe3db41742049b17d892d90ca1f1, type: 3}
+    volume: 0.65
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 0
   - name: Approval
     clips:
     - {fileID: 8300000, guid: 24bc15b41576d3e42bc05e954f280f14, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: LevelUp
     clips:
     - {fileID: 8300000, guid: b7c37450f67584f44b2fcd8afa53fd8f, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: Whistle
     clips:
-    - {fileID: 8300000, guid: 2aad63d4d77f69f4abbe15b1df85973b, type: 3}
+    - {fileID: 8300000, guid: 5471176cac6827f42b9baf3ebe2a7d9b, type: 3}
+    volume: 1
     maxVoices: 3
-    pitchSpread: 0.06
+    pitchSpread: 0.03
+    volumeSpread: 0
+    reach: 18
   - name: StrongPop
     clips:
-    - {fileID: 8300000, guid: 6e7b2c55462909348ac8f6d77d3f4151, type: 3}
-    - {fileID: 8300000, guid: 595447503be999947b5c0439603733b8, type: 3}
-    - {fileID: 8300000, guid: ab08ae874b1ea4244a6db0d8d16bb254, type: 3}
-    maxVoices: 4
+    - {fileID: 8300000, guid: 11a64841f0fb22447a2e4d2a8c658034, type: 3}
+    - {fileID: 8300000, guid: f2b9443b65fc1ca42b2d17574a7227a3, type: 3}
+    - {fileID: 8300000, guid: c651668d21cdf594ca094c64d7816ad0, type: 3}
+    volume: 0.55
+    maxVoices: 6
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 6
   - name: Burst
     clips:
-    - {fileID: 8300000, guid: 9e29bb0fc4615e94c9a6f7bad51fa64c, type: 3}
-    - {fileID: 8300000, guid: 89470f945be171c4eb1397465c045931, type: 3}
-    - {fileID: 8300000, guid: b090d137f0266bb43bce7a824c3ff45b, type: 3}
-    maxVoices: 4
+    - {fileID: 8300000, guid: 12ca6adac217ec642ba682c0937643ae, type: 3}
+    - {fileID: 8300000, guid: 38e4aabb2c9959f40b3cd8535ec92a60, type: 3}
+    - {fileID: 8300000, guid: 1afe06eb087eaf2469f926fab666e0f0, type: 3}
+    volume: 0.9
+    maxVoices: 6
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 8
   - name: SkyBurst
     clips:
-    - {fileID: 8300000, guid: 47ff87c252773d841b8002d7d9dcbf9b, type: 3}
-    - {fileID: 8300000, guid: 9fecc4bd460489a4e90af8feaa908a69, type: 3}
-    - {fileID: 8300000, guid: 6a7bd353a3f124346b87ec4236fbc3df, type: 3}
+    - {fileID: 8300000, guid: fd7bf0023defcd241b63c57bca1795f7, type: 3}
+    - {fileID: 8300000, guid: c44f0d8ff11d78c409172d1c5aecb10c, type: 3}
+    volume: 0.8
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 20
   - name: TipCharge
     clips:
-    - {fileID: 8300000, guid: c070f7936a6e83a4b803e750bc43040e, type: 3}
+    - {fileID: 8300000, guid: d8c9d2630b3dc7840818444b99b38c7e, type: 3}
+    volume: 0.55
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: Crackle
     clips:
-    - {fileID: 8300000, guid: bb3f0e39faba5d847b60303d62176235, type: 3}
-    - {fileID: 8300000, guid: c12f8cba6b896f6449f17de1d10425ae, type: 3}
-    maxVoices: 4
+    - {fileID: 8300000, guid: b9d16608177ec7940914bafa2960fd4a, type: 3}
+    - {fileID: 8300000, guid: 33e16008273b02a48b6c766a74ca7c34, type: 3}
+    volume: 1
+    maxVoices: 6
     pitchSpread: 0.06
+    volumeSpread: 0.12
+    reach: 5
   - name: Launch
     clips:
-    - {fileID: 8300000, guid: 42108369793d26f48ae1106168c5b4d4, type: 3}
+    - {fileID: 8300000, guid: 28be7a1be5c162541be6d79caa42c669, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
-  - name: Climb
+    volumeSpread: 0.12
+    reach: 5
+  - name: HeavyLaunch
     clips:
-    - {fileID: 8300000, guid: c507652f72e78a8468dd4b2049ee3478, type: 3}
+    - {fileID: 8300000, guid: 20704d00d3a5bae42845e63498b81bad, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 9
   - name: PutOnWood
     clips:
     - {fileID: 8300000, guid: 3d9550dfc166fa74fbafdf46e73cbc75, type: 3}
     - {fileID: 8300000, guid: 3fa677073db09e241ba2376fbcbc5d18, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: PutOnConcrete
     clips:
     - {fileID: 8300000, guid: 2c13ad85c03c3a242af0268f0abdb857, type: 3}
     - {fileID: 8300000, guid: e2a8499c0bfde7442a4a3a472af951bb, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: PaperRoll
     clips:
     - {fileID: 8300000, guid: acde02d21f1076c44a28db0ffa97dd92, type: 3}
     - {fileID: 8300000, guid: b814d815408e0454fbc74199c24ecca4, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: PlasticClick
     clips:
     - {fileID: 8300000, guid: 403684be8c05d4b419fe512ac9ecb7ee, type: 3}
     - {fileID: 8300000, guid: f9269ffca09f3ce4fab77436f3e3d88b, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: BoxThud
     clips:
     - {fileID: 8300000, guid: bc8786daa57af084ea40fbc529f12d2c, type: 3}
     - {fileID: 8300000, guid: 229087536902b3947ac803db2b3d5deb, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: DoorUnlock
     clips:
     - {fileID: 8300000, guid: 6612e5456e39eaf4095736d6df6d3b43, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: DoorOpen
     clips:
     - {fileID: 8300000, guid: ee586ef85c79b874e97dc44096b6b5bc, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: DoorShut
     clips:
     - {fileID: 8300000, guid: 94381de90db09f2418d8d7bbb676c66d, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: Refuse
     clips:
     - {fileID: 8300000, guid: 3405e43861ff6d940a103e7ad432025a, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.01
+    volumeSpread: 0
+    reach: 0
   - name: DayAmbience
     clips:
     - {fileID: 8300000, guid: 5f7d60913618cae4da58b1973368dae3, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: NightAmbience
     clips:
     - {fileID: 8300000, guid: 12839d90a2ab793428ab0fc53e97f9c0, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 0
   - name: Fountain
     clips:
-    - {fileID: 8300000, guid: 9252bf1594288c04388f4b4c422ef333, type: 3}
+    - {fileID: 8300000, guid: 97011a345690bae4fa39df9086a5537c, type: 3}
+    volume: 1
+    maxVoices: 3
+    pitchSpread: 0.05
+    volumeSpread: 0
+    reach: 6
+  - name: RainBurst
+    clips:
+    - {fileID: 8300000, guid: 87c74fc6c6e07e642ae5320ef90bc297, type: 3}
+    - {fileID: 8300000, guid: 8099702de9f3e394abc146d1684a7eb6, type: 3}
+    - {fileID: 8300000, guid: 96b7db6b69aaf694bac974323aa1eba6, type: 3}
+    volume: 1
     maxVoices: 3
     pitchSpread: 0.06
+    volumeSpread: 0
+    reach: 34

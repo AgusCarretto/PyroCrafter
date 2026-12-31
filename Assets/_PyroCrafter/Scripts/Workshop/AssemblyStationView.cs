@@ -9,6 +9,8 @@ namespace PyroCrafter.Workshop
     public sealed class AssemblyStationView : MonoBehaviour
     {
         private const float PunchSeconds = 0.22f;
+        // From the edge of the casing to where the jar tips over.
+        private static readonly Vector3 PourOffset = new(0.07f, 0.09f, 0f);
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private AssemblyStation station;
@@ -20,6 +22,9 @@ namespace PyroCrafter.Workshop
         [SerializeField, Tooltip("Disc at the mouth, on top of the chambers already closed.")] private Transform separator;
         [SerializeField, Tooltip("One ring per closed chamber, around the open casing.")] private GameObject[] chamberRings;
         [SerializeField, Tooltip("Mound growth per measure, so overloading is visible.")] private float moundPerDose = 0.009f;
+
+        [SerializeField, Tooltip("Those of the pieces above that grow with what goes in. The first one is the open one.")] private FireworkShape[] shapes = { };
+        [SerializeField, Tooltip("Kept over the edge of the open casing as it grows.")] private Transform pourPoint;
 
         private MaterialPropertyBlock _tint;
 
@@ -69,6 +74,7 @@ namespace PyroCrafter.Workshop
         // A new chamber starts empty, with the disc of the previous one in sight.
         private void ShowChamber()
         {
+            Fit();
             var full = station.Chambers.Count - 1;
             powder.gameObject.SetActive(false);
             separator.gameObject.SetActive(full > 0);
@@ -77,6 +83,7 @@ namespace PyroCrafter.Workshop
 
         private void OnDoseAdded(int doseCount)
         {
+            Fit();
             powder.gameObject.SetActive(true);
             var scale = powder.transform.localScale;
             scale.y = moundPerDose * doseCount;
@@ -88,9 +95,25 @@ namespace PyroCrafter.Workshop
             Punch(open);
         }
 
-        private void OnClosed() => Show(closed);
+        private void OnClosed()
+        {
+            Fit();
+            Show(closed);
+        }
 
-        private void OnStickAttached() => Show(guided);
+        private void OnStickAttached()
+        {
+            Fit();
+            Show(guided);
+        }
+
+        private void Fit()
+        {
+            foreach (var shape in shapes) shape.Show(station.Chambers);
+            if (shapes.Length == 0) return;
+            var edge = shapes[0].transform.localPosition + shapes[0].Mouth.localPosition;
+            pourPoint.localPosition = pourPoint.parent.InverseTransformPoint(shapes[0].transform.parent.TransformPoint(edge)) + PourOffset;
+        }
 
         private void OnFuseAttached(FireworkItem firework) => Show(null);
 

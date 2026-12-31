@@ -21,6 +21,18 @@ namespace PyroCrafter.Editor
         private const float GarageLeft = -8.6f, GarageBack = -1.5f, GarageFront = 2.5f, GarageHeight = 2.8f;
         private const float BenchX = -4.65f, FourthBenchX = -7.1f;
         private const float RollDoorX = -7.1f, RollDoorWidth = 2.3f;
+
+        // In world space.
+        private static Bounds InsideOfGarage
+        {
+            get
+            {
+                var inside = new Bounds();
+                inside.SetMinMax(new Vector3(GarageLeft - 0.1f, -0.5f, GarageBack - 0.1f), new Vector3(-3.05f, GarageHeight, GarageFront + 0.1f));
+                return inside;
+            }
+        }
+
         private static readonly Opening DoorOpening = new(0.2f, 1.3f, 0f, 2.15f);
 
         private static ShellSO CreateCapsule(GameTextSO texts)
@@ -419,8 +431,6 @@ namespace PyroCrafter.Editor
             Beam("Shackle", locked.transform, new Vector3(0.062f, 1.215f, width - 0.131f), new Vector3(0.062f, 1.215f, width - 0.069f), 0.012f, Mat("Tray"));
             Cylinder("Keyhole", locked.transform, new Vector3(0.083f, 1.125f, width - 0.1f), new Vector3(0.016f, 0.002f, 0.016f), Quaternion.Euler(0f, 0f, 90f), Mat("Powder"));
 
-            var inside = new Bounds();
-            inside.SetMinMax(new Vector3(GarageLeft - 0.1f, -0.5f, GarageBack - 0.1f), new Vector3(-3.05f, GarageHeight, GarageFront + 0.1f));
             var component = door.gameObject.AddComponent<GarageDoor>();
             var so = new SerializedObject(component);
             Assign(so, "session", session);
@@ -431,7 +441,7 @@ namespace PyroCrafter.Editor
             Assign(so, "leaf", leaf.GetComponent<Collider>());
             Assign(so, "lockedLook", locked);
             Assign(so, "unlockedLook", unlocked);
-            so.FindProperty("inside").boundsValue = inside;
+            so.FindProperty("inside").boundsValue = InsideOfGarage;
             so.ApplyModifiedPropertiesWithoutUndo();
             return component;
         }

@@ -31,6 +31,8 @@ namespace PyroCrafter.Pyrotechnics
         {
             if (!CanTake(item) || Rocket != null) return false;
             item.StoreAt(spot);
+            // It is the stick that goes in, and the tube stays next to it.
+            item.transform.localPosition += Vector3.left * item.StickOffset;
             _rocket = item;
             return true;
         }
