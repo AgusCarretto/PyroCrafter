@@ -304,6 +304,8 @@ Unity 6000.7 LTS, URP 17 (Forward+), Input System, AI Navigation, ProBuilder, uG
 - `PC_RPAsset` no genera las texturas de color ni de profundidad de la cámara. Un shader que las lea tiene que volver a activarlas.
 - Niveles de calidad: `PC` es el normal e `Integrated`, el liviano (sin SSAO, MSAA 2x y sombras más simples).
   No commitear `m_CurrentQuality` en `Integrated`. En Play los índices cambian: elegir el nivel por nombre.
+- El jugador elige el nivel en la pausa (`GraphicsQuality`, en `Core`). Es de la computadora, como los volúmenes: va en `PlayerPrefs`, por nombre,
+  y se aplica antes de cargar la escena. Sin elección, `PC`. Los tests usan otro `Prefix`.
 
 ## UI y textos
 

@@ -222,7 +222,7 @@ namespace PyroCrafter.Editor
 
         private static void BuildPauseMenu(GameObject hud, GameTextSO texts)
         {
-            var panel = Card("Pause Menu", hud.transform, Middle, Vector2.zero, new Vector2(560f, 630f), Board, 22f);
+            var panel = Card("Pause Menu", hud.transform, Middle, Vector2.zero, new Vector2(560f, 692f), Board, 22f);
             var title = Label("Title", panel.transform, Top, new Vector2(0f, -32f), new Vector2(480f, 56f), 40f, Amber, TextAlignmentOptions.Center);
             title.fontStyle = FontStyles.Bold;
             var size = new Vector2(470f, 70f);
@@ -230,8 +230,9 @@ namespace PyroCrafter.Editor
             var (save, saveText) = TextButton("Save", panel.transform, Top, new Vector2(0f, -204f), size, 29f, isMain: false);
             for (var channel = VolumeChannel.Master; channel <= VolumeChannel.Ambience; channel++)
                 BuildVolumeSlider(panel.transform, texts, channel, -300f - 56f * (int)channel);
+            BuildQualityChoice(panel.transform, texts, -472f);
             // Apart from the others: it is the only one that cannot be undone.
-            var (restart, restartText) = TextButton("New Game", panel.transform, Top, new Vector2(0f, -522f), size, 25f, isMain: false);
+            var (restart, restartText) = TextButton("New Game", panel.transform, Top, new Vector2(0f, -584f), size, 25f, isMain: false);
             restartText.color = new Color(1f, 0.58f, 0.48f);
 
             var view = new SerializedObject(hud.AddComponent<PauseMenuView>());
@@ -245,6 +246,32 @@ namespace PyroCrafter.Editor
             Assign(view, "saveLabel", saveText);
             Assign(view, "newGameButton", restart);
             Assign(view, "newGameLabel", restartText);
+            view.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildQualityChoice(Transform panel, GameTextSO texts, float y)
+        {
+            var row = Panel("Quality", panel, Top, new Vector2(0f, y), new Vector2(470f, 48f), Color.clear);
+            var view = new SerializedObject(row.gameObject.AddComponent<QualityChoiceView>());
+            Assign(view, "texts", texts);
+            Assign(view, "nameLabel", Label("Name", row.transform, LeftSide, Vector2.zero, new Vector2(120f, 40f), 25f, Cream, TextAlignmentOptions.Left));
+            view.FindProperty("chosenBack").colorValue = Amber;
+            view.FindProperty("chosenText").colorValue = Ink;
+            view.FindProperty("otherBack").colorValue = BoardLight;
+            view.FindProperty("otherText").colorValue = Muted;
+            var choices = view.FindProperty("choices");
+            var x = 124f;
+            foreach (var (level, width) in new[] { (GraphicsLevel.High, 128f), (GraphicsLevel.Light, 210f) })
+            {
+                var (button, label) = TextButton(level.ToString(), row.transform, LeftSide, new Vector2(x, 0f), new Vector2(width, 44f), 19f);
+                x += width + 8f;
+                var choice = choices.GetArrayElementAtIndex(choices.arraySize++);
+                choice.FindPropertyRelative("level").intValue = (int)level;
+                choice.FindPropertyRelative("button").objectReferenceValue = button;
+                choice.FindPropertyRelative("back").objectReferenceValue = button.targetGraphic;
+                choice.FindPropertyRelative("label").objectReferenceValue = label;
+            }
+
             view.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -227,6 +227,9 @@ namespace PyroCrafter.Data
         [SerializeField] private string masterVolumeLabel = "General";
         [SerializeField] private string effectsVolumeLabel = "Efectos";
         [SerializeField] private string ambienceVolumeLabel = "Ambiente";
+        [SerializeField] private string qualityLabel = "Calidad";
+        [SerializeField] private string highQualityName = "Alta (PC)";
+        [SerializeField] private string lightQualityName = "Liviana (Integrated)";
         [SerializeField, Tooltip("{0}: from 0 to 100.")] private string percentFormat = "{0} %";
         [SerializeField] private string newGameLabel = "Empezar de cero";
         [SerializeField, Tooltip("Shown after the first press, so nobody loses their game by accident.")]
@@ -338,6 +341,10 @@ namespace PyroCrafter.Data
             VolumeChannel.Effects => effectsVolumeLabel,
             _ => ambienceVolumeLabel
         };
+
+        public string QualityLabel => qualityLabel;
+
+        public string QualityNameOf(GraphicsLevel level) => level == GraphicsLevel.Light ? lightQualityName : highQualityName;
 
         /// <param name="share">From 0 to 1.</param>
         public string FormatPercent(float share) => string.Format(percentFormat, Mathf.RoundToInt(share * 100f));

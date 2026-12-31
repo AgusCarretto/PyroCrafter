@@ -184,6 +184,9 @@ MonoBehaviour:
   masterVolumeLabel: General
   effectsVolumeLabel: Efectos
   ambienceVolumeLabel: Ambiente
+  qualityLabel: Calidad
+  highQualityName: Alta (PC)
+  lightQualityName: Liviana (Integrated)
   percentFormat: '{0} %'
   newGameLabel: Empezar de cero
   confirmNewGameLabel: "\xBFSeguro? Se borra lo guardado"

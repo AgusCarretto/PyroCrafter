@@ -15,6 +15,9 @@ namespace PyroCrafter.Tests
             if (Directory.Exists(SaveService.Folder)) Directory.Delete(SaveService.Folder, true);
             VolumeSettings.Prefix = "PlayModeTests.Volume.";
             for (var channel = VolumeChannel.Master; channel <= VolumeChannel.Ambience; channel++) PlayerPrefs.DeleteKey(VolumeSettings.KeyOf(channel));
+            GraphicsQuality.Prefix = "PlayModeTests.Graphics.";
+            PlayerPrefs.DeleteKey(GraphicsQuality.Key);
+            GraphicsQuality.Apply();
             return Reload();
         }
 
